@@ -1,0 +1,21 @@
+{
+  "implementation": "NyaZygisk/BuiltZygisk",
+  "nova_tag": "v3.0.0",
+  "nova_commit": "c60f21b9e00e35e898f8d21e0612465b76b9beec",
+  "builtzygisk_commit": "dfe0b4d2cac3d91a72880b073c3f1d95bc8953d4",
+  "license": "GPL-3.0",
+  "source_patch": "third_party/builtzygisk/claudsu.patch",
+  "abis": {
+    "arm64-v8a/libzygisk.so": "2149e60b5847615c364dd38407b825288170bd5c167908fdbc091560ffd48312",
+    "arm64-v8a/zygisk-ptrace": "24b5f765bbbf7c916824adb156049a4ac61418ac4a42e2a5766dcce5f4eda0c1",
+    "arm64-v8a/zygiskd": "ee8f66e78bf46e016f8f3c1b7aa5ab052b2db0e0c81cc0327a6ca38939495224",
+    "armeabi-v7a/zygiskd": "b407b428449f336a3eb72427649f68e1cca20993fedeb00a2e9bd34235bae4f6",
+    "module.prop": "927182f2c5737b2c4aebaacb96b334b4bd997a49493923c61d7d34f448da1548",
+    "x86_64/libzygisk.so": "33ade100209314d870acd85e27dcb602d1bf4346a285aafe3fcf8f182a519fc0",
+    "x86_64/zygisk-ptrace": "db0284cf907fb7896f051b3b5f63d9fbd8c1103256f0078c56b3c4cd91dc03f5",
+    "x86_64/zygiskd": "bca4ab03e01a7f0c0294a3c3e17e27e523dbc37803e192c6128cb17c0e808fd2",
+    "zygisk-sepolicy.rule": "4c961109a2c6804195aec6dc952ebd75998ed8eaf54a136a405a6f7feb5e96af"
+  },
+  "module_deployment": false,
+  "manager_apk_only": true
+}

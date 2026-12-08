@@ -1,0 +1,26 @@
+{
+  "version_code": 32740,
+  "version_name": "1.0.30-test",
+  "manager_package": "me.weishu.claudsu",
+  "manager_certificate_sha256": "edb08b5206b57dc665e8221078b2a93ae3941634a7c8b5580e9b66e158754e49",
+  "manager_certificate_size": 887,
+  "kmis": [
+    "android12-5.10",
+    "android13-5.10",
+    "android13-5.15",
+    "android14-5.15",
+    "android14-6.1",
+    "android15-6.6",
+    "android16-6.12",
+    "android17-6.18"
+  ],
+  "module_architectures": [
+    "aarch64",
+    "x86_64"
+  ],
+  "channel": "test",
+  "update_api": "https://love.wuyuqinyou.top",
+  "build": 30,
+  "kernel_version_code": 32740,
+  "manager_version_code": 1000030
+}

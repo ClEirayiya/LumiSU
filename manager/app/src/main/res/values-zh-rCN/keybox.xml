@@ -1,0 +1,15 @@
+<resources>
+    <string name="keybox_title">密钥盒</string>
+    <string name="keybox_summary">替换应用通过 keystore 读到的证明链。导入一次，写入所有已安装的读取方：Tricky Store 与 OhMyKeymint。</string>
+    <string name="keybox_status_label">已安装</string>
+    <string name="keybox_import_title">导入密钥盒</string>
+    <string name="keybox_import_summary">选择一个 XML 文件。写入之前会先用证书校验私钥。</string>
+    <string name="keybox_import_action">选择文件</string>
+    <string name="keybox_url_label">从链接获取</string>
+    <string name="keybox_url_placeholder">https://…/keybox.xml</string>
+    <string name="keybox_fetch">下载并安装</string>
+    <string name="keybox_remove_title">移除密钥盒</string>
+    <string name="keybox_remove_summary">从所有已安装的读取方删除 keybox.xml。两者都会继续使用硬件证明链。</string>
+    <string name="keybox_remove_action">移除</string>
+    <string name="keybox_note">通过全部本地校验的密钥盒仍可能已被 Google 吊销——该列表不公开离线副本，因此这里无法检查。</string>
+</resources>

@@ -1,0 +1,57 @@
+<resources>
+    <string name="susfs_title">SUSFS</string>
+    <string name="susfs_summary">對其他 App 隱藏模組、掛載與路徑。本頁所有操作立即作用於正在運作的內核，重新開機即失效——是否開機載入在內核映像檔修補時就已經定下。</string>
+    <string name="susfs_status_label">內核狀態</string>
+    <string name="susfs_boot_label">下次開機</string>
+    <string name="susfs_source_label">由誰決定</string>
+    <string name="susfs_module_label">模組</string>
+    <string name="susfs_load_now">載入到本次開機</string>
+    <string name="susfs_load_now_summary">模組尚未進入內核。現在載入可以立刻使用下面的清單，直到下次重新開機。</string>
+  <string name="susfs_apply">重新套用規則</string>
+  <string name="susfs_apply_summary">立即把 /data/adb/csu/susfs.rules 重新套用至模組，無需重新開機。每次開機本來就會做一次；手動改過檔案後可以用它。</string>
+    <string name="susfs_loading">正在讀取模組…</string>
+
+    <string name="susfs_section_modules">隱藏的模組</string>
+    <string name="susfs_section_modules_summary">這些名稱會從 /proc/modules 與 /sys/module 消失。把 SUSFS 自己藏起來，檢測工具就看不到它已載入。</string>
+    <string name="susfs_add_module">模組名稱</string>
+    <string name="susfs_add_module_hint">susfs_guard_lkm</string>
+    <string name="susfs_empty_modules">目前沒有隱藏任何模組。</string>
+    <string name="susfs_clear_modules">清空清單</string>
+
+    <string name="susfs_section_mounts">隱藏的掛載前綴</string>
+    <string name="susfs_section_mounts_summary">這些前綴下掛載的內容對其他 App 不可見。前綴必須對得上一個已存在的掛載點。</string>
+    <string name="susfs_add_mount">掛載前綴</string>
+    <string name="susfs_add_mount_hint">/data/adb/modules/</string>
+    <string name="susfs_empty_mounts">目前沒有隱藏任何掛載前綴。</string>
+
+    <string name="susfs_section_paths">隱藏的路徑</string>
+    <string name="susfs_section_paths_summary">這些路徑對其他 App 回答 ENOENT。路徑必須真實存在才能被隱藏。</string>
+    <string name="susfs_add_path">絕對路徑</string>
+    <string name="susfs_add_path_hint">/data/local/tmp/example</string>
+    <string name="susfs_empty_paths">目前沒有隱藏任何路徑。</string>
+
+    <string name="susfs_add">新增</string>
+    <string name="susfs_remove">移除</string>
+    <string name="susfs_table_missing">目前內核沒有提供這張表。</string>
+
+    <string name="susfs_section_switches">執行期開關</string>
+    <string name="susfs_logging">內核記錄</string>
+    <string name="susfs_logging_summary">把模組自己的訊息轉到內核記錄。設定清單時有用，平時太吵。</string>
+    <string name="susfs_avc">AVC 欺騙</string>
+    <string name="susfs_avc_summary">對 App 程序的 SELinux 拒絕改用預設拒絕策略回答，而不是真實策略。</string>
+
+    <string name="susfs_section_facts">模組自報</string>
+    <string name="susfs_fact_kmi">內核模組介面</string>
+    <string name="susfs_fact_expose_proc">暴露 /proc</string>
+    <string name="susfs_fact_hide_from_apps">對 App 隱藏</string>
+    <string name="susfs_fact_no_extra">附加層</string>
+    <string name="susfs_fact_min_mount_id">最小掛載 id</string>
+    <string name="susfs_fact_hooks">重新導向鉤子</string>
+  <string name="susfs_fact_rules">已儲存規則</string>
+    <string name="susfs_fact_off">關</string>
+    <string name="susfs_fact_on">開</string>
+    <string name="susfs_fact_unknown">—</string>
+
+  <string name="susfs_note">上面的清單是正在運作的內核的狀態，不是設定檔。每次變更同時寫入 /data/adb/csu/susfs.rules，下次開機會重放；能跨重新開機保留的「模組是否載入」則在修補映像檔時就定下了。</string>
+    <string name="susfs_avc_blocked">模組解析不到這台裝置的 root 網域（su_sid=0），核心因此拒絕開啟偽裝。下次開機會自動修好；若模組參數可寫，按一下就會立即生效。</string>
+</resources>

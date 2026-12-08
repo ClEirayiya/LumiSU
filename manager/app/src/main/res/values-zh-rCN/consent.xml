@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">允许写入分区？</string>
+    <string name="consent_tier_fatal">T0 致命</string>
+    <string name="consent_tier_system">T1 系统</string>
+    <string name="consent_tier_data">T2 数据</string>
+    <string name="consent_tier_other">T3 其他</string>
+    <string name="consent_command">命令</string>
+    <string name="consent_target">目标</string>
+    <string name="consent_range">范围</string>
+    <string name="consent_source">数据源</string>
+    <string name="consent_impact">影响</string>
+    <string name="consent_reason">原因</string>
+    <string name="consent_timeout">%1$d 秒内没有回答就按拒绝处理。在你回答之前，一个字节都不会写入。</string>
+    <string name="consent_typed_label">输入 %1$s 以确认</string>
+    <string name="consent_deny">拒绝</string>
+    <string name="consent_allow_once">允许一次</string>
+    <string name="consent_allow_session">本次开机允许</string>
+    <string name="consent_unknown">未知</string>
+    <string name="consent_notification_title">有命令要写入分区</string>
+    <string name="consent_notification_text">%1$s · %2$s</string>
+    <string name="consent_notification_channel">分区写入</string>
+    <string name="consent_answer_failed">没能记下你的回答。命令仍在等待，请再试一次。</string>
+</resources>

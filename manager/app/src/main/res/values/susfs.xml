@@ -1,0 +1,57 @@
+<resources>
+    <string name="susfs_title">SUSFS</string>
+    <string name="susfs_summary">Hides modules, mounts and paths from other apps. Everything on this page acts on the running kernel immediately and is lost on reboot — the boot-time decision lives in the install centre.</string>
+    <string name="susfs_status_label">In the kernel</string>
+    <string name="susfs_boot_label">Next boot</string>
+    <string name="susfs_source_label">Decided by</string>
+    <string name="susfs_module_label">Module</string>
+    <string name="susfs_load_now">Load into this boot</string>
+    <string name="susfs_load_now_summary">The module is not in the kernel. Loading it now gives you the lists below until the next reboot.</string>
+  <string name="susfs_apply">Re-apply rules</string>
+  <string name="susfs_apply_summary">Replays /data/adb/csu/susfs.rules into the module now, without rebooting. The boot already did this; use it after editing the file by hand.</string>
+    <string name="susfs_loading">Reading the module…</string>
+
+    <string name="susfs_section_modules">Hidden modules</string>
+    <string name="susfs_section_modules_summary">These names vanish from /proc/modules and /sys/module. Hide the SUSFS module itself and a root detector stops seeing it loaded.</string>
+    <string name="susfs_add_module">Module name</string>
+    <string name="susfs_add_module_hint">susfs_guard_lkm</string>
+    <string name="susfs_empty_modules">No module is hidden.</string>
+    <string name="susfs_clear_modules">Clear the list</string>
+
+    <string name="susfs_section_mounts">Hidden mount prefixes</string>
+    <string name="susfs_section_mounts_summary">Anything mounted under these prefixes is invisible to other apps. A prefix has to match a mount that already exists.</string>
+    <string name="susfs_add_mount">Mount prefix</string>
+    <string name="susfs_add_mount_hint">/data/adb/modules/</string>
+    <string name="susfs_empty_mounts">No mount prefix is hidden.</string>
+
+    <string name="susfs_section_paths">Hidden paths</string>
+    <string name="susfs_section_paths_summary">These paths answer ENOENT to other apps. The path has to exist before it can be hidden.</string>
+    <string name="susfs_add_path">Absolute path</string>
+    <string name="susfs_add_path_hint">/data/local/tmp/example</string>
+    <string name="susfs_empty_paths">No path is hidden.</string>
+
+    <string name="susfs_add">Add</string>
+    <string name="susfs_remove">Remove</string>
+    <string name="susfs_table_missing">This kernel does not expose this list.</string>
+
+    <string name="susfs_section_switches">Runtime switches</string>
+    <string name="susfs_logging">Kernel log</string>
+    <string name="susfs_logging_summary">Forward the module\'s own messages to the kernel log. Useful while setting the lists up, noisy afterwards.</string>
+    <string name="susfs_avc">AVC spoof</string>
+    <string name="susfs_avc_summary">Answer SELinux denials for app processes with a deny-by-default policy instead of the real one.</string>
+
+    <string name="susfs_section_facts">What the module reports</string>
+    <string name="susfs_fact_kmi">Kernel module interface</string>
+    <string name="susfs_fact_expose_proc">Expose /proc</string>
+    <string name="susfs_fact_hide_from_apps">Hide from apps</string>
+    <string name="susfs_fact_no_extra">Extra layers</string>
+    <string name="susfs_fact_min_mount_id">Minimum mount id</string>
+    <string name="susfs_fact_hooks">Redirect hooks</string>
+  <string name="susfs_fact_rules">Saved rules</string>
+    <string name="susfs_fact_off">off</string>
+    <string name="susfs_fact_on">on</string>
+    <string name="susfs_fact_unknown">—</string>
+
+  <string name="susfs_note">The lists above are the running kernel\'s state, not a config file. Every change is also written to /data/adb/csu/susfs.rules and replayed on the next boot; only whether the module loads at all is decided when the image is patched.</string>
+    <string name="susfs_avc_blocked">The module could not resolve this device root domain (su_sid=0), so the kernel refuses to arm the spoof. The next boot fixes it; if this build exports its parameters writable, one tap is enough right now.</string>
+</resources>

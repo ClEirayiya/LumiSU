@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">允許寫入分區？</string>
+    <string name="consent_tier_fatal">T0 致命</string>
+    <string name="consent_tier_system">T1 系統</string>
+    <string name="consent_tier_data">T2 資料</string>
+    <string name="consent_tier_other">T3 其他</string>
+    <string name="consent_command">指令</string>
+    <string name="consent_target">目標</string>
+    <string name="consent_range">範圍</string>
+    <string name="consent_source">資料來源</string>
+    <string name="consent_impact">影響</string>
+    <string name="consent_reason">原因</string>
+    <string name="consent_timeout">%1$d 秒內沒有回答就按拒絕處理。在你回答之前，一個位元組都不會寫入。</string>
+    <string name="consent_typed_label">輸入 %1$s 以確認</string>
+    <string name="consent_deny">拒絕</string>
+    <string name="consent_allow_once">允許一次</string>
+    <string name="consent_allow_session">本次開機允許</string>
+    <string name="consent_unknown">未知</string>
+    <string name="consent_notification_title">有指令要寫入分區</string>
+    <string name="consent_notification_text">%1$s · %2$s</string>
+    <string name="consent_notification_channel">分區寫入</string>
+    <string name="consent_answer_failed">沒能記下你的回答。指令仍在等待，請再試一次。</string>
+</resources>

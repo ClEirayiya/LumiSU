@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="consent_title">Allow writing a partition?</string>
+    <string name="consent_tier_fatal">T0 fatal</string>
+    <string name="consent_tier_system">T1 system</string>
+    <string name="consent_tier_data">T2 data</string>
+    <string name="consent_tier_other">T3 other</string>
+    <string name="consent_command">Command</string>
+    <string name="consent_target">Target</string>
+    <string name="consent_range">Range</string>
+    <string name="consent_source">Source</string>
+    <string name="consent_impact">Effect</string>
+    <string name="consent_reason">Why</string>
+    <string name="consent_timeout">No answer within %1$d seconds counts as a refusal. Not one byte is written before you answer.</string>
+    <string name="consent_typed_label">Type %1$s to confirm</string>
+    <string name="consent_deny">Refuse</string>
+    <string name="consent_allow_once">Allow once</string>
+    <string name="consent_allow_session">Allow this boot</string>
+    <string name="consent_unknown">unknown</string>
+    <string name="consent_notification_title">A command wants to write a partition</string>
+    <string name="consent_notification_text">%1$s · %2$s</string>
+    <string name="consent_notification_channel">Partition writes</string>
+    <string name="consent_answer_failed">Could not record the answer. The command is still waiting; try again.</string>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="studio_interface">Interface architecture</string>
+    <string name="studio_interface_hint">Workspace: top tabs and reading cards. Studio: command dock, console dashboard and compact panels. Palettes are independent.</string>
+    <string name="studio_runtime_title">CURRENT SESSION</string>
+    <string name="studio_shortcuts">Quick commands</string>
+
+    <!-- The console readout that replaces two sentences about the payload. -->
+    <string name="studio_payload_ahead">payload ahead of the running module</string>
+    <string name="studio_payload_current">running module matches the payload</string>
+
+    <!-- FlClash theme swatches (iOS system colours). -->
+    <string name="flclash_seed">FlClash accent</string>
+    <string name="flclash_seed_summary">iOS system colours, the seed FlClash generates its whole palette from.</string>
+    <string name="flclash_blue">Blue</string>
+    <string name="flclash_purple">Purple</string>
+    <string name="flclash_pink">Pink</string>
+    <string name="flclash_red">Red</string>
+    <string name="flclash_orange">Orange</string>
+    <string name="flclash_yellow">Yellow</string>
+    <string name="flclash_green">Green</string>
+    <string name="flclash_grey">Grey</string>
+</resources>

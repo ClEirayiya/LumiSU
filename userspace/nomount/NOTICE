@@ -1,0 +1,10 @@
+NoMount is vendored from https://github.com/maxsteeel/nomount
+commit dcd77d0 (v2.3.1), directory kernel/src.
+
+It is licensed GPL-3.0, the same license as this repository, so it is
+combined here as one work; see LICENSE. The files are unmodified: the only
+local change is where they live, and the fact that we build them as an
+external module (CONFIG_NOMOUNT=m) instead of patching fs/Kconfig.
+
+Do not edit these files in place. Update them by re-copying upstream so a
+future diff is still meaningful.

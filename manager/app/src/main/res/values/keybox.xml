@@ -1,0 +1,15 @@
+<resources>
+    <string name="keybox_title">Keybox</string>
+    <string name="keybox_summary">Replaces the attestation chain that apps read through the keystore. One import, written to every installed reader: Tricky Store and OhMyKeymint.</string>
+    <string name="keybox_status_label">Installed</string>
+    <string name="keybox_import_title">Import a keybox</string>
+    <string name="keybox_import_summary">Pick an XML file. The private key is checked against the certificate before anything is written.</string>
+    <string name="keybox_import_action">Choose a file</string>
+    <string name="keybox_url_label">Fetch from a URL</string>
+    <string name="keybox_url_placeholder">https://…/keybox.xml</string>
+    <string name="keybox_fetch">Download and install</string>
+    <string name="keybox_remove_title">Remove the keybox</string>
+    <string name="keybox_remove_summary">Deletes keybox.xml from every installed reader. Both keep running with the hardware chain.</string>
+    <string name="keybox_remove_action">Remove</string>
+    <string name="keybox_note">A keybox that passes every local check can still be revoked by Google — that list is not published offline, so it cannot be checked here.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="webui_unavailable_title">Module WebUI could not load</string>
+    <string name="webui_retry">Retry</string>
+    <string name="webui_close">Close</string>
+    <string name="webui_loading_local">Loading module interface…</string>
+    <string name="reboot_confirm_title">Confirm restart</string>
+    <string name="reboot_confirm_summary">This changes the device power state. Save your work first.</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_dune">Dune</string>
+    <string name="theme_forest">Forest</string>
+    <string name="theme_ocean">Ocean</string>
+    <string name="theme_graphite">Graphite</string>
+    <string name="theme_mauve">Mauve</string>
+</resources>

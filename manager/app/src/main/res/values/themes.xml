@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.LumiSU" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+    <style name="Theme.LumiSU.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ic_splash_background</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/ic_splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/lumisu_icon</item>
+        <item name="windowSplashScreenAnimationDuration">280</item>
+        <item name="postSplashScreenTheme">@style/Theme.LumiSU</item>
+    </style>
+
+    <style name="Theme.LumiSU.WebUI" parent="Theme.LumiSU">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <!-- A translucent shell so the confirmation card reads as a dialog over whatever the
+         user was doing, not as another page. -->
+    <style name="Theme.LumiSU.Dialog" parent="Theme.LumiSU">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+    </style>
+</resources>

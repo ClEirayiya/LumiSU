@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFF8F0E0</color>
+    <color name="ic_splash_background">#FFFAF9F5</color>
+
+    <!-- One colour per launcher icon: the badge art is a circle on this exact shade, so the
+         adaptive mask never shows a seam or a black corner. -->
+    <color name="icon_bg_00">#FFF8F0E0</color>
+    <color name="icon_bg_01">#FFF8F8E8</color>
+    <color name="icon_bg_02">#FFF8F8F0</color>
+    <color name="icon_bg_03">#FFF8F8E8</color>
+    <color name="icon_bg_04">#FFF8F8E8</color>
+    <color name="icon_bg_05">#FFF8F0E0</color>
+    <color name="icon_bg_06">#FFF8F0E8</color>
+    <color name="icon_bg_07">#FFF8D0B8</color>
+    <color name="icon_bg_08">#FFF8F8F8</color>
+    <color name="icon_bg_09">#FFF8F8E8</color>
+    <color name="icon_bg_10">#FFE0E0E0</color>
+    <color name="icon_bg_11">#FFD8D8D8</color>
+    <color name="icon_bg_12">#FFE8E8E8</color>
+    <color name="icon_bg_13">#FFE0E0E0</color>
+    <color name="icon_bg_14">#FFE8E8E8</color>
+</resources>

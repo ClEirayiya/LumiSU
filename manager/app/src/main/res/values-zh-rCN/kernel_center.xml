@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kernel_center_title">内核扩展中心</string>
+    <string name="kernel_center_open">内核扩展中心</string>
+    <string name="kernel_center_open_summary">把 SUSFS、AVC 伪装、引导状态、应用隐藏与调试开关收到一个入口。</string>
+
+    <string name="kernel_center_susfs">SUSFS</string>
+    <string name="kernel_center_susfs_loaded">本次开机已加载</string>
+    <string name="kernel_center_susfs_idle">未加载</string>
+    <string name="kernel_center_reading">正在读取内核状态…</string>
+    <string name="kernel_center_unreachable">内核模块没有回应。这个内核可能还不提供 SUSFS 节点。</string>
+    <string name="kernel_center_kmi">内核接口</string>
+    <string name="kernel_center_mounts">已隐藏挂载前缀</string>
+    <string name="kernel_center_rules">已保存规则</string>
+    <string name="kernel_center_avc">伪装 AVC 拒绝</string>
+    <string name="kernel_center_avc_summary">把 SELinux 拒绝的来源从 root 域改成普通特权应用。</string>
+    <string name="kernel_center_avc_no_domain">模块解析不到 root 域（su_sid=0），内核因此拒绝这个开关。重新刷入让加载器带上 su_ctx。</string>
+    <string name="kernel_center_susfs_open">SUSFS 设置</string>
+    <string name="kernel_center_susfs_open_summary">隐藏的模块、挂载前缀、路径与规则文件。</string>
+
+    <string name="kernel_center_boot_state">引导状态</string>
+    <string name="kernel_center_boot_state_summary">bootloader 与 vbmeta 向应用报告的值。</string>
+    <string name="kernel_center_repatch">重新修补并刷入</string>
+    <string name="kernel_center_repatch_summary">到安装中心重建镜像，去掉这个特性。</string>
+
+
+    <string name="kernel_center_debug">开发者选项与 USB 调试</string>
+
+    <string name="kernel_center_status_supported">可用</string>
+    <string name="kernel_center_status_forced">已被启动配置强制指定</string>
+    <string name="kernel_center_status_unsupported">这个内核没有</string>
+    <string name="kernel_center_status_unknown">没有回应</string>
+    <string name="kernel_center_debug_summary">隐藏开发者选项入口：system_server 启动前改一次，开机完成后再通过 provider 纠正一次。</string>
+    <string name="kernel_center_hide_developer_summary">每次开机后都让开发者选项界面保持隐藏。</string>
+    <string name="kernel_center_hide_adb_summary">旧标志位。USB 调试本身不会再被关掉。</string>
+    <string name="kernel_center_debug_notice">USB 调试保持可用：关掉它会让手机重启后连不上电脑，只能重新刷机才能救回来。</string>
+    <string name="kernel_center_nomount">NoMount</string>
+    <string name="kernel_center_nomount_loaded">运行中 %1$s</string>
+    <string name="kernel_center_nomount_idle">未加载</string>
+    <string name="kernel_center_nomount_summary">在内核里重定向路径，不创建挂载点，所以 mountinfo 里不会多出任何东西。最常见的用途是 LSPosed 的 dex2oat 包装。</string>
+    <string name="kernel_center_nomount_rules">规则</string>
+    <string name="kernel_center_nomount_load">加载模块</string>
+    <string name="kernel_center_nomount_load_summary">插入对应这版内核的 nomount 模块，并重放已保存的规则。</string>
+    <string name="kernel_center_nomount_hint">规则保存在 /data/adb/csu/nomount.rules，只有该文件存在时才会在开机时重放。</string>
+    <string name="kernel_center_nomount_method">隐藏方式</string>
+    <string name="kernel_center_nomount_method_summary">切换立即生效并跨重启保留，两者只能有一个在生效。</string>
+    <string name="kernel_center_nomount_method_nomount">无挂载重定向</string>
+    <string name="kernel_center_nomount_method_susfs">SUSFS 挂载隐藏</string>
+    <string name="kernel_center_nomount_mismatch">保存的方式与内核实际运行的不一致：切换没有生效。刷新后显示的是内核状态，不是配置文件。</string>
+    <string name="kernel_center_nomount_via_susfs">由 SUSFS 接管 · 本次开机已加载</string>
+    <string name="kernel_center_nomount_susfs_off">SUSFS 未编入内核 · 挂载隐藏未生效</string>
+    <string name="kernel_center_nomount_susfs_load">立即加载 SUSFS</string>
+    <string name="kernel_center_nomount_susfs_load_summary">插入对应这版内核的 SUSFS 模块，并重放已保存的规则。</string>
+    <string name="kernel_center_nomount_susfs_off_action">勾选 SUSFS 重新修补</string>
+    <string name="kernel_center_nomount_susfs_off_summary">镜像未带 --susfs 修补。到安装页勾选 SUSFS 后重新刷入。</string>
+</resources>

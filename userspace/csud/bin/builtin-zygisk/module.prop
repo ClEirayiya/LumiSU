@@ -1,0 +1,6 @@
+id=claudsu_builtin_zygisk
+name=ClaudSU Built-in Zygisk
+version=v2.5-dfe0b4d
+versionCode=32738
+author=JingMatrix, NkBe, SukiSU-Nova and ClaudSU contributors
+description=Boot-integrated Zygisk

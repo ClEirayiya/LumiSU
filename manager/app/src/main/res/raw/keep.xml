@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The interface row builds its dropdown from a listOf(...) of four strings.
+  R8's resource-usage map only recorded the first and the last element of that
+  list, so the shrinker dropped the two in the middle ("Liquid glass" and
+  "FlClash") even though the code reads them at runtime. Keep all four by hand:
+  a missing string here is a Resources$NotFoundException the moment someone
+  opens Settings, and the FlClash entry would silently disappear from the row.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/settings_ui_mode,@string/settings_ui_mode_glass,@string/settings_ui_mode_flclash,@string/settings_ui_mode_coui,@string/settings_ui_mode_summary" />

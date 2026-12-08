@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Adapted from the pinned BuiltZygisk policy for a normal ClaudSU boot.
+# No app-domain access wildcard or live system_server attach rules.
+allow zygote csu_file sock_file { read write getattr open }
+allow zygote csu dir search
+allow zygote csu { lnk_file file } read
+allow zygote zygote process execmem
+allow system_server system_server process execmem
+allow zygote tmpfs file { open getattr read write map execute }
+allow system_server tmpfs file { open getattr read write map execute }
+allow zygote proc file { open getattr read }
+allow zygote nsfs file { open getattr read }
+# The compiled loader is an ordinary system_file under a boot-owned directory.
+allow zygote system_file file { open getattr read map execute }

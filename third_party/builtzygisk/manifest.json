@@ -1,0 +1,57 @@
+{
+  "implementation": "BuiltZygisk",
+  "upstream_tag": "v3.0.0",
+  "upstream_commit": "c60f21b9e00e35e898f8d21e0612465b76b9beec",
+  "builtzygisk_commit": "dfe0b4d2cac3d91a72880b073c3f1d95bc8953d4",
+  "license": "GPL-3.0",
+  "source_patch": "third_party/builtzygisk/claudsu.patch",
+  "rebuild": {
+    "note": "The aarch64 binaries under userspace/csud/bin/aarch64/builtin-zygisk are built from source-inputs with claudsu.patch applied, then ClaudSU's rename patch (artefact names, socket names, runtime directory) and the zygiskd root-probe fix. Rebuild recipe is in BUILD.md.",
+    "host": "windows-x86_64",
+    "ndk": "29.0.14206865",
+    "cmake": "3.22.1",
+    "cxx_std": "c++20",
+    "cargo_toolchain": "stable-x86_64-pc-windows-gnu",
+    "cargo_target": "aarch64-linux-android",
+    "cargo_link_arg": "--target=aarch64-linux-android29",
+    "version_string": "v2.5-dfe0b4d-claudsu"
+  },
+  "abis": {
+    "arm64-v8a/libandroid_runtime_ext.so": "db494189fc00053b3523cb493bba5f7746c7341576b99defaa8de57b79e83348",
+    "arm64-v8a/zygisk-ptrace": "b4191cee922ab300da137a0b962f4c8d0b35e5d6271834c2961c1429b52847ad",
+    "arm64-v8a/zygiskd": "13fc8ad57e6c5d117a11a195d844243c481e8367d3459568a0fdae07350bcf0f",
+    "armeabi-v7a/zygiskd": "b407b428449f336a3eb72427649f68e1cca20993fedeb00a2e9bd34235bae4f6",
+    "module.prop": "927182f2c5737b2c4aebaacb96b334b4bd997a49493923c61d7d34f448da1548",
+    "x86_64/libzygisk.so": "33ade100209314d870acd85e27dcb602d1bf4346a285aafe3fcf8f182a519fc0",
+    "x86_64/zygisk-ptrace": "db0284cf907fb7896f051b3b5f63d9fbd8c1103256f0078c56b3c4cd91dc03f5",
+    "x86_64/zygiskd": "bca4ab03e01a7f0c0294a3c3e17e27e523dbc37803e192c6128cb17c0e808fd2",
+    "zygisk-sepolicy.rule": "4c961109a2c6804195aec6dc952ebd75998ed8eaf54a136a405a6f7feb5e96af"
+  },
+  "module_deployment": false,
+  "manager_apk_only": true,
+  "embedded": {
+    "aarch64": {
+      "builtin-zygisk/libandroid_runtime_ext.so": "953e5aa9803d254f4d8509a6c365b0821cf21e3a5d9cc51e72dee61572c9062b",
+      "builtin-zygisk/zygisk-ptrace64": "8bd66a8c6df068f0600b819f58f0bfab879a60dcdcc0ab92a31e17c2e4111ca4",
+      "builtin-zygisk/zygiskd64": "d89eadd4b2b347a360c58eef67d00035d6ee296fdd72d56be73daa661b70259c"
+    },
+    "x86_64": {
+      "builtin-zygisk/zygisk-ptrace64": "8bd66a8c6df068f0600b819f58f0bfab879a60dcdcc0ab92a31e17c2e4111ca4",
+      "builtin-zygisk/zygiskd64": "d89eadd4b2b347a360c58eef67d00035d6ee296fdd72d56be73daa661b70259c"
+    }
+  },
+  "runtime": {
+    "normal_boot_only": true,
+    "enabled_by_default": false,
+    "abi_bits": 64,
+    "live_handover": false
+  },
+  "source_inputs": {
+    "BuiltZygisk-source.tar.gz": "1a130ab2a0ee617921f7f4686eb0cfa32900fc62551599fb9a6b68263d0dc82d",
+    "bhook-025976e.tar.gz": "86e579b9f8e0b3f62c58a93d9136f70ff8152cd0cd380e154b8a71fd13fd6aef",
+    "dobby-c1da031.tar.gz": "3d0232a809becd99f5ae681bd64c5dab94c65f698751620d8c7e415c08496294",
+    "lsplt-2cfb537.tar.gz": "3868db44023be0a383129d6429781df0decd1f95e52cd9a6fa8feebe1f87f6c4",
+    "rv64hook-de3f6df.tar.gz": "a43ced1fc30ad20b83a5dda39ee162159049cd8e729b4aba1b6f88c5ab5e4f9c",
+    "zygiskd-Cargo.lock": "c649f518052d45301077d1c77048631c876e7c7b47064a1579fe36112e23ca69"
+  }
+}

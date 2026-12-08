@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="webui_unavailable_title">模块 WebUI 无法加载</string>
+    <string name="webui_retry">重试</string>
+    <string name="webui_close">关闭</string>
+    <string name="webui_loading_local">正在加载模块界面…</string>
+    <string name="reboot_confirm_title">确认重启方式</string>
+    <string name="reboot_confirm_summary">这会改变设备运行状态，请先保存当前工作。</string>
+    <string name="theme_paper">素纸</string>
+    <string name="theme_dune">沙丘</string>
+    <string name="theme_forest">森野</string>
+    <string name="theme_ocean">海雾</string>
+    <string name="theme_graphite">石墨</string>
+    <string name="theme_mauve">暮紫</string>
+</resources>

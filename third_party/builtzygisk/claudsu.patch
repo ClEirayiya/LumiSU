@@ -1,0 +1,982 @@
+--- a/loader/src/common/files.cpp
++++ b/loader/src/common/files.cpp
+@@ -1,3 +1,4 @@
++#include <cstdlib>
+ #include "files.hpp"
+ 
+ #include <sys/sysmacros.h>
+--- a/loader/src/include/zn_hook.hpp
++++ b/loader/src/include/zn_hook.hpp
+@@ -34,7 +34,7 @@
+ }
+ 
+ inline void initPltEngineFromConfig() {
+-    FILE* fp = fopen("/data/system/nyazygisk/config.prop", "re");
++    FILE* fp = fopen("/data/system/claudsu_zygisk/config.prop", "re");
+     if (!fp) return;
+     char line[128];
+     while (fgets(line, sizeof(line), fp)) {
+--- a/loader/src/injector/clean.cpp
++++ b/loader/src/injector/clean.cpp
+@@ -30,7 +30,7 @@
+ #include "solist.hpp"
+ #include "zygisk.hpp"
+ 
+-constexpr const char *kConfigPath = "/data/system/nyazygisk/config.prop";
++constexpr const char *kConfigPath = "/data/system/claudsu_zygisk/config.prop";
+ 
+ void clean_libc_trace() {
+     const auto status = Atexit::scrubFingerprint();
+@@ -76,12 +76,12 @@
+     return found;
+ }
+ 
+-bool is_anonymous_memory_enabled() { return config_line_present("anonymous_memory", "1"); }
++bool is_anonymous_memory_enabled() { return false; }
+ 
+ // Opt-in, like anonymous_memory: the custom module loader (loader/src/linker/) is
+ // experimental, so a missing config.prop (fresh install) or a config without the key
+ // keeps the plain android_dlopen_ext path until the WebUI explicitly turns it on.
+-bool is_custom_linker_enabled() { return config_line_present("custom_linker", "1"); }
++bool is_custom_linker_enabled() { return false; }
+ 
+ // PLT hook engine for ZN modules: bytehook (default) or lsplt.
+ bool is_lsplt_engine_configured() { return config_line_present("plt_engine", "lsplt"); }
+--- a/loader/src/injector/hook.cpp
++++ b/loader/src/injector/hook.cpp
+@@ -377,34 +377,7 @@
+     }
+ 
+     PLT_HOOK_REGISTER(android_runtime_dev, android_runtime_inode, fork);
+-    PLT_HOOK_REGISTER(android_runtime_dev, android_runtime_inode, unshare);
+     PLT_HOOK_REGISTER(android_runtime_dev, android_runtime_inode, strdup);
+-    PLT_HOOK_REGISTER(android_runtime_dev, android_runtime_inode, property_get);
+-
+-    // Precise FD-tracked TracerPid sanitization hooks on relevant runtime libraries
+-    for (const auto &map : cached_map_infos) {
+-        if (map.offset != 0 || !map.is_private || !(map.perms & PROT_READ)) continue;
+-        if (map.path.ends_with("/libzygisk.so") || map.path.ends_with("/libc.so")) continue;
+-
+-        if (map.path.ends_with("/libandroid_runtime.so") ||
+-            map.path.ends_with("/libart.so") ||
+-            map.path.ends_with("/libjavacore.so") ||
+-            map.path.ends_with("/libopenjdk.so") ||
+-            map.path.ends_with("/libbase.so")) {
+-            register_hook_optional(map.dev, map.inode, "open",
+-                                   reinterpret_cast<void *>(new_open),
+-                                   reinterpret_cast<void **>(&old_open));
+-            register_hook_optional(map.dev, map.inode, "openat",
+-                                   reinterpret_cast<void *>(new_openat),
+-                                   reinterpret_cast<void **>(&old_openat));
+-            register_hook_optional(map.dev, map.inode, "close",
+-                                   reinterpret_cast<void *>(new_close),
+-                                   reinterpret_cast<void **>(&old_close));
+-            register_hook_optional(map.dev, map.inode, "read",
+-                                   reinterpret_cast<void *>(new_read),
+-                                   reinterpret_cast<void **>(&old_read));
+-        }
+-    }
+ 
+     if (!lsplt::CommitHook(cached_map_infos)) LOGE("HookContext::hook_plt failed");
+ 
+--- a/loader/src/injector/module.cpp
++++ b/loader/src/injector/module.cpp
+@@ -410,7 +410,6 @@
+ void ZygiskContext::run_modules_post() {
+     flags |= POST_SPECIALIZE;
+ 
+-    size_t modules_unloaded = 0;
+     for (const auto &m : modules) {
+         if (flags & APP_SPECIALIZE) {
+             m.postAppSpecialize(args.app);
+@@ -419,37 +418,9 @@
+         }
+     }
+ 
+-    // Only modules that fell back to the system linker ended up in solist and
+-    // bumped g_module_load_counter; custom-linker modules leave no such trace,
+-    // so the scrub accounting must count only the system-loaded ones.
+-    size_t system_loaded = 0;
+-    size_t system_unloaded = 0;
+-    for (const auto &m : modules) {
+-        if (m.loadedBySystem()) system_loaded++;
+-    }
+-
+-    // Reverse: the allocator is LIFO, so releasing back to front hands the blocks back
+-    // in ascending order and leaves the allocation sequence monotonic.
++
+     for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
+-        bool by_system = it->loadedBySystem();
+-        if (it->tryUnload()) {
+-            modules_unloaded++;
+-            if (by_system) system_unloaded++;
+-        }
+-    }
+-
+-    if (modules.size() > 0 && g_hook != nullptr) {
+-        LOGV("modules unloaded: %zu/%zu (system-loaded: %zu)", modules_unloaded, modules.size(),
+-             system_loaded);
+-        if (modules.size() == modules_unloaded) clean_libc_trace();
+-        // "zygisk-module" is the memfd name (zygiskd.rs:264); b4d31ab fixed the same
+-        // stale needle in spoof_virtual_maps but missed this call site. Custom-linker
+-        // modules are not in solist, so only scrub when something went through fallback.
+-        if (system_loaded > 0) {
+-            clean_linker_trace("zygisk-module", system_loaded, system_unloaded, true);
+-        }
+-        g_hook->should_spoof_maps =
+-            (flags & APP_SPECIALIZE) && (modules.size() - modules_unloaded) > 0;
++        it->tryUnload();
+     }
+ }
+ 
+@@ -538,20 +509,6 @@
+ void ZygiskContext::nativeForkSystemServer_pre() {
+     LOGV("pre forkSystemServer");
+     flags |= SERVER_FORK_AND_SPECIALIZE;
+-
+-    for (auto &map : g_hook->cached_map_infos) {
+-        if (map.dev == 0 && map.inode == 0 && map.offset == 0 && map.is_private &&
+-            map.path == "[anon:stack_and_tls:main]") {
+-            if ((map.perms & PROT_READ) == 0) {
+-                LOGV("Skipping non-readable stack map at %p", reinterpret_cast<void *>(map.start));
+-                continue;
+-            }
+-            auto search_from = reinterpret_cast<char *>(map.start);
+-            auto search_to = reinterpret_cast<char *>(map.end);
+-            spoof_zygote_fossil(search_from, search_to, "ref_profiles");
+-            break;
+-        }
+-    }
+ 
+     fork_pre();
+     if (is_child()) {
+@@ -609,30 +566,6 @@
+     g_hook->anonymous_memory_enabled = is_anonymous_memory_enabled();
+     flags |= APP_FORK_AND_SPECIALIZE;
+ 
+-    if (g_hook->zygote_unmounted_times < 5 && g_hook->zygote_traces.size() == 0) {
+-        info_flags = zygiskd::GetProcessFlags(args.app->uid);
+-
+-        g_hook->zygote_traces = check_zygote_traces(info_flags, g_hook->zygote_unmounted_times);
+-
+-        if (!abort_zygote_unmount(g_hook->zygote_traces, info_flags)) {
+-            auto removal_predicate = [](const mount_info &trace) {
+-                LOGV("unmounting %s (mnt_id: %u)", trace.target.c_str(), trace.id);
+-                if (umount2(trace.target.c_str(), MNT_DETACH) == 0) {
+-                    return true;  // Success: Mark for removal.
+-                } else {
+-                    LOGE("failed to unmount %s: %s", trace.target.c_str(), strerror(errno));
+-                    return false;  // Failure: Keep this trace in the vector.
+-                }
+-            };
+-
+-            auto new_end = std::remove_if(g_hook->zygote_traces.begin(),
+-                                          g_hook->zygote_traces.end(), removal_predicate);
+-
+-            g_hook->zygote_traces.erase(new_end, g_hook->zygote_traces.end());
+-            g_hook->zygote_unmounted_times += 1;
+-        }
+-    }
+-
+     fork_pre();
+     if (is_child()) {
+         app_specialize_pre();
+--- a/loader/src/ptracer/main.cpp
++++ b/loader/src/ptracer/main.cpp
+@@ -27,7 +27,7 @@
+ #ifdef WORK_DIRECTORY
+ const char *const kWorkDirectory = STRINGIFY(WORK_DIRECTORY);
+ #else
+-const char *const kWorkDirectory = "/data/system/nyazygisk";
++const char *const kWorkDirectory = "/data/system/claudsu_zygisk";
+ #endif
+ 
+ // Fills in the address of the monitor's control socket.
+@@ -180,17 +180,12 @@
+     const auto command = std::string_view(argv[1]);
+     if (command == "monitor"sv) {
+         return handle_monitor();
+-    } else if (command == "trace"sv) {
++    }
++    if (command == "trace"sv && argc == 4 && std::string_view(argv[3]) == "--spawn"sv) {
+         return handle_trace(argc, argv);
+-    } else if (command == "ctl"sv) {
+-        return handle_ctl(argc, argv);
+-    } else if (command == "version"sv) {
+-        return handle_version();
+-    } else {
+-        fprintf(stderr, "error: unknown command '%s'\n", argv[1]);
+-        print_usage(argv[0]);
+-        return EXIT_FAILURE;
+-    }
++    }
++    if (command == "version"sv) return handle_version();
++    return EXIT_FAILURE;
+ }
+ 
+ /**
+--- a/loader/src/ptracer/monitor_impl.cpp
++++ b/loader/src/ptracer/monitor_impl.cpp
+@@ -1,6 +1,7 @@
+ #include <fcntl.h>
+ #include <linux/eventpoll.h>
+ #include <sys/signalfd.h>
++#include <sys/stat.h>
+ #include <sys/socket.h>
+ #include <sys/un.h>
+ #include <sys/wait.h>
+@@ -354,7 +355,7 @@
+         PLOGE("bind socket");
+         return false;
+     }
+-    return true;
++    return chmod(addr.sun_path, 0600) == 0;
+ }
+ 
+ void AppMonitor::SocketHandler::HandleEvent([[maybe_unused]] EventLoop &loop, uint32_t) {
+@@ -377,7 +378,11 @@
+                 recv(sock_fd_, buf_.data(), buf_.size(), 0);
+                 continue;
+             }
+-            real_size = sizeof(MsgHead) + msg_header.length;
++            if (msg_header.length > 16384 || static_cast<size_t>(nread) != sizeof(MsgHead) + msg_header.length) {
++                recv(sock_fd_, buf_.data(), buf_.size(), 0);
++                continue;
++            }
++            real_size = nread;
+         } else {
+             if (static_cast<size_t>(nread) != sizeof(Command)) {
+                 LOGE("SocketHandler: received invalid size for cmd %d, size %zd", msg_header.cmd,
+@@ -401,16 +406,10 @@
+ 
+         switch (full_msg.cmd) {
+         case START:
+-            monitor_.request_start();
+-            break;
+         case STOP:
+-            monitor_.request_stop("user requested");
+-            break;
+         case EXIT:
+-            monitor_.request_exit();
+-            break;
+         case REARM:
+-            monitor_.request_rearm();
++            // Built-in engine is controlled only at a normal boot boundary.
+             break;
+         case ZYGOTE_INJECTED:
+             monitor_.get_abi_manager().notify_injected();
+@@ -733,38 +732,13 @@
+             clean_prog.resize(clean_prog.size() - 10);
+         }
+ 
+-        bool is_zygote = (clean_prog == monitor_.get_abi_manager().program_path_);
+-#if defined(__LP64__)
+-        bool is_hyos_spawner = (clean_prog == "/system_ext/bin/hyos_spawner" ||
+-                                clean_prog.ends_with("/hyos_spawner"));
+-#else
+-        bool is_hyos_spawner = false;
+-#endif
+-
+-        if (!is_zygote && !is_hyos_spawner) {
+-            break;  // Irrelevant program, exit block and return false.
+-        }
+-
+-        const char *tracer;
+-        if (is_hyos_spawner) {
+-            // Not check_and_prepare_injection(): that would count hyos_spawner execs
+-            // in the Zygote crash-loop counter and reset zygote_injected.
+-            tracer = monitor_.get_abi_manager().prepare_aux_injection();
+-            if (!tracer) {
+-                LOGE("daemon unavailable, skipping hyos_spawner %d", pid);
+-                break;
+-            }
+-        } else {
+-            tracer = monitor_.get_abi_manager().check_and_prepare_injection();
+-            if (tracer == nullptr) {
+-                LOGE("failed to prepare injector for zygote %d", pid);
+-                break;
+-            }
+-        }
++        auto *abi = &monitor_.get_abi_manager();
++        if (clean_prog != abi->program_path_) break;
++        const char *tracer = abi->check_and_prepare_injection();
++        if (!tracer) break;
+ 
+         // --- Target Handover Sequence ---
+-        LOGI("intercepted %s %d, halting for injector hand-off",
+-             is_hyos_spawner ? "hyos_spawner" : "zygote", pid);
++        LOGI("intercepted zygote %d", pid);
+ 
+         // Force the process into a standard SIGSTOP state.
+         kill(pid, SIGSTOP);
+@@ -782,13 +756,7 @@
+             // Fork and execute the external injector daemon.
+             auto p = fork_dont_care();
+             if (p == 0) {
+-                if (is_hyos_spawner) {
+-                    execl(tracer, basename(tracer), "trace", std::to_string(pid).c_str(),
+-                          nullptr);
+-                } else {
+-                    execl(tracer, basename(tracer), "trace", std::to_string(pid).c_str(), "--spawn",
+-                          nullptr);
+-                }
++                execl(tracer, basename(tracer), "trace", std::to_string(pid).c_str(), "--spawn", nullptr);
+                 PLOGE("execute injector daemon");
+                 // The target is parked in SIGSTOP waiting for an injector that will not
+                 // arrive, so release it. Killing it feeds a zygote restart loop, which
+--- a/zygiskd/Cargo.toml
++++ b/zygiskd/Cargo.toml
+@@ -18,7 +18,6 @@
+ num_enum = "0.7"
+ passfd = "0.1"
+ procfs = "0.18"
+-proc-maps = "0.4"
+ serde_json = "1.0"
+ 
+ rustix = { git = "https://github.com/JingMatrix/rustix", branch = "main", features = [ "fs", "net", "pipe", "thread" ] }
+--- a/zygiskd/src/main.rs
++++ b/zygiskd/src/main.rs
+@@ -161,9 +161,9 @@
+     // Detect and globally set the root implementation.
+     root_impl::setup();
+     log::info!("Current root implementation: {:?}", root_impl::get());
+-    // NyaZygisk owns mount cleanup for app processes. Keep the root solution from
++    anyhow::ensure!(matches!(root_impl::get(), root_impl::RootImpl::KernelSU), "ClaudSU boot runtime required");
++    // ClaudSU retains per-app unmount ownership. for app processes. Keep the root solution from
+     // performing the same work independently before our namespace policy runs.
+-    root_impl::take_over_umount();
+     zygiskd::main(tmp_path)
+ }
+ 
+--- a/zygiskd/src/root_impl/kernelsu.rs
++++ b/zygiskd/src/root_impl/kernelsu.rs
+@@ -1,501 +1,93 @@
+-// src/root_impl/kernelsu.rs
+-
+-//! Detection and interaction logic for the KernelSU root solution.
+-//!
+-//! This module provides a unified API to interface with KernelSU, abstracting away the
+-//! underlying communication details. It is designed with backwards compatibility in mind,
+-//! supporting both the modern `ioctl` interface and the legacy `prctl` interface.
+-//!
+-//! The core design revolves around a one-shot detection mechanism. On the first call to
+-//! any function in this module, `detect_version`'s initialization logic runs once.
+-//! It first attempts to connect using the modern `ioctl` method. If that fails, it falls
+-//! back to the legacy `prctl` method. The result of this detection—including the determined
+-//! communication method and version status—is cached globally for the lifetime of the process.
+-//! All subsequent calls are then dispatched to the correct implementation instantly,
+-//! avoiding any repeated detection overhead.
+-
+-use crate::constants::{MAX_KSU_VERSION, MIN_KSU_VERSION};
+-use log::{info, warn};
+-use std::ffi::c_char;
+-use std::fs;
+-use std::os::fd::RawFd;
+-use std::path::Path;
++// ClaudSU adaptation of BuiltZygisk's KernelSU backend (GPL-3.0).
++use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+ use std::sync::OnceLock;
+ 
+-// --- KernelSU Communication Method Enum & Cached State ---
++const GET_INFO: u32 = 0x80104B02;
++const UID_GRANTED_ROOT: u32 = 0xC0004B08;
++const UID_SHOULD_UMOUNT: u32 = 0xC0004B09;
++const GET_MANAGER_APPID: u32 = 0x80004B0A;
++const LATE_LOAD_FLAG: u32 = 1 << 2;
++const USER_RANGE: u32 = 100_000;
++const CLAUDSU_UAPI: u32 = 6;
++const MIN_CLAUDSU: u32 = 32738;
+ 
+-/// Represents the detected communication method for the current KernelSU version.
+-/// This enum is central to dispatching calls to the correct implementation.
+-#[derive(Clone, Copy)]
+-enum Method {
+-    /// Modern ioctl interface via a dedicated file descriptor. The `RawFd` is cached
+-    /// here to be reused for all subsequent communication.
+-    Ioctl(RawFd),
+-    /// Legacy prctl interface, used by older KernelSU versions.
+-    Prctl,
+-}
+-
+-/// Represents the complete, immutable result of the one-time detection process.
+-/// Caching this entire struct ensures all necessary information is available atomically.
+-#[derive(Clone, Copy)]
+-struct DetectionResult {
+-    /// The communication channel to use (ioctl or prctl).
+-    method: Method,
+-    /// The determined version status of KernelSU.
+-    version: Version,
+-}
+-
+-/// Lazily initialized detection result. This `OnceLock` is the cornerstone of the module's
+-/// one-shot detection and caching strategy. It ensures that the detection logic is
+-/// thread-safe and executes exactly once.
+-static KSU_RESULT: OnceLock<Option<DetectionResult>> = OnceLock::new();
+-
+-// --- Modern `ioctl` Interface Constants and Structs ---
+-
+-/// Magic numbers used in the `reboot` syscall to request a KernelSU driver file descriptor.
+-const KSU_INSTALL_MAGIC1: u32 = 0xDEADBEEF;
+-const KSU_INSTALL_MAGIC2: u32 = 0xCAFEBABE;
+-
+-/*
+- * --- How to Calculate IOCTL Command Numbers ---
+- * The ioctl command number is a 32-bit integer encoded with information about the
+- * direction of data transfer, a magic 'type' character, and a sequence number. The size
+- * field is deliberately set to 0 by KernelSU's driver, bypassing the kernel's size check.
+- *
+- * The formula, from `<asm-generic/ioctl.h>`, is:
+- *   (((dir) << 30) | ((type) << 8) | (nr) | ((size) << 16))
+- *
+- * - dir: Data direction (_IOC_NONE=0, _IOC_WRITE=1, _IOC_READ=2).
+- * - type: An 8-bit magic number. For KernelSU, this is 'K' (ASCII 75).
+- * - nr: The 8-bit command sequence number.
+- * - size: The size of the argument. KernelSU explicitly uses 0.
+- *
+- * Example Calculation for KSU_IOCTL_GET_INFO:
+- * - C Definition: _IOC(_IOC_READ, 'K', 2, 0)
+- * - dir=2, type='K'=75, nr=2, size=0
+- * - Value = (2 << 30) | (75 << 8) | 2 = 0x80004B02
+- */
+-
+-// Calculated IOCTL command codes, matching `supercalls.h`'s use of _IOC(..., 0).
+-const KSU_IOCTL_GET_INFO: u32 = 0x80004B02;          // nr=2, dir=R
+-const KSU_IOCTL_UID_GRANTED_ROOT: u32 = 0xC0004B08;  // nr=8, dir=RW
+-const KSU_IOCTL_UID_SHOULD_UMOUNT: u32 = 0xC0004B09; // nr=9, dir=RW
+-const KSU_IOCTL_GET_MANAGER_UID: u32 = 0x80004B0A;   // nr=10, dir=R
+-const KSU_IOCTL_SET_FEATURE: u32 = 0x40004B0E;       // nr=14, dir=W
+-
+-/// KernelSU feature identifier for in-kernel per-app module unmounting.
+-const KSU_FEATURE_KERNEL_UMOUNT: u32 = 1;
+-
+-/// Data structures for ioctl commands.
+-/// The `#[repr(C)]` attribute is critical to ensure that the memory layout of these
+-/// Rust structs is identical to their C counterparts in the kernel, preventing data
+-/// corruption during FFI calls.
+-#[repr(C)]
+-struct KsuGetInfoCmd {
+-    version: u32,
+-    flags: u32,
+-    features: u32,
+-}
+-
+-#[repr(C)]
+-struct KsuUidGrantedRootCmd {
+-    uid: u32,
+-    granted: u8,
+-}
+-
+-#[repr(C)]
+-struct KsuUidShouldUmountCmd {
+-    uid: u32,
+-    should_umount: u8,
+-}
+-
+-#[repr(C)]
+-struct KsuGetManagerUidCmd {
+-    uid: u32,
+-}
+-
+-/// Mirrors `struct ksu_set_feature_cmd` from KernelSU's UAPI.
+-#[repr(C)]
+-struct KsuSetFeatureCmd {
+-    feature_id: u32,
+-    value: u64,
+-}
+-
+-// --- Legacy `prctl` Interface Constants ---
+-
+-/// The magic number identifying KernelSU-specific prctl commands.
+-const KERNEL_SU_OPTION: i32 = 0xdeadbeefu32 as i32;
+-/// prctl command codes for the legacy interface.
+-const CMD_GET_VERSION: usize = 2;
+-const CMD_UID_GRANTED_ROOT: usize = 12;
+-const CMD_UID_SHOULD_UMOUNT: usize = 13;
+-const CMD_GET_MANAGER_UID: usize = 16;
+-/// Special prctl command to detect KernelSU variants (e.g., "Next").
+-const CMD_HOOK_MODE: usize = 0xC0DEAD1A;
+-
+-/// Represents detected variants of KernelSU, which had slightly different behavior
+-/// in the legacy prctl implementation.
+-#[derive(Clone, Copy, Debug)]
+-enum KernelSuVariant {
+-    Official,
+-    Next,
+-}
+-
+-/// Lazily initialized variant for the legacy prctl method. Only used if fallback occurs.
+-static LEGACY_VARIANT: OnceLock<KernelSuVariant> = OnceLock::new();
+-/// Lazily initialized capability flag for the legacy prctl method. Only used if fallback occurs.
+-static LEGACY_SUPPORTS_MANAGER_UID: OnceLock<bool> = OnceLock::new();
+-
+-/// Represents the detected version status of KernelSU, independent of the communication method.
+ #[derive(Clone, Copy)]
+ pub enum Version {
+     Supported,
+     TooOld,
+ }
+ 
+-// --- Core Detection and Dispatch Logic ---
+-
+-/// Detects if KernelSU is active and its version, determining the correct communication method.
+-/// This function implements the "ioctl-first, prctl-fallback" strategy and caches the result.
+-pub fn detect_version() -> Option<Version> {
+-    // `get_or_init` ensures the complex detection logic within the closure runs exactly once.
+-    // The closure's return value of type `Option<DetectionResult>` is then cached in `KSU_RESULT`.
+-    let result = KSU_RESULT.get_or_init(|| {
+-        // --- Stage 1: Attempt to use the modern ioctl interface ---
+-        // This is the preferred method for modern KernelSU versions.
+-        if let Some(fd) = init_driver_fd() {
+-            let mut cmd = KsuGetInfoCmd {
+-                version: 0,
+-                flags: 0,
+-                features: 0,
+-            };
+-            if ksuctl_ioctl(fd, KSU_IOCTL_GET_INFO, &mut cmd).is_ok() {
+-                let version_code = cmd.version as i32;
+-                if version_code > 0 {
+-                    // Success! A valid version was returned via ioctl.
+-                    let method = Method::Ioctl(fd);
+-                    if MIN_KSU_VERSION <= version_code && Path::new("/data/adb/ksud").exists() {
+-                        if version_code > MAX_KSU_VERSION {
+-                            warn!("Support for current KernelSU (variant) could be incomplete")
+-                        }
+-                        // Version is supported and ksud exists. Cache the result and finish.
+-                        return Some(DetectionResult {
+-                            method,
+-                            version: Version::Supported,
+-                        });
+-                    } else if version_code < MIN_KSU_VERSION {
+-                        // Version is too old but detected. Cache the result and finish.
+-                        return Some(DetectionResult {
+-                            method,
+-                            version: Version::TooOld,
+-                        });
+-                    }
+-                    // If version is too high or ksud is missing, we fall through, treating it
+-                    // as if this method failed to allow the prctl fallback to run.
+-                }
+-            }
+-        }
+-
+-        // --- Stage 2: Fallback to the legacy prctl interface ---
+-        // This block only executes if the ioctl method fails to yield a valid result.
+-        let mut version_code = 0;
+-        unsafe {
+-            // Safety: This is an FFI call. We provide a valid pointer to a stack variable.
+-            libc::prctl(
+-                KERNEL_SU_OPTION,
+-                CMD_GET_VERSION,
+-                &mut version_code as *mut i32,
+-                0,
+-                0,
+-            );
+-        }
+-
+-        if version_code > 0 {
+-            // Success with prctl. We must now probe for legacy capabilities.
+-            init_legacy_variant_probe();
+-            let method = Method::Prctl;
+-            if MIN_KSU_VERSION <= version_code && Path::new("/data/adb/ksud").exists() {
+-                if version_code > MAX_KSU_VERSION {
+-                    warn!("Support for current KernelSU (variant) could be incomplete")
+-                }
+-                return Some(DetectionResult {
+-                    method,
+-                    version: Version::Supported,
+-                });
+-            } else if version_code < MIN_KSU_VERSION {
+-                return Some(DetectionResult {
+-                    method,
+-                    version: Version::TooOld,
+-                });
+-            }
+-        }
+-
+-        // --- Stage 3: Failure ---
+-        // If both the ioctl and prctl methods fail, KernelSU is not detected.
+-        None
+-    });
+-
+-    // After the cache is populated (or retrieved), map the cached `DetectionResult`
+-    // to this function's public return type, `Option<Version>`.
+-    result.as_ref().map(|r| r.version)
++#[repr(C)]
++#[derive(Default)]
++struct Info {
++    version: u32,
++    flags: u32,
++    features: u32,
++    uapi: u32,
+ }
+ 
+-/// Checks if a UID has been granted root by KernelSU.
+-/// This is a high-level dispatcher function. It checks the cached detection result
+-/// and calls the appropriate low-level implementation.
+-pub fn uid_granted_root(uid: i32) -> bool {
+-    match KSU_RESULT.get().and_then(|opt| opt.as_ref()) {
+-        Some(result) => match result.method {
+-            Method::Ioctl(fd) => uid_granted_root_ioctl(fd, uid),
+-            Method::Prctl => uid_granted_root_prctl(uid),
+-        },
+-        None => false,
+-    }
++#[repr(C)]
++struct UidQuery {
++    uid: u32,
++    result: u8,
++    reserved: [u8; 3],
+ }
+ 
+-/// Checks if a UID is on the unmount list in KernelSU.
+-/// This is a high-level dispatcher function.
+-pub fn uid_should_umount(uid: i32) -> bool {
+-    match KSU_RESULT.get().and_then(|opt| opt.as_ref()) {
+-        Some(result) => match result.method {
+-            Method::Ioctl(fd) => uid_should_umount_ioctl(fd, uid),
+-            Method::Prctl => uid_should_umount_prctl(uid),
+-        },
+-        None => false,
+-    }
+-}
++static DRIVER: OnceLock<Option<(OwnedFd, Info)>> = OnceLock::new();
+ 
+-/// Checks if a UID belongs to the KernelSU manager app.
+-/// This is a high-level dispatcher function.
+-pub fn uid_is_manager(uid: i32) -> bool {
+-    match KSU_RESULT.get().and_then(|opt| opt.as_ref()) {
+-        Some(result) => match result.method {
+-            Method::Ioctl(fd) => uid_is_manager_ioctl(fd, uid),
+-            Method::Prctl => uid_is_manager_prctl(uid),
+-        },
+-        None => false,
+-    }
+-}
+-
+-/// Toggles KernelSU's in-kernel per-app module unmount (`kernel_umount`).
+-///
+-/// NeoZygisk unmounts module traces itself, so the kernel feature must be turned off:
+-/// leaving it on would let the kernel unmount in parallel with — and out of step with —
+-/// our own logic (for example the `/product` resource-overlay carve-out we deliberately
+-/// keep, see JingMatrix/NeoZygisk#26).
+-///
+-/// Only modern (ioctl) KernelSU exposes this feature; on legacy prctl KernelSU or any
+-/// other root solution this is a no-op returning `false`.
+-pub fn disable_kernel_umount() {
+-    let Some(result) = KSU_RESULT.get().and_then(|result| result.as_ref()) else {
+-        return;
+-    };
+-    let Method::Ioctl(fd) = result.method else {
+-        return;
+-    };
+-
+-    match set_feature_ioctl(fd, KSU_FEATURE_KERNEL_UMOUNT, 0) {
+-        Ok(()) => info!("KernelSU kernel_umount disabled; NyaZygisk owns mount cleanup"),
+-        Err(error) => warn!("Failed to disable KernelSU kernel_umount: {}", error),
+-    }
+-}
+-
+-// --- `ioctl` Implementation Details ---
+-
+-/// Scans `/proc/self/fd` to find an existing driver file descriptor.
+-/// This is an important optimization to avoid the `reboot` syscall if the fd
+-/// has already been opened, for example, by a parent process.
+-fn scan_driver_fd() -> Option<RawFd> {
+-    let fd_dir = fs::read_dir("/proc/self/fd").ok()?;
+-    for entry in fd_dir.flatten() {
+-        if let Ok(target) = fs::read_link(entry.path()) {
+-            if target.to_string_lossy().contains("[ksu_driver]") {
+-                return entry.file_name().to_string_lossy().parse().ok();
+-            }
+-        }
+-    }
+-    None
+-}
+-
+-/// Initializes the driver file descriptor. It first attempts to scan for an
+-/// existing one and falls back to the `reboot` syscall "secret knock" if none is found.
+-fn init_driver_fd() -> Option<RawFd> {
+-    if let Some(fd) = scan_driver_fd() {
+-        return Some(fd);
+-    }
+-
+-    let mut fd: RawFd = -1;
+-    unsafe {
+-        // Safety: This is a raw syscall. The kernel expects specific magic numbers
+-        // and a valid pointer to write the resulting file descriptor into.
+-        libc::syscall(
+-            libc::SYS_reboot,
+-            KSU_INSTALL_MAGIC1,
+-            KSU_INSTALL_MAGIC2,
+-            0,
+-            &mut fd,
+-        );
+-    }
+-    if fd >= 0 { Some(fd) } else { None }
+-}
+-
+-/// A safe, generic wrapper around the `ioctl` syscall, matching the style of the
+-/// official KernelSU Manager for consistency.
+-fn ksuctl_ioctl<T>(fd: RawFd, request: u32, arg: *mut T) -> std::io::Result<()> {
+-    // Safety: FFI call. `fd` must be a valid file descriptor, and `arg` must
+-    // point to a valid memory region for a `#[repr(C)]` struct.
+-    let ret = unsafe { libc::ioctl(fd, request as _, arg) };
+-    if ret < 0 {
++fn call<T>(fd: &OwnedFd, code: u32, value: &mut T) -> std::io::Result<()> {
++    if unsafe { libc::ioctl(fd.as_raw_fd(), code as _, value as *mut T) } < 0 {
+         Err(std::io::Error::last_os_error())
+     } else {
+         Ok(())
+     }
+ }
+ 
+-/// Updates a KernelSU feature through the modern ioctl interface.
+-fn set_feature_ioctl(fd: RawFd, feature_id: u32, value: u64) -> std::io::Result<()> {
+-    let mut cmd = KsuSetFeatureCmd { feature_id, value };
+-    ksuctl_ioctl(fd, KSU_IOCTL_SET_FEATURE, &mut cmd)
++fn driver() -> Option<&'static (OwnedFd, Info)> {
++    DRIVER.get_or_init(|| {
++        if !std::path::Path::new("/data/adb/csud").is_file() {
++            return None;
++        }
++        let mut fd = -1;
++        // These are the existing driver-FD request arguments, not reboot flags.
++        unsafe { libc::syscall(libc::SYS_reboot, 0xDEADBEEFu32, 0xCAFEBABEu32, 0, &mut fd) };
++        if fd < 0 {
++            return None;
++        }
++        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
++        let mut info = Info::default();
++        call(&fd, GET_INFO, &mut info).ok()?;
++        Some((fd, info))
++    }).as_ref()
+ }
+ 
+-/// `ioctl` implementation for checking if a UID has root.
+-fn uid_granted_root_ioctl(fd: RawFd, uid: i32) -> bool {
+-    let mut cmd = KsuUidGrantedRootCmd {
+-        uid: uid as u32,
+-        granted: 0,
+-    };
+-    ksuctl_ioctl(fd, KSU_IOCTL_UID_GRANTED_ROOT, &mut cmd)
+-        .map(|_| cmd.granted != 0)
+-        .unwrap_or(false)
++pub fn detect_version() -> Option<Version> {
++    let (_, info) = driver()?;
++    Some(if info.version >= MIN_CLAUDSU && info.uapi == CLAUDSU_UAPI && info.flags & LATE_LOAD_FLAG == 0 {
++        Version::Supported
++    } else {
++        Version::TooOld
++    })
+ }
+ 
+-/// `ioctl` implementation for checking if a UID should have mounts unmounted.
+-fn uid_should_umount_ioctl(fd: RawFd, uid: i32) -> bool {
+-    let mut cmd = KsuUidShouldUmountCmd {
+-        uid: uid as u32,
+-        should_umount: 0,
+-    };
+-    ksuctl_ioctl(fd, KSU_IOCTL_UID_SHOULD_UMOUNT, &mut cmd)
+-        .map(|_| cmd.should_umount != 0)
+-        .unwrap_or(false)
++fn query_uid(code: u32, uid: i32) -> bool {
++    let Some((fd, _)) = driver() else { return false; };
++    let Ok(uid) = u32::try_from(uid) else { return false; };
++    let mut query = UidQuery { uid, result: 0, reserved: [0; 3] };
++    call(fd, code, &mut query).is_ok() && query.result != 0
+ }
+ 
+-/// `ioctl` implementation for checking if a UID is the manager app.
+-fn uid_is_manager_ioctl(fd: RawFd, uid: i32) -> bool {
+-    let mut cmd = KsuGetManagerUidCmd { uid: 0 };
+-    if ksuctl_ioctl(fd, KSU_IOCTL_GET_MANAGER_UID, &mut cmd).is_ok() {
+-        return uid as u32 == cmd.uid;
+-    }
+-    false
++pub fn uid_granted_root(uid: i32) -> bool {
++    query_uid(UID_GRANTED_ROOT, uid)
+ }
+ 
+-// --- `prctl` Implementation Details ---
+-
+-/// Probes and caches capabilities for the legacy prctl method.
+-/// This is necessary because the old API was not unified, and different KernelSU
+-/// versions or variants had different feature sets that must be detected at runtime.
+-fn init_legacy_variant_probe() {
+-    LEGACY_VARIANT.get_or_init(|| {
+-        let mut mode: [c_char; 16] = [0; 16];
+-        unsafe {
+-            // Safety: FFI call. `mode.as_mut_ptr()` provides a valid buffer.
+-            libc::prctl(
+-                KERNEL_SU_OPTION,
+-                CMD_HOOK_MODE,
+-                mode.as_mut_ptr() as usize,
+-                0,
+-                0,
+-            );
+-        }
+-        if mode[0] != 0 {
+-            KernelSuVariant::Next
+-        } else {
+-            KernelSuVariant::Official
+-        }
+-    });
+-
+-    LEGACY_SUPPORTS_MANAGER_UID.get_or_init(|| {
+-        let mut result_ok: i32 = 0;
+-        unsafe {
+-            // Safety: FFI call. We provide a valid pointer to check for support.
+-            libc::prctl(
+-                KERNEL_SU_OPTION,
+-                CMD_GET_MANAGER_UID,
+-                0,
+-                0,
+-                &mut result_ok as *mut _ as usize,
+-            );
+-        }
+-        // The prctl interface confirms support by writing back the magic number.
+-        result_ok as u32 == KERNEL_SU_OPTION as u32
+-    });
++pub fn uid_should_umount(uid: i32) -> bool {
++    query_uid(UID_SHOULD_UMOUNT, uid)
+ }
+ 
+-/// A safe wrapper for the legacy boolean `prctl` commands.
+-/// This function handles the specific API contract of the old interface, where
+-/// success is indicated by the kernel writing back a magic number.
+-fn ksu_prctl_bool_query(command: usize, uid: i32) -> Option<bool> {
+-    let mut result_payload: bool = false;
+-    let mut result_ok: u32 = 0;
+-    unsafe {
+-        // Safety: FFI call. We provide valid pointers for the two output parameters.
+-        libc::prctl(
+-            KERNEL_SU_OPTION,
+-            command,
+-            uid,
+-            &mut result_payload as *mut bool as usize,
+-            &mut result_ok as *mut u32 as usize,
+-        );
+-    }
+-    if result_ok == KERNEL_SU_OPTION as u32 {
+-        Some(result_payload)
+-    } else {
+-        None
+-    }
++pub fn uid_is_manager(uid: i32) -> bool {
++    let Some((fd, _)) = driver() else { return false; };
++    let Ok(uid) = u32::try_from(uid) else { return false; };
++    let mut appid = u32::MAX;
++    call(fd, GET_MANAGER_APPID, &mut appid).is_ok() && appid < USER_RANGE && uid % USER_RANGE == appid
+ }
+-
+-/// `prctl` implementation for checking if a UID has root.
+-fn uid_granted_root_prctl(uid: i32) -> bool {
+-    ksu_prctl_bool_query(CMD_UID_GRANTED_ROOT, uid).unwrap_or(false)
+-}
+-
+-/// `prctl` implementation for checking if a UID should have mounts unmounted.
+-fn uid_should_umount_prctl(uid: i32) -> bool {
+-    ksu_prctl_bool_query(CMD_UID_SHOULD_UMOUNT, uid).unwrap_or(false)
+-}
+-
+-/// `prctl` implementation for checking if a UID is the manager app.
+-/// This function contains its own internal fallback, which was necessary due to the
+-/// inconsistencies of the old API.
+-fn uid_is_manager_prctl(uid: i32) -> bool {
+-    // First, try the most reliable method: asking the kernel directly.
+-    if *LEGACY_SUPPORTS_MANAGER_UID.get().unwrap_or(&false) {
+-        let mut manager_uid: u32 = 0;
+-        let mut result_ok: u32 = 0;
+-        unsafe {
+-            // Safety: FFI call with valid pointers.
+-            libc::prctl(
+-                KERNEL_SU_OPTION,
+-                CMD_GET_MANAGER_UID,
+-                &mut manager_uid as *mut u32 as usize,
+-                0,
+-                &mut result_ok as *mut u32 as usize,
+-            );
+-        }
+-        if result_ok == KERNEL_SU_OPTION as u32 {
+-            return uid as u32 == manager_uid;
+-        }
+-    }
+-
+-    // Fallback: if the kernel doesn't support the direct query, check the known package
+-    // paths on disk based on the detected variant. This is less reliable.
+-    let manager_path = match LEGACY_VARIANT.get() {
+-        Some(KernelSuVariant::Official) => "/data/user_de/0/me.weishu.kernelsu",
+-        Some(KernelSuVariant::Next) => "/data/user_de/0/com.rifsxd.ksunext",
+-        None => return false, // Should not happen if detect_version ran.
+-    };
+-    if let Ok(s) = rustix::fs::stat(manager_path) {
+-        return s.st_uid == uid as u32;
+-    }
+-    false
+-}
+--- a/zygiskd/src/root_impl/mod.rs
++++ b/zygiskd/src/root_impl/mod.rs
+@@ -108,17 +108,6 @@
+     }
+ }
+ 
+-/// Takes ownership of per-app module unmounting from the active root solution.
+-///
+-/// NyaZygisk prepares and selects clean mount namespaces itself.
+-/// Root solutionsthat also unmount in parallel must therefore be disabled
+-/// to preserve the exclusions applied by NyaZygisk's mount policy.
+-pub fn take_over_umount() {
+-    if matches!(get(), RootImpl::KernelSU) {
+-        kernelsu::disable_kernel_umount();
+-    }
+-}
+-
+ /// Checks if a given UID belongs to the active root manager application.
+ pub fn uid_is_manager(uid: i32) -> bool {
+     match get() {
+--- a/zygiskd/src/utils.rs
++++ b/zygiskd/src/utils.rs
+@@ -126,6 +126,7 @@
+ 
+     fn read_string(&mut self) -> Result<String> {
+         let len = self.read_usize()?;
++        anyhow::ensure!(len <= 4096, "Zygisk string too long");
+         let mut buf = vec![0u8; len];
+         self.read_exact(&mut buf)?;
+         Ok(String::from_utf8(buf)?)
+--- a/zygiskd/src/zygiskd.rs
++++ b/zygiskd/src/zygiskd.rs
+@@ -181,6 +181,10 @@
+ 
+ /// Handles a single incoming connection from Zygisk.
+ fn handle_connection(mut stream: UnixStream, context: Arc<AppContext>) -> Result<()> {
++    let uid = utils::peer_uid(&stream);
++    anyhow::ensure!(uid == Some(0), "Zygisk engine only accepts pre-specialization callers");
++    stream.set_read_timeout(Some(std::time::Duration::from_secs(3)))?;
++    stream.set_write_timeout(Some(std::time::Duration::from_secs(3)))?;
+     let action = stream.read_u8()?;
+     let action = DaemonSocketAction::try_from(action)
+         .with_context(|| format!("Invalid daemon action code: {}", action))?;
+--- a/loader/src/external/dobby/cmake/compiler_and_linker.cmake
++++ b/loader/src/external/dobby/cmake/compiler_and_linker.cmake
+@@ -10,7 +10,7 @@
+ 
+ if (SYSTEM.Darwin)
+   # set(compiler_flags "${compiler_flags} -nostdinc++")
+-elseif (SYSTEM.Android)
++elseif (ANDROID OR SYSTEM.Android)
+   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fomit-frame-pointer")
+   if (NOT DOBBY_DEBUG)
+     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffunction-sections -fdata-sections")
+@@ -37,9 +37,9 @@
+   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fno-rtti -fvisibility=hidden -fvisibility-inlines-hidden")
+ endif ()
+ 
+-if (PROCESSOR.ARM)
++if (NOT ANDROID AND PROCESSOR.ARM)
+   set(CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS} -arch armv7 -x assembler-with-cpp")
+-elseif (PROCESSOR.AARCH64)
++elseif (NOT ANDROID AND PROCESSOR.AARCH64)
+   set(CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS} -arch arm64 -x assembler-with-cpp")
+ endif ()
+ 

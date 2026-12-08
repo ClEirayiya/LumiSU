@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kernel_center_title">Kernel extensions</string>
+    <string name="kernel_center_open">Kernel extensions</string>
+    <string name="kernel_center_open_summary">SUSFS, AVC spoofing, boot state, app hiding, and the debug switches in one place.</string>
+
+    <string name="kernel_center_susfs">SUSFS</string>
+    <string name="kernel_center_susfs_loaded">Loaded in this boot</string>
+    <string name="kernel_center_susfs_idle">Not loaded</string>
+    <string name="kernel_center_reading">Reading kernel state…</string>
+    <string name="kernel_center_unreachable">The kernel module did not answer. This build may predate the SUSFS nodes.</string>
+    <string name="kernel_center_kmi">Kernel interface</string>
+    <string name="kernel_center_mounts">Hidden mount prefixes</string>
+    <string name="kernel_center_rules">Saved rules</string>
+    <string name="kernel_center_avc">Spoof AVC denials</string>
+    <string name="kernel_center_avc_summary">Report a privileged app as the source of SELinux denials instead of the root domain.</string>
+    <string name="kernel_center_avc_no_domain">The module could not resolve the root domain (su_sid=0), so the kernel refuses this switch. Re-flash so the loader can pass su_ctx.</string>
+    <string name="kernel_center_susfs_open">SUSFS settings</string>
+    <string name="kernel_center_susfs_open_summary">Hidden modules, mount prefixes, paths, and the rule file.</string>
+
+    <string name="kernel_center_boot_state">Boot state</string>
+    <string name="kernel_center_boot_state_summary">What the bootloader and vbmeta report to apps.</string>
+    <string name="kernel_center_repatch">Re-patch and flash</string>
+    <string name="kernel_center_repatch_summary">Open the install centre to rebuild the image without this feature.</string>
+
+
+    <string name="kernel_center_debug">Developer options and USB debugging</string>
+
+    <string name="kernel_center_status_supported">Available</string>
+    <string name="kernel_center_status_forced">Forced by the boot config</string>
+    <string name="kernel_center_status_unsupported">Not in this kernel</string>
+    <string name="kernel_center_status_unknown">No answer</string>
+    <string name="kernel_center_debug_summary">Hides the Developer options entry, before system_server starts and again through the provider once boot completes.</string>
+    <string name="kernel_center_hide_developer_summary">Keep the Developer options screen hidden after every boot.</string>
+    <string name="kernel_center_hide_adb_summary">Legacy flag. USB debugging itself is never turned off.</string>
+    <string name="kernel_center_debug_notice">USB debugging keeps working: turning it off would leave the phone unreachable after a reboot, and the way back is a re-flash.</string>
+    <string name="kernel_center_nomount">NoMount</string>
+    <string name="kernel_center_nomount_loaded">Running %1$s</string>
+    <string name="kernel_center_nomount_idle">Not loaded</string>
+    <string name="kernel_center_nomount_summary">Redirects paths inside the kernel without creating a mount, so nothing new shows up in mountinfo. The usual reason is the LSPosed dex2oat shims.</string>
+    <string name="kernel_center_nomount_rules">Rules</string>
+    <string name="kernel_center_nomount_load">Load the module</string>
+    <string name="kernel_center_nomount_load_summary">Inserts the nomount module for this kernel and replays the saved rules.</string>
+    <string name="kernel_center_nomount_hint">Rules live in /data/adb/csu/nomount.rules and are replayed at boot only while that file exists.</string>
+    <string name="kernel_center_nomount_method">Hiding method</string>
+    <string name="kernel_center_nomount_method_summary">Switching takes effect now and survives a reboot. Only one of the two can be in charge.</string>
+    <string name="kernel_center_nomount_method_nomount">NoMount redirect</string>
+    <string name="kernel_center_nomount_method_susfs">SUSFS mounts</string>
+    <string name="kernel_center_nomount_mismatch">Saved method and running kernel disagree: the switch did not take effect. Reloading shows the kernel, not the file.</string>
+    <string name="kernel_center_nomount_via_susfs">Handed to SUSFS · loaded this boot</string>
+    <string name="kernel_center_nomount_susfs_off">SUSFS is not in this kernel · the hide is not live</string>
+    <string name="kernel_center_nomount_susfs_load">Load SUSFS now</string>
+    <string name="kernel_center_nomount_susfs_load_summary">Inserts the SUSFS kernel module for this kernel and replays the saved rules.</string>
+    <string name="kernel_center_nomount_susfs_off_action">Repatch with SUSFS</string>
+    <string name="kernel_center_nomount_susfs_off_summary">The image was built without --susfs. Tick SUSFS on the install page and flash again.</string>
+</resources>

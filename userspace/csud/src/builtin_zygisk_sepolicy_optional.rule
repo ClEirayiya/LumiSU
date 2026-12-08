@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Applied best-effort, after the strict batch. Every atom here needs a policy
+# class that some kernels do not declare; a device that lacks the class rejects
+# all of them, which must not stop the engine from starting.
+allow zygote nsfs file { open getattr read }

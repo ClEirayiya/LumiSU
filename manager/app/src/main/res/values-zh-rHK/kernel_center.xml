@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kernel_center_title">核心擴充中心</string>
+    <string name="kernel_center_open">核心擴充中心</string>
+    <string name="kernel_center_open_summary">把 SUSFS、AVC 偽裝、開機狀態、應用程式隱藏與偵錯開關收進同一個入口。</string>
+
+    <string name="kernel_center_susfs">SUSFS</string>
+    <string name="kernel_center_susfs_loaded">本次開機已載入</string>
+    <string name="kernel_center_susfs_idle">未載入</string>
+    <string name="kernel_center_reading">正在讀取核心狀態…</string>
+    <string name="kernel_center_unreachable">核心模組沒有回應。這個核心可能還不提供 SUSFS 節點。</string>
+    <string name="kernel_center_kmi">核心介面</string>
+    <string name="kernel_center_mounts">已隱藏掛載前綴</string>
+    <string name="kernel_center_rules">已儲存規則</string>
+    <string name="kernel_center_avc">偽裝 AVC 拒絕</string>
+    <string name="kernel_center_avc_summary">把 SELinux 拒絕的來源從 root 網域改成一般特權應用程式。</string>
+    <string name="kernel_center_avc_no_domain">模組解析不到 root 網域（su_sid=0），核心因此拒絕這個開關。重新刷入讓載入器帶上 su_ctx。</string>
+    <string name="kernel_center_susfs_open">SUSFS 設定</string>
+    <string name="kernel_center_susfs_open_summary">隱藏的模組、掛載前綴、路徑與規則檔。</string>
+
+    <string name="kernel_center_boot_state">開機狀態</string>
+    <string name="kernel_center_boot_state_summary">bootloader 與 vbmeta 向應用程式回報的值。</string>
+    <string name="kernel_center_repatch">重新修補並刷入</string>
+    <string name="kernel_center_repatch_summary">到安裝中心重建映像檔，去掉這個功能。</string>
+
+
+    <string name="kernel_center_debug">開發人員選項與 USB 偵錯</string>
+
+    <string name="kernel_center_status_supported">可用</string>
+    <string name="kernel_center_status_forced">已被開機設定強制指定</string>
+    <string name="kernel_center_status_unsupported">這個核心沒有</string>
+    <string name="kernel_center_status_unknown">沒有回應</string>
+    <string name="kernel_center_debug_summary">隱藏開發人員選項入口：system_server 啟動前改一次，開機完成後再透過 provider 修正一次。</string>
+    <string name="kernel_center_hide_developer_summary">每次開機後都讓開發人員選項畫面保持隱藏。</string>
+    <string name="kernel_center_hide_adb_summary">舊標誌位。USB 偵錯本身不會再被關掉。</string>
+    <string name="kernel_center_debug_notice">USB 偵錯保持可用：關掉它會讓手機重新開機後連不上電腦，只能重新刷機才救得回來。</string>
+    <string name="kernel_center_nomount">NoMount</string>
+    <string name="kernel_center_nomount_loaded">執行中 %1$s</string>
+    <string name="kernel_center_nomount_idle">未載入</string>
+    <string name="kernel_center_nomount_summary">在核心裡重定向路徑，不建立掛載點，所以 mountinfo 裡不會多出任何東西。最常見的用途是 LSPosed 的 dex2oat 包裝。</string>
+    <string name="kernel_center_nomount_rules">規則</string>
+    <string name="kernel_center_nomount_load">載入模組</string>
+    <string name="kernel_center_nomount_load_summary">插入對應這版核心的 nomount 模組，並重放已儲存的規則。</string>
+    <string name="kernel_center_nomount_hint">規則儲存在 /data/adb/csu/nomount.rules，只有該檔案存在時才會在開機時重放。</string>
+    <string name="kernel_center_nomount_method">隱藏方式</string>
+    <string name="kernel_center_nomount_method_summary">切換立即生效並跨重啟保留，兩者只能有一個在生效。</string>
+    <string name="kernel_center_nomount_method_nomount">無掛載重定向</string>
+    <string name="kernel_center_nomount_method_susfs">SUSFS 掛載隱藏</string>
+    <string name="kernel_center_nomount_mismatch">儲存的方式與內核實際運行嘅唔一致：切換冇生效。重新載入顯示嘅係內核狀態，唔係設定檔。</string>
+    <string name="kernel_center_nomount_via_susfs">由 SUSFS 接管 · 本次開機已載入</string>
+    <string name="kernel_center_nomount_susfs_off">SUSFS 未編入核心 · 掛載隱藏未生效</string>
+    <string name="kernel_center_nomount_susfs_load">立即載入 SUSFS</string>
+    <string name="kernel_center_nomount_susfs_load_summary">插入對應這版核心的 SUSFS 模組，並重放已儲存的規則。</string>
+    <string name="kernel_center_nomount_susfs_off_action">勾選 SUSFS 重新修補</string>
+    <string name="kernel_center_nomount_susfs_off_summary">鏡像未帶 --susfs 修補。到安裝頁勾選 SUSFS 後重新刷入。</string>
+</resources>

@@ -1,0 +1,224 @@
+claudsu-objs := core/init.o
+
+claudsu-objs += feature/kernel_umount.o
+claudsu-objs += feature/module_blacklist.o
+claudsu-objs += feature/sulog.o
+claudsu-objs += feature/sucompat.o
+
+claudsu-objs += hook/lsm_hook.o
+claudsu-objs += hook/setuid_hook.o
+claudsu-objs += hook/syscall_event_bridge.o
+claudsu-objs += hook/syscall_hook_manager.o
+claudsu-objs += hook/tp_marker.o
+ifeq ($(CONFIG_ARM64),y)
+claudsu-objs += hook/arm64/patch_memory.o
+claudsu-objs += hook/arm64/syscall_hook.o
+else ifeq ($(CONFIG_X86_64),y)
+claudsu-objs += hook/x86_64/patch_memory.o
+claudsu-objs += hook/x86_64/syscall_hook.o
+else ifeq ($(CONFIG_RISCV),y)
+claudsu-objs += hook/riscv64/patch_memory.o
+claudsu-objs += hook/riscv64/syscall_hook.o
+endif
+
+claudsu-objs += infra/file_wrapper.o
+claudsu-objs += infra/event_queue.o
+claudsu-objs += infra/seccomp_cache.o
+claudsu-objs += infra/su_mount_ns.o
+claudsu-objs += infra/symbol_resolver.o
+
+ifneq ($(CONFIG_CSU_DISABLE_MANAGER),y)
+claudsu-objs += manager/apk_sign.o
+claudsu-objs += manager/pkg_observer.o
+claudsu-objs += manager/throne_tracker.o
+endif
+
+claudsu-objs += policy/allowlist.o
+claudsu-objs += policy/app_profile.o
+claudsu-objs += policy/feature.o
+
+claudsu-objs += runtime/boot_event.o
+claudsu-objs += runtime/csud_integration.o
+
+claudsu-objs += infra/btf_parser.o
+claudsu-objs += selinux/inode.o
+claudsu-objs += selinux/selinux.o
+claudsu-objs += selinux/rules.o
+claudsu-objs += selinux/sepolicy.o
+
+claudsu-objs += sulog/event.o
+claudsu-objs += sulog/fd.o
+
+claudsu-objs += supercall/dispatch.o
+claudsu-objs += supercall/perm.o
+claudsu-objs += supercall/supercall.o
+
+claudsu-objs += feature/adb_root.o
+
+claudsu-objs += feature/selinux_hide.o
+claudsu-objs += feature/shell_su_adb_only.o
+claudsu-objs += feature/boot_state_spoof.o
+claudsu-objs += feature/susfs_flag.o
+claudsu-objs += feature/security_guard.o
+claudsu-objs += feature/block_guard.o
+
+ifdef KBUILD_EXTMOD
+ifeq ($(CONFIG_CSU_DISABLE_MANAGER),y)
+ccflags-y += -DCONFIG_CSU_DISABLE_MANAGER=1
+endif
+ifeq ($(CONFIG_CSU_DISABLE_POLICY),y)
+ccflags-y += -DCONFIG_CSU_DISABLE_POLICY=1
+endif
+ifeq ($(CONFIG_CSU_DEBUG),y)
+ccflags-y += -DCONFIG_CSU_DEBUG=1
+endif
+ifeq ($(CONFIG_CSU_X86_PATCH_SYSCALL_DISPATCHER),y)
+ccflags-y += -DCONFIG_CSU_X86_PATCH_SYSCALL_DISPATCHER=1
+endif
+endif
+
+ccflags-y += -I$(srctree)/security/selinux -I$(srctree)/security/selinux/include
+ccflags-y += -I$(objtree)/security/selinux -include $(srctree)/include/uapi/asm-generic/errno.h
+
+# 6.18 moved the per-task SID store into struct cred_security_struct, but vendor
+# trees vendored from an older point of the same branch still expose the merged
+# task_security_struct. The version number cannot tell the two apart, so probe
+# the objsec.h that is actually on the include path.
+ifneq ($(shell grep -l 'struct cred_security_struct' $(srctree)/security/selinux/include/objsec.h 2>/dev/null),)
+ccflags-y += -DCSU_SELINUX_CRED_TSEC=1
+endif
+
+ifneq ($(KBUILD_EXTMOD),)
+# 6.18 exports the external module source as srcroot when M/MO are used.
+ifneq ($(srcroot),)
+CSU_KERNEL_DIR := $(srcroot)
+endif
+endif
+ifndef CSU_KERNEL_DIR
+ifeq ($(filter /%,$(src)),)
+CSU_KERNEL_DIR := $(srctree)/$(src)
+else
+CSU_KERNEL_DIR := $(src)
+endif
+endif
+
+ccflags-y += -I$(CSU_KERNEL_DIR) -I$(CSU_KERNEL_DIR)/include
+
+# preinit runner: a static nolibc binary embedded into claudsu, see preinit/.
+# It is built against the installed UAPI headers of the target kernel
+# (CONFIG_HEADERS_INSTALL, enabled by gki_defconfig).
+CSU_UAPI_INC := $(objtree)/usr/include
+ifneq ($(wildcard $(CSU_UAPI_INC)/linux/unistd.h),)
+claudsu-objs += preinit/preinit.o
+claudsu-objs += preinit/blob.o
+
+CSU_RUNNER_CFLAGS := $(CLANG_FLAGS) -std=gnu11 -Os -Wall \
+	-nostdinc -isystem $(shell $(CC) -print-file-name=include) \
+	-I$(CSU_KERNEL_DIR)/preinit/runner/nolibc -I$(CSU_UAPI_INC) \
+	-I$(CSU_KERNEL_DIR)/include \
+	-ffreestanding -fno-stack-protector -fno-pic -fno-pie \
+	-fno-asynchronous-unwind-tables -fno-unwind-tables \
+	-ffunction-sections -fdata-sections
+
+# The runner is exec'd by PID 1, so it has to load on every page size a
+# target can use: the kernel rejects a PT_LOAD whose p_offset and p_vaddr
+# disagree modulo PAGE_SIZE (elf_map() computes p_offset - ELF_PAGEOFFSET()
+# and vm_mmap() returns -EINVAL for an unaligned offset). ld.lld defaults to
+# 4K on x86_64 and 64K on arm64, so pin the maximum and lay the segments out
+# contiguously instead of relying on the emulation's default.
+CSU_RUNNER_LDFLAGS := -static -nostdlib -e _start --gc-sections -s \
+	-z max-page-size=0x10000 -z noseparate-code
+
+quiet_cmd_csu_runner = RUNNER  $@
+      cmd_csu_runner = $(CC) $(CSU_RUNNER_CFLAGS) -c -o $@.o $< && \
+		$(LD) $(CSU_RUNNER_LDFLAGS) -o $@ $@.o && \
+		rm -f $@.o
+
+$(obj)/preinit/runner.elf: $(CSU_KERNEL_DIR)/preinit/runner/runner.c \
+		$(wildcard $(CSU_KERNEL_DIR)/preinit/runner/nolibc/*.h \
+			   $(CSU_KERNEL_DIR)/preinit/runner/nolibc/sys/*.h \
+			   $(CSU_KERNEL_DIR)/include/uapi/*.h) FORCE
+	$(call if_changed,csu_runner)
+
+targets += preinit/runner.elf
+$(obj)/preinit/blob.o: $(obj)/preinit/runner.elf
+asflags-y += -DCSU_PREINIT_RUNNER_BIN=\"$(obj)/preinit/runner.elf\"
+else
+$(warning -- ClaudSU: $(CSU_UAPI_INC) not found, preinit disabled)
+ccflags-y += -DCSU_NO_PREINIT
+endif
+
+obj-$(CONFIG_CSU) += claudsu.o
+
+MDIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+
+# Workaround bazel
+# https://github.com/tiann/KernelSU/pull/316#issuecomment-1479043219
+GIT := $(shell PATH="$$PATH":/usr/bin:/usr/local/bin which git)
+ifneq ($(GIT),)
+# Check if this is a git repository
+# Try to detect Git repo intelligently
+GIT_ROOT := $(shell cd $(MDIR) && $(GIT) rev-parse --show-toplevel 2>/dev/null)
+ifneq ($(GIT_ROOT),)
+KERNEL_GIT_ROOT := $(shell cd $(srctree) && $(GIT) rev-parse --show-toplevel 2>/dev/null)
+ifneq ($(GIT_ROOT),$(KERNEL_GIT_ROOT))
+# Only set version if it's a different repo from kernel
+$(shell cd $(GIT_ROOT) && [ -f .git/shallow ] && $(GIT) fetch --unshallow 2>/dev/null || true)
+CSU_GIT_VERSION := $(shell cd $(GIT_ROOT) && $(GIT) rev-list --count HEAD 2>/dev/null)
+CSU_GIT_VERSION_VALID := 1
+$(info -- ClaudSU: Git repo detected at $(GIT_ROOT))
+endif
+endif
+else
+$(warning -- ClaudSU: Git not detected, make sure git is installed in your PATH!)
+endif
+
+
+# Calculate version if git version is available
+ifdef CSU_VERSION
+ccflags-y += -DCSU_VERSION=$(CSU_VERSION)
+else ifdef CSU_GIT_VERSION_VALID
+# csu_version: major * 10000 + git version + 200 for historical reasons
+$(eval CSU_VERSION=$(shell expr 30000 + $(CSU_GIT_VERSION)))
+$(info -- ClaudSU version: $(CSU_VERSION))
+ccflags-y += -DCSU_VERSION=$(CSU_VERSION)
+else
+# If there is no .git directory, use default version
+$(warning "CSU_GIT_VERSION not defined! It is better to make ClaudSU a git repository!")
+ccflags-y += -DCSU_VERSION=16
+endif
+
+CSU_NEW_DCACHE_FLUSH := $(shell grep -q __flush_dcache_area $(srctree)/arch/arm64/include/asm/cacheflush.h ; echo $$?)
+$(info -- CSU_NEW_DCACHE_FLUSH: $(CSU_NEW_DCACHE_FLUSH))
+
+CSU_IS_PR_BUILD ?= 0
+ifeq ($(CSU_IS_PR_BUILD),0)
+CSU_PACKAGE_NAME ?= me.weishu.claudsu
+else
+CSU_PACKAGE_NAME ?= me.weishu.claudsu.pr
+endif
+# This provenance value is embedded in the module and checked by csud before
+# the module is bundled. Never reuse a module built from another source tree.
+CSU_SOURCE_HASH ?= unknown
+CSU_KMI ?= unknown
+CSU_EXPECTED_SIZE ?= 0x033b
+CSU_EXPECTED_HASH ?= c371061b19d8c7d7d6133c6a9bafe198fa944e50c1b31c9d8daa8d7f1fc2d2d6
+
+$(info -- ClaudSU Manager package name: $(CSU_PACKAGE_NAME))
+$(info -- ClaudSU Manager signature size: $(CSU_EXPECTED_SIZE))
+$(info -- ClaudSU Manager signature hash: $(CSU_EXPECTED_HASH))
+$(info -- ClaudSU is PR Build: $(CSU_IS_PR_BUILD))
+
+ccflags-y += -DCSU_PACKAGE_NAME=\"$(CSU_PACKAGE_NAME)\"
+ccflags-y += -DCSU_SOURCE_HASH=\"$(CSU_SOURCE_HASH)\"
+ccflags-y += -DCSU_KMI=\"$(CSU_KMI)\"
+ccflags-y += -DEXPECTED_SIZE=$(CSU_EXPECTED_SIZE)
+ccflags-y += -DEXPECTED_HASH=\"$(CSU_EXPECTED_HASH)\"
+ccflags-y += -DCSU_IS_PR_BUILD=$(CSU_IS_PR_BUILD)
+
+ccflags-y += -DCSU_NEW_DCACHE_FLUSH=$(CSU_NEW_DCACHE_FLUSH)
+
+ccflags-y += -Wno-strict-prototypes -Wno-int-conversion -Wno-gcc-compat -Wno-missing-prototypes
+ccflags-y += -Wno-declaration-after-statement -Wno-unused-function
+
+# Keep a new line here!! Because someone may append config

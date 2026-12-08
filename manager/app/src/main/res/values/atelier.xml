@@ -1,0 +1,34 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="atelier_title">Atelier · Appearance</string>
+    <string name="atelier_summary">A quiet workspace with a character of its own. Changes are applied instantly.</string>
+    <string name="atelier_preview">Thoughtful space. Precise control.</string>
+    <string name="atelier_terracotta">Terracotta</string>
+    <string name="atelier_moss">Moss</string>
+    <string name="atelier_indigo">Indigo</string>
+    <string name="atelier_plum">Plum</string>
+    <string name="atelier_custom">Custom / wallpaper</string>
+    <string name="atelier_motion">Movement</string>
+    <string name="atelier_motion_summary">Organic springs or a gentler rhythm. System animation settings always take priority.</string>
+    <string name="atelier_motion_organic">Organic</string>
+    <string name="atelier_motion_calm">Calm</string>
+    <string name="atelier_motion_reduced">Reduced</string>
+    <string name="atelier_motion_off">Off</string>
+    <string name="atelier_background">Background</string>
+    <string name="atelier_background_reset">Reset image</string>
+    <string name="atelier_background_error">Unable to import image. Choose a JPEG, PNG or WebP up to 12 MiB and 32 megapixels.</string>
+    <string name="atelier_control_room">YOUR CONTROL ROOM</string>
+    <string name="atelier_system">System details</string>
+    <string name="atelier_security">Security state</string>
+    <string name="atelier_resources">Resources</string>
+    <string name="atelier_preferences">Preferences</string>
+    <string name="atelier_access">Access &amp; isolation</string>
+    <string name="atelier_tools">Maintenance</string>
+    <string name="atelier_modules_hint">Your modules, your workspace. Set a background on any module card.</string>
+    <string name="atelier_amoled">AMOLED</string>
+    <string name="atelier_custom_controls">Custom accent</string>
+    <string name="atelier_wallpaper">Wallpaper</string>
+    <string name="atelier_layout">Layout &amp; surfaces</string>
+    <string name="atelier_gestures">Navigation &amp; gestures</string>
+    <string name="atelier_dock_blur">Floating dock blur</string>
+</resources>

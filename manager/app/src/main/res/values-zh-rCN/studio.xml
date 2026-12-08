@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="studio_interface">界面布局</string>
+    <string name="studio_interface_hint">Workspace：顶栏页签与阅读卡片。Studio：命令底座、控制台总览与紧凑面板。配色独立选择。</string>
+    <string name="studio_runtime_title">本次运行</string>
+    <string name="studio_shortcuts">快捷入口</string>
+
+    <string name="studio_payload_ahead">payload 比运行中的模块更新</string>
+    <string name="studio_payload_current">运行中的模块与 payload 一致</string>
+    <string name="flclash_seed">FlClash 强调色</string>
+    <string name="flclash_seed_summary">iOS 系统色，FlClash 用它生成整套配色。</string>
+    <string name="flclash_blue">蓝</string>
+    <string name="flclash_purple">紫</string>
+    <string name="flclash_pink">粉</string>
+    <string name="flclash_red">红</string>
+    <string name="flclash_orange">橙</string>
+    <string name="flclash_yellow">黄</string>
+    <string name="flclash_green">绿</string>
+    <string name="flclash_grey">灰</string>
+</resources>
