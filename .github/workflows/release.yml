@@ -13,24 +13,38 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out
-        uses: actions/checkout@v5
+      - name: Fetch the tagged artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+            "${api}/contents/releases?ref=${tag}" -o listing.json
+          asset=$(python3 -c 'import json;print(next(x["name"] for x in json.load(open("listing.json")) if x["name"].endswith(".apk")))')
+          echo "asset=${asset}" >> "$GITHUB_ENV"
+          raw="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${tag}/releases"
+          curl -fsSL -o "${asset}" "${raw}/${asset}"
+          curl -fsSL -o notes.md "${raw}/notes.md"
 
       - name: Verify the asset matches the notes
         run: |
           set -euo pipefail
-          apk=$(ls releases/*.apk | head -n 1)
-          want=$(sed -n 's/^sha256:[[:space:]]*//p' releases/notes.md | head -n 1)
-          got=$(sha256sum "$apk" | cut -d' ' -f1)
-          echo "asset=$apk"
-          echo "want=$want"
-          echo "got =$got"
-          test -n "$want"
-          test "$want" = "$got"
+          apk="${asset}"
+          want=$(sed -n 's/^sha256:[[:space:]]*//p' notes.md | head -n 1)
+          got=$(sha256sum "${apk}" | cut -d' ' -f1)
+          echo "asset=${apk}"
+          echo "want=${want}"
+          echo "got =${got}"
+          test -n "${want}"
+          test "${want}" = "${got}"
 
       - name: Publish
         uses: softprops/action-gh-release@v3
         with:
-          body_path: releases/notes.md
-          files: releases/*.apk
+          name: LumiSU ${{ github.ref_name }}
+          body_path: notes.md
+          files: "*.apk"
           fail_on_unmatched_files: true
+          prerelease: false
