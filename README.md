@@ -139,7 +139,6 @@ LumiSU 是基于 KernelSU 的 Android root 管理器：内核模块 + Rust 守�
 ## Contributors
 
 - 咿呀 ([@ClEirayiya](https://github.com/ClEirayiya))
-- 3324954224 `<3324954224@qq.com>`
 
 ## License
 
