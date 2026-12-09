@@ -180,6 +180,13 @@ android {
             "UPDATE_API_BASE",
             "\"${rootProject.extra["managerUpdateApi"]}\"",
         )
+        // The GitHub repository whose releases double as the update feed. The version code,
+        // checksum and size travel in the release body, so nothing here references itself.
+        buildConfigField(
+            "String",
+            "UPDATE_API_GITHUB",
+            "\"${rootProject.extra["managerUpdateApiGitHub"]}\"",
+        )
         resValue("string", "app_name", managerName)
 
         externalNativeBuild {

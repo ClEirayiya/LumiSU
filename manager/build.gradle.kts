@@ -29,6 +29,9 @@ fun getChannel(): String = (claudBuild["channel"] as? String) ?: "test"
 /** Where this build asks about updates. Empty means "this build has no update server". */
 fun getUpdateApi(): String = (claudBuild["update_api"] as? String) ?: ""
 
+/** `owner/repo` of the GitHub repository whose releases are the update feed. Empty means none. */
+fun getUpdateApiGitHub(): String = (claudBuild["update_api_github"] as? String) ?: ""
+
 fun getGitCommitCount(): Int {
     val process = Runtime.getRuntime().exec(arrayOf("git", "rev-list", "--count", "HEAD"))
     return process.inputStream.bufferedReader().use { it.readText().trim().toInt() }
@@ -43,3 +46,4 @@ extra["managerVersionCode"] = getVersionCode()
 extra["managerVersionName"] = getVersionName()
 extra["managerChannel"] = getChannel()
 extra["managerUpdateApi"] = getUpdateApi()
+extra["managerUpdateApiGitHub"] = getUpdateApiGitHub()

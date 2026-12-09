@@ -41,7 +41,7 @@ class KernelPayloadUpdateTest {
         val s = state(running = 32732).copy(requiresNewManager = true)
         assertTrue(s.requiresNewManager); assertFalse(s.showLkmUpdate)
     }
-    @Test fun generatedPayloadMatchesTheActualPinnedBootRelease() { assertEquals(32740L, BuildConfig.EMBEDDED_KERNEL_VERSION_CODE) }
+    @Test fun generatedPayloadMatchesTheActualPinnedBootRelease() { assertEquals(32741L, BuildConfig.EMBEDDED_KERNEL_VERSION_CODE) }
     @Test fun negativeVersionsAreUnavailable() { assertFalse(state(running = -1).showLkmUpdate); assertFalse(state(payload = -1).showLkmUpdate) }
     @Test fun destinationStateRecoversToOverview() {
         assertEquals(WorkspaceDestination.Overview, WorkspaceDestination.fromIndex(-1))

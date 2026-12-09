@@ -1,71 +1,36 @@
 name: Release
+
 on:
   push:
     tags:
       - "v*"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build-manager:
-    uses: ./.github/workflows/build-manager.yml
-    secrets: inherit
-  release:
-    needs:
-      - build-manager
+  publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Download artifacts
-        uses: actions/download-artifact@v8
+      - name: Check out
+        uses: actions/checkout@v5
 
-      - name: Rename csud
+      - name: Verify the asset matches the notes
         run: |
-          mkdir -p csud
-          for dir in ./csud-*; do
-            if [ -d "$dir" ]; then
-                echo "----- Rename $dir -----"
-                csud_platform_name=$(basename "$dir")
-                if [ -f "$dir/csud" ]; then
-                  mv "$dir/csud" "csud/$csud_platform_name"
-                elif [ -f "$dir/csud.exe" ]; then
-                  mv "$dir/csud.exe" "csud/$csud_platform_name.exe"
-                fi
-            fi
-          done
+          set -euo pipefail
+          apk=$(ls releases/*.apk | head -n 1)
+          want=$(sed -n 's/^sha256:[[:space:]]*//p' releases/notes.md | head -n 1)
+          got=$(sha256sum "$apk" | cut -d' ' -f1)
+          echo "asset=$apk"
+          echo "want=$want"
+          echo "got =$got"
+          test -n "$want"
+          test "$want" = "$got"
 
-      - name: Rename csuinit
-        run: |
-          mkdir -p csuinit
-          for dir in ./csuinit-*; do
-            if [ -d "$dir" ]; then
-                echo "----- Rename $dir -----"
-                csuinit_platform_name=$(basename "$dir")
-                if [ -f "$dir/csuinit" ]; then
-                  mv "$dir/csuinit" "csuinit/$csuinit_platform_name"
-                fi
-            fi
-          done
-
-      - name: Rename lkm
-        run: |
-          mkdir -p lkm
-          for dir in ./*-android*-lkm; do
-            if [ -d "$dir" ]; then
-                echo "----- Rename $dir -----"
-                lkm_platform_name=$(basename "$dir")
-                lkm_platform_name="lkm-${lkm_platform_name%-lkm}_claudsu.ko"
-                KO="$(ls $dir/*_claudsu.ko)"
-                mv "$KO" "lkm/$lkm_platform_name"
-            fi
-          done
-
-      - name: Display structure of downloaded files
-        run: ls -R
-
-      - name: release
+      - name: Publish
         uses: softprops/action-gh-release@v3
         with:
-          files: |
-            manager/*.apk
-            lkm/lkm-*_claudsu.ko
-            csud/csud-*
-            csuinit/*
+          body_path: releases/notes.md
+          files: releases/*.apk
+          fail_on_unmatched_files: true

@@ -65,7 +65,7 @@ class VersionHandshakeTest {
 
     // Field order mirrors `csud debug info` in the shipped 1.0.28 binary.
     private val report = listOf(
-        "daemon_version: 1.0.30-test (uapi: 11)", "version: 32740", "flags: 0x3",
+        "daemon_version: 1.0.31-test (uapi: 11)", "version: 32741", "flags: 0x3",
         "uapi_version: 11", "features: 0x8", "lkm: true", "bundled: true",
         "runtime_mode: lkm", "pr_build: false",
     )
