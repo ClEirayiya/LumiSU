@@ -37,7 +37,12 @@ cd manager        # settings.gradle.kts 在 manager/，不在上一级
 `-PcsuSkipProvenance` 跳过 `verifyClaudSuLkm`（内嵌 `libcsud.so` 未做 provenance 校验，不影响功能）。
 产物目录：`manager/app/build/outputs/apk/debug/`，文件名由 `base { archivesName }` 决定，
 格式 `<name>_<versionName>_<managerVersionCode>-debug.apk`（当前 `LumiSU_1.0.31-test_1000031-debug.apk`）。
-Release 出包走 `E:\ClaudSU\build-apk.ps1`（仓库树外脚本，负责 csuinit → libcsud.so → APK 全链）。
+Release 出包：本机没有 Windows Rust 工具链，`E:\ClaudSU\build-apk.ps1` 的 `cargo` 路径不存在；实际可用的路线是
+在 WSL（Ubuntu-24.04，NDK `/root/build/android-ndk-r27c`）里用 `E:\ClaudSU\tools\_wsl_build_csuinit*.sh` /
+`_wsl_build_csud*.sh` 编出 **csuinit → 16 个 LKM → libcsud.so**（顺序不能反，`csud/build.rs` 会拒绝陈旧 csuinit），
+再把 .so 写回 `manager/app/src/main/jniLibs/<arch>/libcsud.so` 并更新 sidecar，最后在 Windows 侧执行
+`gradlew.bat :app:assembleRelease -PKEYSTORE_FILE=... -PcsuSourceHash=<指纹>`。注意 PATH 必须含 `C:\msys64\mingw64\bin`。
+WSL 构建脚本里的 `RUSTFLAGS` 必须带 `-C link-arg=-Wl,-z,max-page-size=16384`（NDK r27c 默认 4 KB，16 KB 页设备会拒绝加载）。
 
 ## 4. 文档地图
 
