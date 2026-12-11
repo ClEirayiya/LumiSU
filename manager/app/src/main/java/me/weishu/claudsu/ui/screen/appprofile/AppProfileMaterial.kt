@@ -70,6 +70,7 @@ import me.weishu.claudsu.ui.util.ownerNameForUid
 import me.weishu.claudsu.ui.viewmodel.SuperUserViewModel
 import me.weishu.claudsu.ui.component.material.ExpressiveDropdownMenu
 import me.weishu.claudsu.ui.component.material.ExpressiveMenuItem
+import me.weishu.claudsu.ui.workspace.probe
 
 /**
  * @author weishu
@@ -86,6 +87,7 @@ fun AppProfileScreenMaterial(
     ExpressiveScaffold(
         topBar = {
             TopBar(
+                modifier = Modifier.then(probe("appprofile.topbar")),
                 onBack = actions.onBack,
                 scrollBehavior = scrollBehavior,
                 isUidGroup = state.isUidGroup,
@@ -106,7 +108,8 @@ fun AppProfileScreenMaterial(
                 .fillMaxHeight()
                 .imePadding()
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .then(probe("appprofile.page")),
             packageName = if (state.isUidGroup) {
                 ""
             } else {
@@ -176,10 +179,12 @@ private fun AppProfileInner(
         SegmentedColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                .then(probe("appprofile.header")),
             content = buildList<@Composable () -> Unit> {
                 add {
                     SegmentedListItem(
+                        modifier = Modifier.then(probe("appprofile.header.name")),
                         headlineContent = { Text(appLabel) },
                         supportingContent = {
                             Column {
@@ -234,6 +239,7 @@ private fun AppProfileInner(
                 }
                 add {
                     SegmentedListItem(
+                        modifier = Modifier.then(probe("appprofile.header.mode")),
                         headlineContent = { Text(stringResource(R.string.profile)) },
                         supportingContent = { Text(mode.text, color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         leadingContent = { ExpressiveIcon(Icons.Filled.AccountCircle, null) },
@@ -244,7 +250,9 @@ private fun AppProfileInner(
 
         Crossfade(targetState = isRootGranted, label = "") { current ->
             Column(
-                modifier = Modifier.padding(bottom = 6.dp + 48.dp + 6.dp /* SnackBar height */)
+                modifier = Modifier
+                    .padding(bottom = 6.dp + 48.dp + 6.dp /* SnackBar height */)
+                    .then(probe("appprofile.config"))
             ) {
                 if (current) {
                     ProfileBox(mode, true) {
@@ -317,7 +325,9 @@ private fun AppProfileInner(
                         }
                     }
                     SegmentedColumn(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .then(probe("appprofile.affects")),
                         title = stringResource(R.string.app_profile_affects_following_apps),
                         content = appItems
                     )
@@ -329,6 +339,7 @@ private fun AppProfileInner(
 
 @Composable
 private fun TopBar(
+    modifier: Modifier = Modifier,
     onBack: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     isUidGroup: Boolean = false,
@@ -342,6 +353,7 @@ private fun TopBar(
     val haptic = LocalHapticFeedback.current
     PageTopBar(
         title = stringResource(R.string.profile),
+        modifier = modifier,
         onBack = onBack,
         actions = {
             if (!isUidGroup && showActions) {

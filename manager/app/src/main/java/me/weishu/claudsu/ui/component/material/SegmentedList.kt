@@ -837,7 +837,9 @@ fun SegmentedTextField(
             InputPreference(
                 value = value,
                 onValueChange = onValueChange,
-                modifier = Modifier.fillMaxWidth(),
+                // The caller's modifier carries its probe node; dropping it here left every
+                // COUI text field unmeasurable.
+                modifier = modifier.fillMaxWidth(),
                 title = label,
                 enabled = enabled,
                 readOnly = readOnly,

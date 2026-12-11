@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -33,11 +32,9 @@ import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedTextField
 import me.weishu.claudsu.ui.component.profile.RootProfileConfig
-import me.weishu.claudsu.ui.LocalUiSkin
-import me.weishu.claudsu.ui.UiSkin
-import me.weishu.claudsu.ui.component.coui.CouiIconButton
 import me.weishu.claudsu.ui.component.material.ExpressiveIcon
 import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
+import me.weishu.claudsu.ui.workspace.probe
 
 @Composable
 fun TemplateEditorScreenMaterial(
@@ -49,6 +46,7 @@ fun TemplateEditorScreenMaterial(
     ExpressiveScaffold(
         topBar = {
             TopBar(
+                modifier = Modifier.then(probe("templateeditor.topbar")),
                 title = if (state.isCreation) {
                     stringResource(R.string.app_profile_template_create)
                 } else if (state.readOnly) {
@@ -73,13 +71,17 @@ fun TemplateEditorScreenMaterial(
                 .imePadding()
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
+                .then(probe("templateeditor.page"))
         ) {
             SegmentedColumn(
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, bottom = 13.dp)
+                    .then(probe("templateeditor.fields")),
                 content = buildList {
                     add(
                         {
                             TemplateEditorListItem(
+                                modifier = Modifier.then(probe("templateeditor.name")),
                                 label = stringResource(id = R.string.app_profile_template_name),
                                 value = state.template.name,
                                 readOnly = state.readOnly,
@@ -91,6 +93,7 @@ fun TemplateEditorScreenMaterial(
                         add(
                             {
                                 TemplateEditorListItem(
+                                    modifier = Modifier.then(probe("templateeditor.id")),
                                     label = stringResource(id = R.string.app_profile_template_id),
                                     value = state.template.id,
                                     errorHint = state.idErrorHint,
@@ -104,6 +107,7 @@ fun TemplateEditorScreenMaterial(
                     add(
                         {
                             TemplateEditorListItem(
+                                modifier = Modifier.then(probe("templateeditor.author")),
                                 label = stringResource(id = R.string.module_author),
                                 value = state.template.author,
                                 readOnly = state.readOnly,
@@ -114,6 +118,7 @@ fun TemplateEditorScreenMaterial(
                     add(
                         {
                             TemplateEditorListItem(
+                                modifier = Modifier.then(probe("templateeditor.description")),
                                 label = stringResource(id = R.string.app_profile_template_description),
                                 value = state.template.description,
                                 multiline = true,
@@ -143,6 +148,7 @@ fun TemplateEditorScreenMaterial(
 
 @Composable
 private fun TemplateEditorListItem(
+    modifier: Modifier = Modifier,
     label: String,
     value: String,
     errorHint: String = "",
@@ -152,6 +158,7 @@ private fun TemplateEditorListItem(
     onValueChange: (String) -> Unit
 ) {
     SegmentedTextField(
+        modifier = modifier,
         value = value,
         onValueChange = onValueChange,
         label = label,
@@ -168,6 +175,7 @@ private fun TemplateEditorListItem(
 
 @Composable
 private fun TopBar(
+    modifier: Modifier = Modifier,
     title: String,
     readOnly: Boolean,
     summary: String = "",
@@ -178,33 +186,20 @@ private fun TopBar(
 ) {
     PageTopBar(
         title = title,
+        modifier = modifier,
         subtitle = summary.takeIf { it.isNotBlank() },
         onBack = onBack,
         actions = {
             if (readOnly) return@PageTopBar
             val deleteLabel = stringResource(id = R.string.app_profile_template_delete)
             val saveLabel = stringResource(id = R.string.app_profile_template_save)
-            // COUI's IconButton has no container colour, so its icons sit straight on the bar.
-            // The Material one draws a surfaceContainerHighest disc, which turns into a white
-            // ring on a dark COUI page (UI-DEFECTS D-06).
-            if (LocalUiSkin.current == UiSkin.Coui) {
-                CouiIconButton(
-                    onClick = onDelete,
-                    icon = Icons.Filled.DeleteForever,
-                    contentDescription = deleteLabel,
-                )
-                CouiIconButton(
-                    onClick = onSave,
-                    icon = Icons.Filled.Save,
-                    contentDescription = saveLabel,
-                )
-            } else {
-                ExpressiveIconButton(onClick = onDelete) {
-                    ExpressiveIcon(Icons.Filled.DeleteForever, contentDescription = deleteLabel)
-                }
-                ExpressiveIconButton(onClick = onSave) {
-                    ExpressiveIcon(imageVector = Icons.Filled.Save, contentDescription = saveLabel)
-                }
+            // [ExpressiveIconButton] is exactly this fork: COUI's icon button draws no container,
+            // while Material's disc on a dark COUI page reads as a white ring (UI-DEFECTS D-06).
+            ExpressiveIconButton(onClick = onDelete) {
+                ExpressiveIcon(Icons.Filled.DeleteForever, contentDescription = deleteLabel)
+            }
+            ExpressiveIconButton(onClick = onSave) {
+                ExpressiveIcon(imageVector = Icons.Filled.Save, contentDescription = saveLabel)
             }
         },
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
