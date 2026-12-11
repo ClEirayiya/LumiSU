@@ -33,12 +33,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
-import me.weishu.claudsu.ui.component.material.ExpressiveDialog
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme.colorScheme
@@ -70,14 +68,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import me.weishu.claudsu.ui.component.material.ExpressiveIcon
-import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.ScrollToTopOnChange
+import me.weishu.claudsu.ui.component.material.ExpressiveButton
+import me.weishu.claudsu.ui.component.material.ExpressiveDialog
+import me.weishu.claudsu.ui.component.material.ExpressiveDropdownMenu
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
+import me.weishu.claudsu.ui.component.material.ExpressiveMenuItem
 import me.weishu.claudsu.ui.component.material.ExpressivePullToRefresh
-import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 import me.weishu.claudsu.ui.component.material.LocalListItemShapes
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedDropdownItem
 import me.weishu.claudsu.ui.component.material.SegmentedListItem
@@ -86,11 +90,6 @@ import me.weishu.claudsu.ui.component.statustag.StatusTag
 import me.weishu.claudsu.ui.util.SulogEntry
 import me.weishu.claudsu.ui.util.SulogEventFilter
 import me.weishu.claudsu.ui.workspace.probe
-import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
-import me.weishu.claudsu.ui.component.material.ExpressiveButton
-import me.weishu.claudsu.ui.component.material.ExpressiveSurface
-import me.weishu.claudsu.ui.component.material.ExpressiveDropdownMenu
-import me.weishu.claudsu.ui.component.material.ExpressiveMenuItem
 
 @Composable
 fun SulogScreenMaterial(
