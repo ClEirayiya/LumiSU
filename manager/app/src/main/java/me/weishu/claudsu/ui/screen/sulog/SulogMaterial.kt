@@ -628,7 +628,9 @@ internal fun SulogDetailDialog(
 ) {
     ExpressiveDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.then(probe("sulog.detail")),
+        // A COUI dialog is a full-screen window, so a probe handed to `modifier` measures the
+        // scrim. `cardProbeName` puts it on the card itself, which is what R8 sizes.
+        cardProbeName = "sulog.detail",
         title = {
             Box(modifier = probe("sulog.detail.title")) {
                 Text(sulogEntryTitle(entry))

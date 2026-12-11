@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -139,7 +140,7 @@ private fun KeyboxBodyMaterial(state: KeyboxUiState, actions: KeyboxActions) {
                             androidx.compose.material3.Button(
                                 onClick = actions.onFetch,
                                 enabled = state.canFetch,
-                                modifier = probe("keybox.fetch"),
+                                modifier = probe("keybox.fetch").heightIn(min = 48.dp),
                             ) {
                                 androidx.compose.material3.Text(state.fetchLabel)
                             }

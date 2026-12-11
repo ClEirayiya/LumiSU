@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import io.github.suqi8.coui.kmp.squircle.LocalSquircleEnabled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -77,6 +78,9 @@ class SecurityUiContractTest {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(
+                // Robolectric cannot compile the COUI squircle AGSL; the rounded fallback keeps
+                // every box the same size, so only the corner rendering changes.
+                LocalSquircleEnabled provides false,
                 LocalWorkspaceProbe provides { name: String, modifier: Modifier ->
                     modifier.then(Modifier.onGloballyPositioned { boxes[name] = it.boundsInRoot() })
                 },
@@ -157,6 +161,9 @@ class SecurityUiContractTest {
         var surfaceAlpha = -1f
         rule.setContent {
             CompositionLocalProvider(
+                // Robolectric cannot compile the COUI squircle AGSL; the rounded fallback keeps
+                // every box the same size, so only the corner rendering changes.
+                LocalSquircleEnabled provides false,
                 LocalWorkspaceProbe provides { name: String, modifier: Modifier ->
                     modifier.then(Modifier.onGloballyPositioned { boxes[name] = it.boundsInRoot() })
                 },

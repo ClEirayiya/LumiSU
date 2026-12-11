@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -38,6 +40,10 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
  * depend on: TextButton takes a plain string instead of a content slot, TextField has no
  * placeholder of its own, and a card that is not inside COUITheme's own scaffold has to be
  * given its colours explicitly. Wrapping here keeps those asymmetries out of the screens.
+ *
+ * Every button here also carries a 48 dp minimum: COUI draws its buttons 44 dp tall and its icon
+ * buttons 40 dp square, which is below the 48 dp touch target an Android control has to offer.
+ * The floor is applied on the layout node, so the glyph and the label stay the same size.
  */
 
 @Composable
@@ -58,7 +64,7 @@ fun CouiButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
 ) {
-    Button(onClick = onClick, modifier = modifier, enabled = enabled) {
+    Button(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), enabled = enabled) {
         if (leadingIcon == null) {
             Text(text)
         } else {
@@ -83,7 +89,11 @@ fun CouiIconButton(
     enabled: Boolean = true,
     tint: Color = COUITheme.colorScheme.labelPrimary,
 ) {
-    IconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        enabled = enabled,
+    ) {
         Icon(imageVector = icon, contentDescription = contentDescription, tint = tint)
     }
 }
@@ -96,7 +106,7 @@ fun CouiTextButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    TextButton(text = text, onClick = onClick, modifier = modifier, enabled = enabled)
+    TextButton(text = text, onClick = onClick, modifier = modifier.heightIn(min = 48.dp), enabled = enabled)
 }
 
 /**

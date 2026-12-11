@@ -26,6 +26,7 @@ import com.materialkolor.dynamiccolor.ColorSpec
 import me.weishu.claudsu.ui.UiMode
 import me.weishu.claudsu.ui.UiSkin
 import me.weishu.claudsu.ui.component.LocalCsuAvailability
+import io.github.suqi8.coui.kmp.squircle.LocalSquircleEnabled
 import me.weishu.claudsu.ui.component.rebootlistpopup.RebootAnchorTag
 import me.weishu.claudsu.ui.component.rebootlistpopup.RebootListPopupCoui
 import me.weishu.claudsu.ui.theme.AppSettings
@@ -87,6 +88,9 @@ class RebootSheetTest {
                 skin = UiSkin.Coui,
             ) {
                 CompositionLocalProvider(
+                    // Robolectric cannot compile the COUI squircle AGSL; the rounded fallback keeps
+                    // every box the same size, so only the corner rendering changes.
+                    LocalSquircleEnabled provides false,
                     LocalCsuAvailability provides true,
                     LocalWorkspaceProbe provides { name, modifier ->
                         modifier.onGloballyPositioned { boxes[name] = it.boundsInRoot() }

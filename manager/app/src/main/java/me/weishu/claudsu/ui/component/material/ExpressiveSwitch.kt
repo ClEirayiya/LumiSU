@@ -4,6 +4,7 @@ import me.weishu.claudsu.ui.LocalUiSkin
 import me.weishu.claudsu.ui.UiSkin
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun ExpressiveSwitch(
@@ -31,10 +33,11 @@ fun ExpressiveSwitch(
     if (LocalUiSkin.current == UiSkin.Coui) {
         // COUI's switch has no thumb icon and its own track colours, so the Material-only
         // parameters [thumbContent], [colors], [interactionSource] and [showThumbIcon] stop here.
+        // COUI draws the switch 44 x 24 dp; the control still has to offer a 48 dp target.
         io.github.suqi8.coui.kmp.basic.Switch(
             checked = checked,
             onCheckedChange = { onCheckedChange?.invoke(it) },
-            modifier = modifier,
+            modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
             enabled = enabled,
         )
         return

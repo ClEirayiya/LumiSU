@@ -325,8 +325,11 @@ class ScriptRunAuditRenderTest : RenderTestBase(widthDp = 360, heightDp = HEIGHT
         }
         c.opt("scriptrun.last")?.let { last ->
             println("MEASURE|last|bottom=${last.bottom}")
-            c.breath("scriptrun.last", HEIGHT - 0f)
         }
+        // scriptrun.last is the breathing spacer itself; measuring its bottom against the screen
+        // edge would count its own 16 dp as missing. The gate belongs on the last real control,
+        // and only fires when that control actually reaches the viewport.
+        c.breath("scriptrun.run", HEIGHT - 0f)
         // R3: the manifest name is a single line and has to fit the row's own text column.
         c.opt("scriptrun.info.name")?.let { row ->
             println("MEASURE|row|name=${row.name}|x=${row.x}|w=${row.w}|skin=${skin.value}")

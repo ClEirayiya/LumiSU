@@ -169,66 +169,73 @@ fun LumiSUTheme(
     val coui = skin == UiSkin.Coui
     val tokens = rememberThemeTokens(appSettings, skin, flClash, coui)
 
-    // COUI is a whole widget set, so it wraps outermost: its `Colors`, `TextStyles` and the
-    // popup host every `Overlay*` component needs must be above the Material tree that the
-    // shared components still read. Wrapping it inside would leave COUI pages without a
-    // popup host, and `OverlayDropdownPreference` would silently never open.
-    if (coui) {
-        CouiLumiSUTheme(appSettings = appSettings) {
+    // The skin is a parameter *and* a CompositionLocal, and until now only MainActivity
+    // installed the local. Previews, Paparazzi and Robolectric hosts passed skin = Coui and
+    // still got the Classic widget tree with COUI's palette on top, so every "COUI" audit cell
+    // measured the wrong tree. Installing it here makes the parameter authoritative for
+    // everything drawn inside the theme, and is a no-op in production where MainActivity
+    // already provides the same value.
+    CompositionLocalProvider(LocalUiSkin provides skin) {
+        // COUI is a whole widget set, so it wraps outermost: its `Colors`, `TextStyles` and
+        // the popup host every `Overlay*` component needs must be above the Material tree that
+        // the shared components still read. Wrapping it inside would leave COUI pages without a
+        // popup host, and `OverlayDropdownPreference` would silently never open.
+        if (coui) {
+            CouiLumiSUTheme(appSettings = appSettings) {
+                ClaudMotionHost(
+                    preset = appSettings.motionPreset,
+                    easing = ClaudMotion.Ease,
+                ) {
+                    CompositionLocalProvider(
+                        LocalInterfaceStyle provides appSettings.interfaceStyle,
+                        LocalThemeTokens provides tokens,
+                    ) {
+                        // A Material theme is still installed underneath, derived from COUI's own
+                        // palette, type ramp and corners. Not every control has a COUI equivalent
+                        // yet - `WorkspacePill` on an untouched page, the sliders in a few dialogs,
+                        // the pull-to-refresh indicator - and those would otherwise fall back to
+                        // Material's default purple and 14 sp body text, which is exactly the
+                        // mismatch this theme exists to avoid. With this wrapper a leftover Material
+                        // widget shares COUI's primary, surfaces, labels, sizes and radii, so an
+                        // unported screen reads as a plainer COUI screen rather than a foreign one.
+                        MaterialLumiSUTheme(
+                            appSettings = appSettings,
+                            skin = skin,
+                            typography = rememberCouiMaterialTypography(),
+                            shapes = rememberCouiMaterialShapes(),
+                            colorScheme = rememberCouiMaterialScheme(),
+                            content = content,
+                        )
+                    }
+                }
+            }
+        } else {
             ClaudMotionHost(
                 preset = appSettings.motionPreset,
-                easing = ClaudMotion.Ease,
+                easing = if (flClash) FlClashTheme.easing else ClaudMotion.Ease,
             ) {
                 CompositionLocalProvider(
                     LocalInterfaceStyle provides appSettings.interfaceStyle,
                     LocalThemeTokens provides tokens,
                 ) {
-                    // A Material theme is still installed underneath, derived from COUI's own
-                    // palette, type ramp and corners. Not every control has a COUI equivalent
-                    // yet - `WorkspacePill` on an untouched page, the sliders in a few dialogs,
-                    // the pull-to-refresh indicator - and those would otherwise fall back to
-                    // Material's default purple and 14 sp body text, which is exactly the
-                    // mismatch this theme exists to avoid. With this wrapper a leftover Material
-                    // widget shares COUI's primary, surfaces, labels, sizes and radii, so an
-                    // unported screen reads as a plainer COUI screen rather than a foreign one.
-                    MaterialLumiSUTheme(
-                        appSettings = appSettings,
-                        skin = skin,
-                        typography = rememberCouiMaterialTypography(),
-                        shapes = rememberCouiMaterialShapes(),
-                        colorScheme = rememberCouiMaterialScheme(),
-                        content = content,
-                    )
+                    val material: @Composable () -> Unit = {
+                        MaterialLumiSUTheme(
+                            appSettings = appSettings,
+                            skin = skin,
+                            typography = tokens.typography,
+                            shapes = tokens.shapes,
+                            colorScheme = tokens.colorScheme,
+                            content = content,
+                        )
+                    }
+                    if (uiMode == UiMode.Miuix) {
+                        MiuixLumiSUTheme(appSettings = appSettings, colorScheme = tokens.colorScheme) {
+                            material()
+                        }
+                    } else {
+                        material()
+                    }
                 }
-            }
-        }
-        return
-    }
-
-    ClaudMotionHost(
-        preset = appSettings.motionPreset,
-        easing = if (flClash) FlClashTheme.easing else ClaudMotion.Ease,
-    ) {
-        CompositionLocalProvider(
-            LocalInterfaceStyle provides appSettings.interfaceStyle,
-            LocalThemeTokens provides tokens,
-        ) {
-            val material: @Composable () -> Unit = {
-                MaterialLumiSUTheme(
-                    appSettings = appSettings,
-                    skin = skin,
-                    typography = tokens.typography,
-                    shapes = tokens.shapes,
-                    colorScheme = tokens.colorScheme,
-                    content = content,
-                )
-            }
-            if (uiMode == UiMode.Miuix) {
-                MiuixLumiSUTheme(appSettings = appSettings, colorScheme = tokens.colorScheme) {
-                    material()
-                }
-            } else {
-                material()
             }
         }
     }

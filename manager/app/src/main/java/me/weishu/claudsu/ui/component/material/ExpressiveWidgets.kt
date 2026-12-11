@@ -1,6 +1,8 @@
 package me.weishu.claudsu.ui.component.material
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
@@ -102,7 +104,7 @@ fun ExpressiveIconButton(
         // caller's slot is wrapped in that row here so no call site has to grow one.
         CouiIconButton(
             onClick = onClick,
-            modifier = modifier,
+            modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
             enabled = enabled,
             content = { content() },
         )
@@ -214,7 +216,7 @@ fun ExpressiveSecondaryButton(
         io.github.suqi8.coui.kmp.basic.TextButton(
             text = text,
             onClick = onClick,
-            modifier = modifier,
+            modifier = modifier.heightIn(min = 48.dp),
             enabled = enabled,
         )
         return
@@ -377,7 +379,7 @@ fun ExpressiveTextButton(
         CouiTextButton(
             text = text,
             onClick = onClick,
-            modifier = modifier,
+            modifier = modifier.heightIn(min = 48.dp),
             enabled = enabled,
             colors = if (contentColor == null) {
                 CouiButtonDefaults.textButtonColors()
@@ -427,7 +429,7 @@ fun ExpressiveFilledButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     if (LocalUiSkin.current == UiSkin.Coui) {
-        CouiRawButton(onClick = onClick, modifier = modifier, enabled = enabled) {
+        CouiRawButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), enabled = enabled) {
             content()
         }
         return
@@ -458,7 +460,7 @@ fun ExpressiveTonalButton(
     if (LocalUiSkin.current == UiSkin.Coui) {
         CouiRawButton(
             onClick = onClick,
-            modifier = modifier,
+            modifier = modifier.heightIn(min = 48.dp),
             enabled = enabled,
             colors = CouiButtonDefaults.buttonColorsTransparent(),
         ) {

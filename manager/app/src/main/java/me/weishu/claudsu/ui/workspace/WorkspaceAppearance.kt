@@ -58,11 +58,25 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
     // Read once in the composable scope: `LazyListScope` is not a @Composable context, so
 // `LocalUiSkin.current` cannot be read inside the `LazyColumn` builder.
     val flClashTheme = LocalUiSkin.current == UiSkin.FlClash
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_theme)) }, navigationIcon = { TopBarBackButton(actions.onBack) }) }) { insets ->
-        LazyColumn(Modifier.fillMaxSize().padding(insets), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item(key = "title") { WorkspaceTitle(stringResource(R.string.ws_visual_identity), stringResource(R.string.atelier_summary), "STYLE / LAYOUT") }
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.settings_theme)) },
+            navigationIcon = { TopBarBackButton(actions.onBack) },
+            modifier = Modifier.then(probe("appearance.topbar")),
+        )
+    }) { insets ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(insets).then(probe("appearance.page")),
+            contentPadding = PaddingValues(22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item(key = "title") {
+                Box(Modifier.then(probe("appearance.title"))) {
+                    WorkspaceTitle(stringResource(R.string.ws_visual_identity), stringResource(R.string.atelier_summary), "STYLE / LAYOUT")
+                }
+            }
             item(key = "interface") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.then(probe("appearance.interface")), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     InterfacePreview(InterfaceStyle.Workspace, interfaceStyle == InterfaceStyle.Workspace, Modifier.weight(1f)) {
                         DesignPreferences.interfaceStyle = InterfaceStyle.Workspace
                     }
@@ -74,7 +88,7 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             item(key = "palettes") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(Modifier.then(probe("appearance.palettes")), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AtelierPalette.entries.forEach { entry -> item(key = entry.id) {
                         val label = when (entry) {
                             AtelierPalette.Terracotta -> R.string.atelier_terracotta
@@ -108,7 +122,7 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
                 }
             }
             item(key = "color_mode") {
-                WorkspacePanel {
+                WorkspacePanel(Modifier.then(probe("appearance.color_mode"))) {
                     val modes = listOf(ColorMode.SYSTEM, ColorMode.LIGHT, ColorMode.DARK, ColorMode.DARK_AMOLED)
                     val labels = listOf(stringResource(R.string.settings_theme_mode_system), stringResource(R.string.settings_theme_mode_light), stringResource(R.string.settings_theme_mode_dark), stringResource(R.string.atelier_amoled))
                     val normalized = when (state.currentColorMode) { ColorMode.MONET_SYSTEM -> ColorMode.SYSTEM; ColorMode.MONET_LIGHT -> ColorMode.LIGHT; ColorMode.MONET_DARK -> ColorMode.DARK; else -> state.currentColorMode }
@@ -117,7 +131,7 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
             }
             item(key = "motion_label") { WorkspaceLabel(stringResource(R.string.atelier_motion)) }
             item(key = "motion") {
-                WorkspacePanel {
+                WorkspacePanel(Modifier.then(probe("appearance.motion"))) {
                     val entries = MotionPreset.entries
                     WorkspaceChoice(stringResource(R.string.atelier_motion), stringResource(R.string.atelier_motion_summary),
                         listOf(stringResource(R.string.atelier_motion_organic), stringResource(R.string.atelier_motion_calm), stringResource(R.string.atelier_motion_reduced), stringResource(R.string.atelier_motion_off)),
@@ -126,7 +140,7 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
             }
             item(key = "accent_label") { WorkspaceLabel(stringResource(R.string.atelier_custom_controls)) }
             item(key = "colors") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(Modifier.then(probe("appearance.colors")), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item { FilterChip(settings.keyColor == 0 && palette == AtelierPalette.Custom, onClick = { actions.onSetKeyColor(0) }, label = { Text(stringResource(R.string.atelier_wallpaper)) }) }
                     keyColorOptions.forEachIndexed { index, color -> item(key = color) {
                         FilterChip(settings.keyColor == color && palette == AtelierPalette.Custom, onClick = { actions.onSetKeyColor(color) }, label = { Text("${index + 1}") },
@@ -144,7 +158,7 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
                 item(key = "flclash_seed") {
                     val currentSeed = settings.flClashSeed.takeIf { it != 0 }
                         ?: FlClashColors.DefaultPrimary.toArgb()
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(Modifier.then(probe("appearance.flclash_seed")), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FlClashColors.PrimarySwatches.forEachIndexed { index, swatch ->
                             item(key = "flclash_swatch_$index") {
                                 val label = stringResource(
@@ -193,7 +207,7 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
                 }
             }
             item(key = "color_generation") {
-                WorkspacePanel {
+                WorkspacePanel(Modifier.then(probe("appearance.color_generation"))) {
                     val styles = com.materialkolor.PaletteStyle.entries
                     val specs = com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.entries
                     WorkspaceChoice(stringResource(R.string.settings_color_style), "", styles.map { it.name }, styles.indexOf(state.currentPaletteStyle), onSelect = { actions.onSetColorStyle(styles[it].name) })
@@ -202,7 +216,7 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
             }
             item(key = "layout_label") { WorkspaceLabel(stringResource(R.string.atelier_layout)) }
             item(key = "scale") {
-                WorkspacePanel {
+                WorkspacePanel(Modifier.then(probe("appearance.scale"))) {
                     WorkspaceRange(stringResource(R.string.settings_page_scale), settings.pageScale, .8f..1.1f, { "${(it * 100).toInt()}%" }, actions.onSetPageScale)
                     ExpressiveDivider()
                     WorkspaceRange(stringResource(R.string.settings_module_description_max_lines), settings.moduleDescriptionMaxLines.toFloat(), 0f..10f,
@@ -211,9 +225,13 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
                     WorkspaceToggle(stringResource(R.string.settings_navigation_badge), stringResource(R.string.settings_navigation_badge_summary), settings.enableNavigationBadge, onChange = actions.onSetEnableNavigationBadge)
                 }
             }
-            item(key = "layout_notice") { WorkspaceNotice(stringResource(R.string.ws_layout_notice)) }
+            item(key = "layout_notice") {
+                Box(Modifier.then(probe("appearance.layout_notice"))) {
+                    WorkspaceNotice(stringResource(R.string.ws_layout_notice))
+                }
+            }
             item(key = "gesture") {
-                WorkspacePanel {
+                WorkspacePanel(Modifier.then(probe("appearance.gesture"))) {
                     if (Build.VERSION.SDK_INT >= 34) WorkspaceToggle(stringResource(R.string.settings_enable_predictive_back), stringResource(R.string.settings_enable_predictive_back_summary), settings.enablePredictiveBack, onChange = actions.onSetEnablePredictiveBack)
                     WorkspaceToggle(stringResource(R.string.settings_enable_swipe_dismiss), stringResource(R.string.settings_enable_swipe_dismiss_summary), settings.enableSwipeDismiss, onChange = actions.onSetEnableSwipeDismiss)
                 }
