@@ -8,6 +8,6 @@
   但没有直接调用此脚本。改动临时 Root 行为前请先对照它。
 
 完整 kmroot 工具（其余引擎、`syms/trsyms.txt`、manager/module）在
-`$REPO\temp-root\kmroot-0.9.4\`，体积大，未随源码包分发。
+`E:\ClaudSU\temp-root\kmroot-0.9.4\`，体积大，未随源码包分发。
 
 出处、内嵌文件哈希、调用契约、档案格式、许可注意事项见 `../../docs/kmroot-PROVENANCE.md`。

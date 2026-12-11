@@ -344,6 +344,7 @@
     <string name="install_hide_boot_state_summary">Report a locked bootloader with a verified boot chain in the patched image. Only takes effect after this image is flashed and the device reboots: the kernel rewrites the command line before init reads it.</string>
     <string name="install_susfs">SUSFS</string>
     <string name="install_susfs_unsupported">This kernel was not built with SUSFS, so the switch is locked. Rebuild the kernel with the SUSFS option enabled, then re-patch the image.</string>
+    <string name="install_susfs_never_enabled">SUSFS has never been enabled on this device, so the switch stays locked. Only a device that already had it on can turn it back on; a first enable has to be written into a re-patched boot image.</string>
     <string name="install_susfs_not_loaded">This kernel supports SUSFS, but no SUSFS module is loaded right now. Check the boot log before patching - the switch would be written into the image and still not run.</string>
     <string name="install_kernel_facts">Kernel facts</string>
     <string name="install_kernel_facts_detail">Every value names the file or probe it came from.</string>

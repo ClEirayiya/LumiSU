@@ -82,46 +82,10 @@
     <string name="ws_visual_identity">A distinct point of view.</string>
     <string name="ws_display_mode">Display mode</string>
 
-    <!-- Temporary root -->
-    <string name="ws_temp">Temp Root</string>
-    <string name="ws_temp_title">Root that does not survive a reboot.</string>
-    <string name="ws_temp_hint">One shot: the kmroot fast engine calibrates itself, takes over a credential with full capabilities, and late-loads LumiSU. No model needs to be named — the offset table is matched to the running kernel build, and only an exact match is allowed to run.</string>
-    <string name="ws_temp_shizuku_ok">Shizuku ready</string>
-    <string name="ws_temp_shizuku_missing">Shizuku unavailable</string>
-    <string name="ws_temp_shizuku_notice">The engine has to run as shell uid (2000); inside this app the untrusted_app domain and its seccomp filter refuse the primitives it needs. Install Shizuku and grant this app access.</string>
-    <string name="ws_temp_grant">Grant</string>
-    <string name="ws_temp_kernel_label">This kernel</string>
+    <!-- Kernel facts (shared with the workspace dashboard) -->
     <string name="ws_temp_release">Kernel release</string>
-    <string name="ws_temp_device">Device</string>
-    <string name="ws_temp_engine">Engine</string>
-    <string name="ws_temp_engine_none">no fast engine for this kernel</string>
-    <string name="ws_temp_profile_label">Offset table</string>
-    <string name="ws_temp_profile_detail">Matched by kernel release, never by asking which phone this is.</string>
-    <string name="ws_temp_profile_none">No archived offset table matches this kernel build. The fast engine is refused rather than run with another build\'s offsets, which would be a wild write.</string>
-    <string name="ws_temp_profile_tier">Match</string>
-    <string name="ws_temp_profile_file">Source</string>
-    <string name="ws_temp_profile_model">Model</string>
-    <string name="ws_temp_profile_offsets">Critical offsets</string>
-    <string name="ws_temp_profile_offsets_ok">%1$d fields present</string>
-    <string name="ws_temp_profile_offsets_bad">incomplete — the engine will refuse to run</string>
-    <string name="ws_temp_profile_offsets_tier2">same version, different commit — gated off</string>
-    <string name="ws_temp_profile_fallback">timer_link / cred_link are build-specific call-site addresses, so only an exact release (or identical git commit) may run; a same-version-but-different-commit table is shown but gated off. The engine self-calibrates the KASLR slide and page offset at run time.</string>
-    <string name="ws_temp_run_label">Run</string>
-    <string name="ws_temp_run_once">Root + load LumiSU</string>
-    <string name="ws_temp_recheck">Re-check status</string>
-    <string name="ws_temp_step_exploit">Injecting…</string>
-    <string name="ws_temp_run_warning">This is a kernel race. A wrong offset can panic the kernel or reboot the device mid-run. After a run the engine parks holding a freed page and never exits — do not kill it; reboot to clean up. Only one run per boot is allowed.</string>
-    <string name="ws_temp_held_pill">Sprayed this boot</string>
-    <string name="ws_temp_held_notice">This boot has already been injected once. A run keeps a freed k_itimer slab held on purpose, so a second run would poison a second timer slot and raise the odds that any unrelated process exit panics the kernel. Reboot to retry.</string>
-    <string name="ws_temp_step_exploit_held">blocked: this boot was already sprayed</string>
-    <string name="ws_temp_log_label">Output</string>
-    <string name="ws_temp_log_empty">No output yet.</string>
-    <string name="ws_install_temp_root">Temporary root</string>
-    <string name="ws_install_temp_root_hint">Kernel race, gone on reboot</string>
     <string name="ws_stale_kernel">This kernel still carries a feature that was removed. Update the kernel!</string>
     <string name="ws_stale_kernel_action">Kernel center</string>
-    <string name="ws_temp_mark_clear">Clear stale marker</string>
-    <string name="ws_temp_mark_cleared">The previous temporary root run did not bring LumiSU up, so its marker was removed. You can run once again.</string>
     <string name="security_audit_title">Driver loads &amp; power</string>
     <string name="security_audit_mode_observe">Observe only: decisions are logged, nothing is blocked.</string>
     <string name="security_audit_mode_enforce">Enforce: anything not whitelisted is refused and logged.</string>

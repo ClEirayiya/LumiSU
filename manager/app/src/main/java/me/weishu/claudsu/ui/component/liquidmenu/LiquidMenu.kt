@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +45,7 @@ import me.weishu.claudsu.ui.UiSkin
 import me.weishu.claudsu.ui.component.glass.LocalGlassBackdrop
 import me.weishu.claudsu.ui.component.glass.glassSurface
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
 
 /**
  * One entry in a [LiquidMenu].
@@ -205,7 +205,7 @@ private fun MenuRow(item: LiquidMenuItem, alpha: Float, rowHeight: Dp, probeName
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (item.icon != null) {
-            Icon(item.icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+            ExpressiveIcon(item.icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
         } else {
             Spacer(Modifier.width(20.dp))
         }

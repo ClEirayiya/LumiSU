@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReadMore
 import androidx.compose.material.icons.filled.Create
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.weishu.claudsu.Natives
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedListItem
@@ -89,8 +89,8 @@ fun TemplateConfigMaterial(
                     supportingContent = { Text(selectedTemplateName) },
                     trailingContent = {
                         if (noTemplates) {
-                            IconButton(onClick = onManageTemplate) {
-                                Icon(Icons.Filled.Create, contentDescription = null)
+                            ExpressiveIconButton(onClick = onManageTemplate) {
+                                ExpressiveIcon(Icons.Filled.Create, contentDescription = null)
                             }
                         }
                     },
@@ -105,7 +105,7 @@ fun TemplateConfigMaterial(
                 SegmentedListItem(
                     headlineContent = { Text(stringResource(R.string.app_profile_template_view)) },
                     trailingContent = {
-                        Icon(Icons.AutoMirrored.Filled.ReadMore, contentDescription = null)
+                        ExpressiveIcon(Icons.AutoMirrored.Filled.ReadMore, contentDescription = null)
                     },
                     onClick = { onViewTemplate(template) }
                 )

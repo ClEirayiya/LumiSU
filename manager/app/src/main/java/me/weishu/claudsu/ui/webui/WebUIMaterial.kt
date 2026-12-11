@@ -4,10 +4,9 @@ import android.content.Intent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
+import me.weishu.claudsu.ui.component.material.ExpressiveDialog
+import me.weishu.claudsu.ui.component.material.ExpressiveTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import me.weishu.claudsu.R
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 
 @Composable
 fun HandleWebUIEventMaterial(
@@ -25,20 +25,16 @@ fun HandleWebUIEventMaterial(
         is WebUIEvent.ShowAlert -> {
             val showDialog = remember(event) { mutableStateOf(true) }
             if (showDialog.value) {
-                AlertDialog(
+                ExpressiveDialog(
                     onDismissRequest = {
                         webUIState.onAlertResult()
                         showDialog.value = false
                     },
                     confirmButton = {
-                        TextButton(
-                            onClick = {
+                        ExpressiveTextButton(text = stringResource(R.string.confirm), onClick = {
                                 webUIState.onAlertResult()
                                 showDialog.value = false
-                            },
-                        ) {
-                            Text(stringResource(R.string.confirm))
-                        }
+                            })
                     },
                     text = {
                         Text(event.message)
@@ -50,30 +46,22 @@ fun HandleWebUIEventMaterial(
         is WebUIEvent.ShowConfirm -> {
             val showDialog = remember(event) { mutableStateOf(true) }
             if (showDialog.value) {
-                AlertDialog(
+                ExpressiveDialog(
                     onDismissRequest = {
                         webUIState.onConfirmResult(false)
                         showDialog.value = false
                     },
                     confirmButton = {
-                        TextButton(
-                            onClick = {
+                        ExpressiveTextButton(text = stringResource(R.string.confirm), onClick = {
                                 webUIState.onConfirmResult(true)
                                 showDialog.value = false
-                            },
-                        ) {
-                            Text(stringResource(R.string.confirm))
-                        }
+                            })
                     },
                     dismissButton = {
-                        TextButton(
-                            onClick = {
+                        ExpressiveTextButton(text = stringResource(android.R.string.cancel), onClick = {
                                 webUIState.onConfirmResult(false)
                                 showDialog.value = false
-                            },
-                        ) {
-                            Text(stringResource(android.R.string.cancel))
-                        }
+                            })
                     },
                     text = {
                         Text(event.message)
@@ -86,35 +74,27 @@ fun HandleWebUIEventMaterial(
             val showDialog = remember(event) { mutableStateOf(true) }
             val state = remember(event) { mutableStateOf(event.defaultValue) }
             if (showDialog.value) {
-                AlertDialog(
+                ExpressiveDialog(
                     onDismissRequest = {
                         webUIState.onPromptResult(null)
                         showDialog.value = false
                     },
                     confirmButton = {
-                        TextButton(
-                            onClick = {
+                        ExpressiveTextButton(text = stringResource(R.string.confirm), onClick = {
                                 webUIState.onPromptResult(state.value)
                                 showDialog.value = false
-                            },
-                        ) {
-                            Text(stringResource(R.string.confirm))
-                        }
+                            })
                     },
                     dismissButton = {
-                        TextButton(
-                            onClick = {
+                        ExpressiveTextButton(text = stringResource(android.R.string.cancel), onClick = {
                                 webUIState.onPromptResult(null)
                                 showDialog.value = false
-                            },
-                        ) {
-                            Text(stringResource(android.R.string.cancel))
-                        }
+                            })
                     },
                     text = {
                         Column {
-                            OutlinedTextField(
-                                label = { Text(event.message) },
+                            ExpressiveTextField(
+                                label = event.message,
                                 value = state.value,
                                 onValueChange = { state.value = it },
                                 modifier = Modifier.fillMaxWidth()

@@ -38,28 +38,16 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CheckableDropdownMenuItem
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import me.weishu.claudsu.ui.component.material.ExpressiveDialog
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
@@ -82,19 +70,27 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.ScrollToTopOnChange
+import me.weishu.claudsu.ui.component.material.ExpressivePullToRefresh
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.LocalListItemShapes
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedDropdownItem
 import me.weishu.claudsu.ui.component.material.SegmentedListItem
 import me.weishu.claudsu.ui.component.material.TonalCard
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.component.statustag.StatusTag
 import me.weishu.claudsu.ui.util.SulogEntry
 import me.weishu.claudsu.ui.util.SulogEventFilter
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveButton
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
+import me.weishu.claudsu.ui.component.material.ExpressiveDropdownMenu
+import me.weishu.claudsu.ui.component.material.ExpressiveMenuItem
 
 @Composable
 fun SulogScreenMaterial(
@@ -107,7 +103,6 @@ fun SulogScreenMaterial(
     val haptic = LocalHapticFeedback.current
     val fileSelector = buildSulogFileSelector(state.files, state.selectedFilePath)
     var selectedEntry by remember { mutableStateOf<SulogEntry?>(null) }
-    var showFilterMenu by remember { mutableStateOf(false) }
     var localSearchText by remember { mutableStateOf(state.searchText) }
 
     LaunchedEffect(state.searchText) {
@@ -146,43 +141,37 @@ fun SulogScreenMaterial(
                 },
                 onBack = actions.onBack,
                 onClean = actions.onCleanFile,
-                onFilters = { showFilterMenu = true },
-                scrollBehavior = scrollBehavior,
-                menu = {
-                    DropdownMenuPopup(
-                        expanded = showFilterMenu,
-                        onDismissRequest = { showFilterMenu = false },
-                    ) {
-                        val filters = SulogEventFilter.entries
-                        DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
-                            filters.forEachIndexed { index, filter ->
-                                CheckableDropdownMenuItem(
-                                    text = { Text(sulogFilterLabel(filter)) },
-                                    checked = filter in state.selectedFilters,
-                                    checkedLeadingIcon = {
-                                        Icon(
-                                            Icons.Filled.Check,
-                                            modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    onCheckedChange = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                        actions.onToggleFilter(filter)
-                                    },
-                                    shapes = MenuDefaults.itemShape(index = index, count = filters.size),
-                                )
+                // Several filters can be toggled in one visit, so the menu deliberately stays
+                // open - the same behaviour as the CheckableDropdownMenuItem block it replaces.
+                // The probe rides on the anchor, so the audit keeps measuring a 48 dp target.
+                filterMenu = {
+                    ExpressiveDropdownMenu(
+                        items = SulogEventFilter.entries.map { filter ->
+                            ExpressiveMenuItem(
+                                text = sulogFilterLabel(filter),
+                                selected = filter in state.selectedFilters,
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                actions.onToggleFilter(filter)
                             }
-                        }
+                        },
+                        modifier = Modifier.then(probe("sulog.filter")),
+                        collapseOnSelection = false,
+                    ) {
+                        ExpressiveIcon(
+                            imageVector = Icons.Filled.FilterList,
+                            contentDescription = stringResource(R.string.sulog_filter_title),
+                        )
                     }
                 },
+                scrollBehavior = scrollBehavior,
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         containerColor = colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { innerPadding ->
-        PullToRefreshBox(
+        ExpressivePullToRefresh(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -422,53 +411,42 @@ private fun SulogTopBar(
     onClearClick: () -> Unit,
     onBack: () -> Unit,
     onClean: () -> Unit,
-    onFilters: () -> Unit,
+    filterMenu: @Composable () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
-    menu: @Composable () -> Unit,
 ) {
-    Surface(color = colorScheme.surfaceContainer) {
+    ExpressiveSurface(color = colorScheme.surfaceContainer, contentColor = colorScheme.onSurface) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            TopAppBar(
-                title = { Text(title) },
+            PageTopBar(
+                title = title,
                 modifier = probe("sulog.titlebar"),
-                colors = expressiveTopAppBarColors(),
                 navigationIcon = {
                     // UI-DEFECTS D-06: the shared TopBarBackButton fills its container
                     // with surfaceContainerHighest, which the COUI palette resolves to
                     // pure white -> the white disc in the user screenshot. A bare 48dp
                     // IconButton keeps the touch target and drops the disc.
-                    IconButton(
+                    ExpressiveIconButton(
                         onClick = onBack,
                         modifier = Modifier
                             .size(48.dp)
                             .then(probe("sulog.back")),
                     ) {
-                        Icon(
+                        ExpressiveIcon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = null,
                         )
                     }
                 },
                 actions = {
-                    IconButton(
+                    ExpressiveIconButton(
                         onClick = onClean,
                         modifier = probe("sulog.clean"),
                     ) {
-                        Icon(
+                        ExpressiveIcon(
                             imageVector = Icons.Filled.DeleteSweep,
                             contentDescription = stringResource(R.string.sulog_clean_title),
                         )
                     }
-                    IconButton(
-                        onClick = onFilters,
-                        modifier = probe("sulog.filter"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.FilterList,
-                            contentDescription = stringResource(R.string.sulog_filter_title),
-                        )
-                    }
-                    menu()
+                    filterMenu()
                 },
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 scrollBehavior = scrollBehavior,
@@ -488,7 +466,7 @@ private fun SulogSearchField(
     onValueChange: (String) -> Unit,
     onClearClick: () -> Unit,
 ) {
-    Surface(
+    ExpressiveSurface(
         modifier = Modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
@@ -496,6 +474,7 @@ private fun SulogSearchField(
             .padding(bottom = 13.dp)
             .then(probe("sulog.search")),
         color = colorScheme.surfaceContainerHighest,
+        contentColor = colorScheme.onSurface,
         shape = RoundedCornerShape(28.dp),
     ) {
         Row(
@@ -506,7 +485,7 @@ private fun SulogSearchField(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
+            ExpressiveIcon(
                 imageVector = Icons.Filled.Search,
                 contentDescription = null,
                 tint = colorScheme.onSurfaceVariant,
@@ -536,11 +515,11 @@ private fun SulogSearchField(
                 )
             }
             if (value.isNotEmpty()) {
-                IconButton(
+                ExpressiveIconButton(
                     onClick = onClearClick,
                     modifier = Modifier.size(48.dp),
                 ) {
-                    Icon(
+                    ExpressiveIcon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = stringResource(R.string.close),
                     )
@@ -578,15 +557,12 @@ private fun SulogStatusSection(
             WarningCard(
                 text = stringResource(R.string.sulog_disabled_title),
                 action = {
-                    Button(
+                    ExpressiveButton(
+                        text = stringResource(R.string.sulog_enable_action),
                         onClick = actions.onEnableSulog,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colorScheme.error,
-                            contentColor = colorScheme.onError,
-                        ),
-                    ) {
-                        Text(stringResource(R.string.sulog_enable_action))
-                    }
+                        containerColor = colorScheme.error,
+                        contentColor = colorScheme.onError,
+                    )
                 },
             )
         }
@@ -651,7 +627,7 @@ internal fun SulogDetailDialog(
     entry: SulogEntry,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    ExpressiveDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.then(probe("sulog.detail")),
         title = {
@@ -675,9 +651,7 @@ internal fun SulogDetailDialog(
         },
         confirmButton = {
             Box(modifier = probe("sulog.detail.ok")) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(android.R.string.ok))
-                }
+                ExpressiveTextButton(text = stringResource(android.R.string.ok), onClick = onDismiss)
             }
         },
     )

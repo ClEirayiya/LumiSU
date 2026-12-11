@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Capsule
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 
 /**
  * The card of the glass skin.
@@ -311,7 +311,7 @@ fun GlassNotice(message: String, error: Boolean = false, action: String? = null,
             style = MaterialTheme.typography.bodyMedium,
             color = if (error) colors.onErrorContainer else colors.onSurface,
         )
-        if (action != null && onClick != null) TextButton(onClick = onClick) { Text(action) }
+        if (action != null && onClick != null) ExpressiveTextButton(text = action, onClick = onClick)
     }
 }
 

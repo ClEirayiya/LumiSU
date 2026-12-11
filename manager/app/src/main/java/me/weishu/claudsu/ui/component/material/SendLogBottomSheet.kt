@@ -21,13 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -51,6 +47,8 @@ import me.weishu.claudsu.ui.util.getBugreportFile
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import top.yukonga.miuix.kmp.nav.gesture.WindowNavigationEventBridge
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveBottomSheet
 
 private tailrec fun Context.findComponentActivity(): ComponentActivity? {
     return when (this) {
@@ -71,12 +69,9 @@ fun SendLogBottomSheet(
     val sendLog = stringResource(R.string.send_log)
     val loadingDialog = rememberLoadingDialog()
     val haptic = LocalHapticFeedback.current
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val scope = rememberCoroutineScope()
-    val dismiss = {
-        scope.launch { sheetState.hide() }
-        onDismiss()
-    }
+    // The sheet itself owns the exit animation in both skins; the caller just stops composing it.
+    val dismiss = { onDismiss() }
 
     val exportBugreportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/gzip")
@@ -104,7 +99,7 @@ fun SendLogBottomSheet(
             snackbarHostState.showSnackbar(logSaved)
         }
     }
-    ModalBottomSheet(
+    ExpressiveBottomSheet(
         onDismissRequest = { dismiss() },
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         dragHandle = { BottomSheetDefaults.DragHandle(Modifier.then(probe("sheet.sendlog.handle"))) },
@@ -125,7 +120,7 @@ fun SendLogBottomSheet(
                             val current = LocalDateTime.now().format(formatter)
                             exportBugreportLauncher.launch("LumiSU_bugreport_${current}.tar.gz")
                         }) {
-                        Icon(
+                        ExpressiveIcon(
                             Icons.Filled.Save,
                             contentDescription = stringResource(id = R.string.save_log),
                             modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -170,7 +165,7 @@ fun SendLogBottomSheet(
                                 )
                             }
                         }) {
-                        Icon(
+                        ExpressiveIcon(
                             Icons.Filled.Share,
                             contentDescription = stringResource(id = R.string.send_log),
                             modifier = Modifier.align(Alignment.CenterHorizontally)

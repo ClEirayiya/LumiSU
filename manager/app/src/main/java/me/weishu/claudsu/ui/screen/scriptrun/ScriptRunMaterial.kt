@@ -24,12 +24,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.LoadingIndicator
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveButton
+import me.weishu.claudsu.ui.component.material.ExpressiveSecondaryButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -51,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import me.weishu.claudsu.R
 import me.weishu.claudsu.data.script.PreparedScript
 import me.weishu.claudsu.data.script.ScriptParam
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedDropdownItem
@@ -59,10 +58,10 @@ import me.weishu.claudsu.ui.component.material.SegmentedListItem
 import me.weishu.claudsu.ui.component.material.SegmentedSwitchItem
 import me.weishu.claudsu.ui.component.material.SegmentedTextField
 import me.weishu.claudsu.ui.component.material.TonalCard
-import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.util.ShellHighlightColors
 import me.weishu.claudsu.ui.util.rememberShellHighlight
+import me.weishu.claudsu.ui.component.material.ExpressiveLoadingIndicator
+import me.weishu.claudsu.ui.workspace.probe
 
 @Composable
 internal fun ScriptRunScreenMaterial(
@@ -72,13 +71,23 @@ internal fun ScriptRunScreenMaterial(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     ExpressiveScaffold(
-        topBar = { TopBar(onBack = actions.onBack, scrollBehavior = scrollBehavior) },
+        topBar = {
+            TopBar(
+                onBack = actions.onBack,
+                scrollBehavior = scrollBehavior,
+                modifier = Modifier.then(probe("scriptrun.topbar")),
+            )
+        },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
         val prepared = state.prepared
+        val pageModifier = Modifier
+            .padding(innerPadding)
+            .fillMaxSize()
+            .then(probe("scriptrun.page"))
         when {
             state.phase == ScriptRunPhase.FAILED -> Column(
-                modifier = Modifier.padding(innerPadding),
+                modifier = pageModifier.then(probe("scriptrun.error")),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(
@@ -96,13 +105,11 @@ internal fun ScriptRunScreenMaterial(
             }
 
             prepared == null -> Box(
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .fillMaxSize(),
+                modifier = pageModifier.then(probe("scriptrun.loading")),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    LoadingIndicator()
+                    ExpressiveLoadingIndicator()
                     Text(
                         text = stringResource(R.string.script_preparing),
                         style = MaterialTheme.typography.bodyMedium,
@@ -112,9 +119,7 @@ internal fun ScriptRunScreenMaterial(
             }
 
             else -> Column(
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .fillMaxSize()
+                modifier = pageModifier
                     .imePadding()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .verticalScroll(rememberScrollState()),
@@ -123,17 +128,21 @@ internal fun ScriptRunScreenMaterial(
                 ScriptInfo(state, prepared, actions)
                 ParamsForm(state, prepared, actions)
                 SourceSection(prepared)
-                Button(
+                ExpressiveButton(
+                    onClick = actions.onRun,
+                    text = stringResource(R.string.script_run),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 16.dp)
+                        .then(probe("scriptrun.run")),
                     enabled = state.canRun,
-                    onClick = actions.onRun,
-                ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                    Text(stringResource(R.string.script_run), modifier = Modifier.padding(start = 8.dp))
-                }
-                Spacer(Modifier.height(16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
+                    leadingIcon = Icons.Filled.PlayArrow,
+                )
+                Spacer(
+                    Modifier
+                        .height(16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+                        .then(probe("scriptrun.last")),
+                )
             }
         }
     }
@@ -144,10 +153,13 @@ private fun ScriptInfo(state: ScriptRunUiState, prepared: PreparedScript, action
     val context = LocalContext.current
     val manifest = prepared.manifest
     SegmentedColumn(
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .then(probe("scriptrun.info")),
         content = buildList {
             add {
                 SegmentedListItem(
+                    modifier = Modifier.then(probe("scriptrun.info.name")),
                     headlineContent = { Text(manifest.name) },
                     supportingContent = {
                         Column {
@@ -180,15 +192,15 @@ private fun ScriptInfo(state: ScriptRunUiState, prepared: PreparedScript, action
 private fun InstallAnywayCard(actions: ScriptRunActions) {
     TonalCard(modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 16.dp)) {
+        .padding(horizontal = 16.dp)
+        .then(probe("scriptrun.install"))) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(stringResource(R.string.script_local_notice), style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(
+            ExpressiveSecondaryButton(
                 onClick = actions.onInstallAsModule,
+                text = stringResource(R.string.script_install_anyway),
                 modifier = Modifier.padding(top = 8.dp),
-            ) {
-                Text(stringResource(R.string.script_install_anyway))
-            }
+            )
         }
     }
 }
@@ -198,7 +210,9 @@ private fun ParamsForm(state: ScriptRunUiState, prepared: PreparedScript, action
     val params = prepared.params.params
     if (params.isEmpty()) return
     SegmentedColumn(
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .then(probe("scriptrun.params")),
         title = stringResource(R.string.script_params),
         content = params.map { param ->
             {
@@ -255,10 +269,13 @@ private fun SourceSection(prepared: PreparedScript) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val rotation by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "SourceExpand")
     SegmentedColumn(
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .then(probe("scriptrun.source")),
         content = buildList {
             add {
                 SegmentedListItem(
+                    modifier = Modifier.then(probe("scriptrun.source.trigger")),
                     headlineContent = { Text(stringResource(R.string.script_source)) },
                     supportingContent = if (prepared.actionSourceTruncated) {
                         { Text(stringResource(R.string.script_source_truncated)) }
@@ -266,7 +283,7 @@ private fun SourceSection(prepared: PreparedScript) {
                         null
                     },
                     trailingContent = {
-                        Icon(
+                        ExpressiveIcon(
                             imageVector = Icons.Filled.ExpandMore,
                             contentDescription = stringResource(R.string.expand),
                             modifier = Modifier.graphicsLayer { rotationZ = rotation }
@@ -302,12 +319,13 @@ private fun SourceSection(prepared: PreparedScript) {
 private fun TopBar(
     onBack: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
+    modifier: Modifier = Modifier,
 ) {
-    TopAppBar(
-        title = { Text(stringResource(R.string.script_run_title)) },
-        navigationIcon = { TopBarBackButton(onClick = onBack) },
-        colors = expressiveTopAppBarColors(),
+    PageTopBar(
+        title = stringResource(R.string.script_run_title),
+        modifier = modifier,
+        onBack = onBack,
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
     )
 }

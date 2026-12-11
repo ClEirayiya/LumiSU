@@ -11,7 +11,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import me.weishu.claudsu.ui.component.glass.glassSurface
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
 
 /**
  * The glass skin's navigation bar.
@@ -93,7 +93,7 @@ internal fun WorkspaceGlassBar(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 BadgedBox(badge = { if (badge > 0) Badge(containerColor = colors.error) { Text(if (badge > 99) "99+" else badge.toString()) } }) {
-                    Icon(
+                    ExpressiveIcon(
                         WorkspaceTabIcons[destination.ordinal],
                         null,
                         Modifier.size(20.dp),

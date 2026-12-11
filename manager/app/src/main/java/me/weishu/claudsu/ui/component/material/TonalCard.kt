@@ -1,7 +1,11 @@
 package me.weishu.claudsu.ui.component.material
 
+import me.weishu.claudsu.ui.LocalUiSkin
+import me.weishu.claudsu.ui.UiSkin
 import me.weishu.claudsu.ui.theme.claudPress
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.fillMaxWidth
+import io.github.suqi8.coui.kmp.basic.Card as CouiCard
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
@@ -31,6 +35,29 @@ fun TonalCard(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable () -> Unit,
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        // COUI cards have no border: the tonal edge that separates a Material card from the page
+        // is replaced by COUI's own shadow, and the container colour is ignored because a plain
+        // COUI card takes its colour from the theme's card slot.
+        val couiModifier = modifier.fillMaxWidth()
+        // COUI's clickable Card has no `enabled` parameter; a disabled card simply gets no click.
+        when {
+            onLongClick != null -> CouiCard(
+                modifier = couiModifier,
+                onClick = if (enabled) (onClick ?: {}) else null,
+                onLongPress = if (enabled) onLongClick else null,
+            ) { content() }
+
+            onClick != null && enabled -> CouiCard(
+                modifier = couiModifier,
+                onClick = onClick,
+            ) { content() }
+
+            else -> CouiCard(modifier = couiModifier) { content() }
+        }
+        return
+    }
+
     val colors = CardDefaults.cardColors(
         containerColor = containerColor,
         contentColor = contentColor,

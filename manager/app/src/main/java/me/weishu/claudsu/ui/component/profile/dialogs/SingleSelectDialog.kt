@@ -2,9 +2,8 @@ package me.weishu.claudsu.ui.component.profile.dialogs
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import me.weishu.claudsu.ui.component.material.ExpressiveDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedRadioItem
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 
 @Composable
 fun <T> SingleSelectDialog(
@@ -27,7 +27,7 @@ fun <T> SingleSelectDialog(
 ) {
     var selected by remember { mutableStateOf(selectedItem) }
 
-    AlertDialog(
+    ExpressiveDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -45,19 +45,13 @@ fun <T> SingleSelectDialog(
             )
         },
         confirmButton = {
-            TextButton(
-                onClick = {
+            ExpressiveTextButton(text = stringResource(R.string.confirm), onClick = {
                     onConfirm(selected)
                     onDismiss()
-                }
-            ) {
-                Text(stringResource(R.string.confirm))
-            }
+                })
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
+            ExpressiveTextButton(text = stringResource(android.R.string.cancel), onClick = onDismiss)
         }
     )
 }

@@ -34,18 +34,10 @@ import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,13 +57,16 @@ import me.weishu.claudsu.Natives
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.WarningLevel
 import me.weishu.claudsu.ui.component.dialog.rememberConfirmDialog
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedListItem
 import me.weishu.claudsu.ui.component.material.TonalCard
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.component.rebootlistpopup.RebootListPopup
 import me.weishu.claudsu.ui.component.statustag.StatusTag
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
+import androidx.compose.material3.contentColorFor
 
 @Composable
 fun HomePagerMaterial(
@@ -185,12 +180,12 @@ private fun UpdateCard(
 private fun TopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    LargeFlexibleTopAppBar(
-        title = { Text(stringResource(R.string.app_name)) },
+    PageTopBar(
+        title = stringResource(R.string.app_name),
         actions = { RebootListPopup() },
-        colors = expressiveTopAppBarColors(),
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+        large = true,
     )
 }
 
@@ -243,51 +238,26 @@ private fun StatusCard(
             }
         } else null
 
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            color = containerColor,
-            contentColor = contentColor,
-            shape = MaterialTheme.shapes.large,
+        ExpressiveSurface(
             onClick = {
                 if (!state.isLateLoadMode) {
                     actions.onInstallClick()
                 }
-            }
+            },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            shape = MaterialTheme.shapes.large,
+            color = containerColor,
+            contentColor = contentColor,
         ) {
-            ListItem(
-                modifier = Modifier.padding(vertical = 14.dp, horizontal = 4.dp),
-                leadingContent = {
-                    Icon(statusIcon, contentDescription = statusTitle)
-                },
-                trailingContent = statusTrailing,
-                overlineContent = null,
-                supportingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = statusSummary,
-                            modifier = Modifier.weight(1f, fill = false),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (state.showCustomLkmBadge) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = stringResource(R.string.home_lkm_custom),
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            )
-                        }
-                    }
-                },
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                colors = ListItemDefaults.colors(
-                    containerColor = Color.Transparent,
-                    contentColor = contentColor,
-                    leadingContentColor = contentColor,
-                    trailingContentColor = contentColor,
-                    supportingContentColor = contentColor.copy(alpha = 0.7f)
-                ),
-                elevation = ListItemDefaults.elevation(),
-                content = {
+            ) {
+                ExpressiveIcon(statusIcon, contentDescription = statusTitle)
+                Spacer(Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = statusTitle,
@@ -302,8 +272,28 @@ private fun StatusCard(
                             )
                         }
                     }
-                },
-            )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = statusSummary,
+                            modifier = Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = contentColor.copy(alpha = 0.7f),
+                        )
+                        if (state.showCustomLkmBadge) {
+                            Spacer(Modifier.width(8.dp))
+                            StatusTag(
+                                label = stringResource(R.string.home_lkm_custom),
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            )
+                        }
+                    }
+                }
+                statusTrailing?.let {
+                    Spacer(Modifier.width(8.dp))
+                    it()
+                }
+            }
         }
     }
 }
@@ -352,9 +342,9 @@ private fun SupportLinks(
                 headlineContent = { Text(stringResource(R.string.home_support_title)) },
                 supportingContent = { Text(stringResource(R.string.home_support_content)) },
                 leadingContent = {
-                    Icon(Icons.Filled.VolunteerActivism, stringResource(R.string.home_support_title))
+                    ExpressiveIcon(Icons.Filled.VolunteerActivism, stringResource(R.string.home_support_title))
                 },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                trailingContent = { ExpressiveIcon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
             )
         }
         item {
@@ -363,9 +353,9 @@ private fun SupportLinks(
                 headlineContent = { Text(stringResource(R.string.home_learn_claudsu)) },
                 supportingContent = { Text(stringResource(R.string.home_click_to_learn_claudsu)) },
                 leadingContent = {
-                    Icon(Icons.AutoMirrored.Filled.MenuBook, stringResource(R.string.home_learn_claudsu))
+                    ExpressiveIcon(Icons.AutoMirrored.Filled.MenuBook, stringResource(R.string.home_learn_claudsu))
                 },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                trailingContent = { ExpressiveIcon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
             )
         }
     }
@@ -386,7 +376,7 @@ private fun InfoCard(
         SegmentedListItem(
             modifier = modifier,
             headlineContent = { Text(text = label, style = MaterialTheme.typography.bodyLarge) },
-            leadingContent = { Icon(imageVector = icon, contentDescription = label) },
+            leadingContent = { ExpressiveIcon(imageVector = icon, contentDescription = label) },
             supportingContent = {
                 Text(
                     text = content,

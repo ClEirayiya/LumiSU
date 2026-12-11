@@ -8,7 +8,8 @@ package me.weishu.claudsu.ui.util
  *  - `csud feature check susfs` asks the kernel feature table and answers one
  *    word: `supported`, `forced`, `managed` or `unsupported`. A kernel built
  *    without the feature answers `Feature 'susfs' is not supported by kernel`.
- *  - `csud susfs status` asks `/sys/module/susfs_guard_lkm` for the module.
+ *  - `csud susfs status` asks `/sys/module/susfs_guard_lkm` for the module and
+ *    reports the historical toggle on a fourth line (`legacy: enabled|disabled`).
  *
  * The three outcomes the UI has to tell apart:
  *  - [State.UNSUPPORTED]: the kernel was never built with it. Offering the switch
@@ -28,6 +29,13 @@ data class SusfsCapability(
     val featureRaw: String,
     val moduleRaw: String,
     /**
+     * Whether this device carries the toggle older builds wrote, before the feature
+     * moved into the kernel. It is the only evidence left on a device that ran SUSFS
+     * before the switch became a patching decision, so it is what lets that device
+     * turn the feature back on. A device that never wrote the file never had it on.
+     */
+    val legacyEnabled: Boolean = false,
+    /**
      * Why the daemon could not bring the module up on this boot, when it said so.
      *
      * The daemon keeps the first line of the failure in `/data/adb/csu/susfs.last_error` and
@@ -46,8 +54,17 @@ data class SusfsCapability(
             else -> State.SUPPORTED_NOT_LOADED
         }
 
-    /** The switch may only be offered when the kernel can honour it. */
-    val canOfferSwitch: Boolean get() = supported == true
+    /**
+     * The switch is opt-in only for a device that already had SUSFS on.
+     *
+     * A kernel that was built with the feature is not permission by itself: on a
+     * device that never enabled it the answer stays locked, because enabling is a
+     * boot-image decision that cannot be undone from the manager. Two facts count as
+     * "already had it on": the running kernel reports the feature forced, or the
+     * legacy toggle written by an older build says so.
+     */
+    val canOfferSwitch: Boolean
+        get() = supported == true && (enabledAtBoot || legacyEnabled)
 }
 
 /**
@@ -82,8 +99,15 @@ fun parseSusfsCapability(
         ?.substringAfter(":")?.trim()
         ?.let { it != "0" && it.isNotEmpty() }
         ?: featureValue?.let { it != 0L }
-        ?: (supported == true)
+        // No value line and no separate read: only a `forced` answer still says the feature
+        // is on this boot. A bare `supported` only says the kernel was built with it, and
+        // that must not count as "this device had it on".
+        ?: firstLine.equals("forced", ignoreCase = true)
 
+    // `susfs status` prints `legacy: enabled` on a device that carries the old toggle.
+    // It is separate from `boot:` on purpose: the kernel line says what this boot runs,
+    // this one says what the device used to run.
+    val legacy = module.lineSequence().any { it.trim().equals("legacy: enabled", ignoreCase = true) }
     val loaded = module.contains(": loaded") && !module.contains("not loaded")
     val kmi = module.substringBefore(':', "").trim().takeIf { it.startsWith("android") }.orEmpty()
     // `android15-6.6: not loaded (susfs module did not load (exit 1): ...)`
@@ -97,6 +121,7 @@ fun parseSusfsCapability(
         kmi = kmi,
         featureRaw = feature,
         moduleRaw = module,
+        legacyEnabled = legacy,
         failure = failure,
     )
 }

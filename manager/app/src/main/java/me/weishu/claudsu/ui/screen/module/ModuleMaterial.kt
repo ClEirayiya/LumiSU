@@ -59,35 +59,18 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CheckableDropdownMenuItem
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import me.weishu.claudsu.ui.component.material.ExpressiveTextField
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -126,6 +109,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 import me.weishu.claudsu.R
 import me.weishu.claudsu.data.model.Module
 import me.weishu.claudsu.data.model.ModuleUpdateInfo
@@ -142,7 +127,19 @@ import me.weishu.claudsu.ui.component.material.TonalCard
 import me.weishu.claudsu.ui.component.statustag.StatusTag
 import me.weishu.claudsu.ui.theme.LocalModuleDescriptionMaxLines
 import me.weishu.claudsu.ui.util.reboot
+import me.weishu.claudsu.ui.component.material.ExpressivePullToRefresh
 import top.yukonga.miuix.kmp.nav.gesture.WindowNavigationEventBridge
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveExtendedFab
+import me.weishu.claudsu.ui.component.material.ExpressiveButton
+import me.weishu.claudsu.ui.component.material.ExpressiveSecondaryButton
+import me.weishu.claudsu.ui.component.material.ExpressiveFilledButton
+import me.weishu.claudsu.ui.component.material.ExpressiveTonalButton
+import me.weishu.claudsu.ui.component.material.ExpressiveDivider
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
+import me.weishu.claudsu.ui.component.material.ExpressiveBottomSheet
+import me.weishu.claudsu.ui.component.material.ExpressiveDropdownMenu
+import me.weishu.claudsu.ui.component.material.ExpressiveMenuItem
 
 @SuppressLint("StringFormatInvalid")
 @Composable
@@ -273,69 +270,47 @@ fun ModulePagerMaterial(
     ExpressiveScaffold(
         topBar = {
             SearchAppBar(
-                title = { Text(stringResource(R.string.module)) },
+                title = stringResource(R.string.module),
                 searchText = uiState.searchStatus.searchText,
                 onSearchTextChange = actions.onSearchTextChange,
                 onClearClick = actions.onClearSearch,
                 snackbarHostState = snackBarHost,
                 navigationIcon = {
-                    IconButton(
+                    ExpressiveIconButton(
                         onClick = { actions.onOpenRepo() }
                     ) {
-                        Icon(
+                        ExpressiveIcon(
                             imageVector = Icons.Outlined.Cloud,
                             contentDescription = stringResource(id = R.string.module_repos)
                         )
                     }
                 },
                 actions = {
-                    var showDropdown by remember { mutableStateOf(false) }
-                    IconButton(
-                        onClick = { showDropdown = true }
+                    // Both rows are toggles, so the menu stays open until it is dismissed on
+                    // purpose - same as the hand written CheckableDropdownMenuItem block it replaces.
+                    ExpressiveDropdownMenu(
+                        items = listOf(
+                            ExpressiveMenuItem(
+                                text = stringResource(R.string.module_sort_action_first),
+                                selected = uiState.sortActionFirst,
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                actions.onToggleSortActionFirst()
+                            },
+                            ExpressiveMenuItem(
+                                text = stringResource(R.string.module_sort_enabled_first),
+                                selected = uiState.sortEnabledFirst,
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                actions.onToggleSortEnabledFirst()
+                            },
+                        ),
+                        collapseOnSelection = false,
                     ) {
-                        Icon(
+                        ExpressiveIcon(
                             imageVector = Icons.Filled.MoreVert,
                             contentDescription = stringResource(id = R.string.settings)
                         )
-                        DropdownMenuPopup(
-                            expanded = showDropdown,
-                            onDismissRequest = { showDropdown = false }
-                        ) {
-                            DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
-                                CheckableDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.module_sort_action_first)) },
-                                    checked = uiState.sortActionFirst,
-                                    checkedLeadingIcon = {
-                                        Icon(
-                                            Icons.Filled.Check,
-                                            modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    onCheckedChange = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                        actions.onToggleSortActionFirst()
-                                    },
-                                    shapes = MenuDefaults.itemShape(index = 0, count = 2),
-                                )
-                                CheckableDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.module_sort_enabled_first)) },
-                                    checked = uiState.sortEnabledFirst,
-                                    checkedLeadingIcon = {
-                                        Icon(
-                                            Icons.Filled.Check,
-                                            modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    onCheckedChange = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                        actions.onToggleSortEnabledFirst()
-                                    },
-                                    shapes = MenuDefaults.itemShape(index = 1, count = 2),
-                                )
-                            }
-                        }
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -382,9 +357,11 @@ fun ModulePagerMaterial(
                     actions.onOpenFlash(uris)
                 }
 
-                SmallExtendedFloatingActionButton(
+                ExpressiveExtendedFab(
                     modifier = Modifier.padding(bottom = bottomInnerPadding),
                     expanded = fabExpanded,
+                    icon = Icons.Filled.Add,
+                    text = moduleInstall,
                     onClick = {
                         // Select the zip files to install
                         val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
@@ -393,8 +370,6 @@ fun ModulePagerMaterial(
                         }
                         selectZipLauncher.launch(intent)
                     },
-                    icon = { Icon(Icons.Filled.Add, moduleInstall) },
-                    text = { Text(text = moduleInstall) },
                 )
             }
         },
@@ -408,7 +383,7 @@ fun ModulePagerMaterial(
             })
         }
     ) { innerPadding ->
-        PullToRefreshBox(
+        ExpressivePullToRefresh(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -439,7 +414,7 @@ fun ModulePagerMaterial(
                         textAlign = TextAlign.Center,
                     )
                 }
-                return@PullToRefreshBox
+                return@ExpressivePullToRefresh
             }
             val latestModuleList = rememberUpdatedState(uiState.moduleList)
             val latestRefreshing = rememberUpdatedState(uiState.isRefreshing)
@@ -561,13 +536,7 @@ internal fun ModuleShortcutSheet(
         Toast.makeText(context, resources.getString(R.string.module_shortcut_scheme_copied), Toast.LENGTH_SHORT).show()
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-        )
-    ) {
+    ExpressiveBottomSheet(onDismissRequest = onDismiss) {
         WindowNavigationEventBridge()
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -613,27 +582,21 @@ internal fun ModuleShortcutSheet(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(
+                ExpressiveTextButton(
+                    text = stringResource(id = R.string.module_shortcut_icon_pick),
                     onClick = onPickShortcutIcon,
-                    colors = ButtonDefaults.textButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    )
-                ) {
-                    Text(
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        text = stringResource(id = R.string.module_shortcut_icon_pick)
-                    )
-                }
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                )
                 AnimatedVisibility(
                     visible = shortcutState.iconUri != shortcutState.defaultShortcutIconUri,
                     enter = expandHorizontally() + slideInHorizontally(initialOffsetX = { it }),
                     exit = shrinkHorizontally() + slideOutHorizontally(targetOffsetX = { it }),
                 ) {
-                    IconButton(
+                    ExpressiveIconButton(
                         onClick = shortcutState::resetIconToDefault,
                         modifier = Modifier.padding(start = 12.dp)
                     ) {
-                        Icon(
+                        ExpressiveIcon(
                             imageVector = Icons.Outlined.Refresh,
                             contentDescription = null,
                             modifier = Modifier.size(24.dp),
@@ -641,57 +604,36 @@ internal fun ModuleShortcutSheet(
                     }
                 }
             }
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = shortcutState.name,
                 onValueChange = shortcutState::updateName,
-                label = { Text(stringResource(id = R.string.module_shortcut_name_label)) },
+                label = stringResource(id = R.string.module_shortcut_name_label),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 3.dp)
             )
             if (shortcutState.hasExistingShortcut) {
-                TextButton(
-                    onClick = onDeleteShortcut,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.error,
-                    )
-                ) {
-                    Text(stringResource(id = R.string.module_shortcut_delete))
-                }
+                ExpressiveTextButton(text = stringResource(id = R.string.module_shortcut_delete), onClick = onDeleteShortcut, modifier = Modifier.fillMaxWidth(), contentColor = MaterialTheme.colorScheme.error, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
             }
-            TextButton(
-                onClick = ::copyShortcutUrl,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                )
-            ) {
-                Text(stringResource(id = R.string.module_shortcut_copy_scheme))
-            }
+            ExpressiveTextButton(text = stringResource(id = R.string.module_shortcut_copy_scheme), onClick = ::copyShortcutUrl, modifier = Modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(13.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                OutlinedButton(
+                ExpressiveSecondaryButton(
+                    text = stringResource(id = android.R.string.cancel),
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(id = android.R.string.cancel))
-                }
-                Button(
+                )
+                ExpressiveButton(
+                    text = if (shortcutState.hasExistingShortcut) {
+                        stringResource(id = R.string.module_update)
+                    } else {
+                        stringResource(id = android.R.string.ok)
+                    },
                     onClick = onConfirmShortcut,
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        if (shortcutState.hasExistingShortcut) {
-                            stringResource(id = R.string.module_update)
-                        } else {
-                            stringResource(id = android.R.string.ok)
-                        }
-                    )
-                }
+                )
             }
         }
     }
@@ -836,7 +778,7 @@ private fun ModuleItem(
                 }
             }
 
-            HorizontalDivider(thickness = Dp.Hairline)
+            ExpressiveDivider(thickness = Dp.Hairline)
 
             Spacer(modifier = Modifier.height(4.dp))
 
@@ -868,7 +810,7 @@ private fun ModuleItem(
                                 ),
                                 contentPadding = ButtonDefaults.TextButtonContentPadding
                             ) {
-                                Icon(
+                                ExpressiveIcon(
                                     modifier = Modifier.size(20.dp),
                                     imageVector = Icons.Outlined.PlayArrow,
                                     contentDescription = null
@@ -899,7 +841,7 @@ private fun ModuleItem(
                                 ),
                                 contentPadding = ButtonDefaults.TextButtonContentPadding
                             ) {
-                                Icon(
+                                ExpressiveIcon(
                                     modifier = Modifier.size(20.dp),
                                     imageVector = Icons.Outlined.Code,
                                     contentDescription = null
@@ -925,14 +867,14 @@ private fun ModuleItem(
                     exit = fadeOut()
                 ) {
                     Row {
-                        Button(
+                        ExpressiveFilledButton(
                             modifier = Modifier.defaultMinSize(52.dp, 32.dp),
                             enabled = !module.remove,
                             onClick = onUpdate,
                             shape = ButtonDefaults.textShape,
                             contentPadding = ButtonDefaults.TextButtonContentPadding
                         ) {
-                            Icon(
+                            ExpressiveIcon(
                                 modifier = Modifier.size(20.dp),
                                 imageVector = Icons.Outlined.Download,
                                 contentDescription = null
@@ -951,19 +893,19 @@ private fun ModuleItem(
                     }
                 }
 
-                FilledTonalButton(
+                ExpressiveTonalButton(
                     modifier = Modifier.defaultMinSize(52.dp, 32.dp),
                     onClick = onUninstallClicked,
                     contentPadding = ButtonDefaults.TextButtonContentPadding
                 ) {
                     if (!module.remove) {
-                        Icon(
+                        ExpressiveIcon(
                             modifier = Modifier.size(20.dp),
                             imageVector = Icons.Outlined.Delete,
                             contentDescription = null,
                         )
                     } else {
-                        Icon(
+                        ExpressiveIcon(
                             modifier = Modifier
                                 .size(20.dp)
                                 .rotate(180f),
@@ -1001,7 +943,9 @@ fun CombinedClickableButton(
 ) {
     val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
 
-    Surface(
+    // The click (and the long-press that copies a shortcut) rides on [modifier], so the
+    // skin only has to paint the container - a static surface in both widget sets.
+    ExpressiveSurface(
         modifier = modifier
             .semantics { role = Role.Button }
             .clip(shape)

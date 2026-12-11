@@ -21,7 +21,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +39,7 @@ import me.weishu.claudsu.ui.LocalMainPagerState
 import me.weishu.claudsu.ui.theme.LocalClaudMotion
 import me.weishu.claudsu.ui.theme.LocalEnableFloatingBottomBar
 import me.weishu.claudsu.ui.theme.claudPress
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
 
 /** One accessible dock shared by both renderers; badges and destinations stay intact. */
 @Composable
@@ -50,7 +50,7 @@ fun AtelierNavigation(state: NavigationBadgeState, modifier: Modifier = Modifier
     val motion = LocalClaudMotion.current
     val floating = LocalEnableFloatingBottomBar.current
     Column(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
-        Surface(
+        ExpressiveSurface(
             modifier = Modifier.padding(horizontal = if (floating) 22.dp else 12.dp, vertical = 8.dp),
             shape = RoundedCornerShape(if (floating) 32.dp else 26.dp),
             color = colors.surfaceContainerLow,

@@ -3,6 +3,9 @@ package me.weishu.claudsu.data.registry
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Keeps the last good registry documents on disk. Writes go to a uniquely named temporary
@@ -29,7 +32,14 @@ class FileRegistryCache(private val dir: File) : RegistryCache {
                 out.flush()
                 out.fd.sync()
             }
-            if (!tmp.renameTo(target)) throw IOException("Failed to write registry cache $key")
+            // File.renameTo cannot replace an existing target on Windows, which made the
+            // second write of a key fail there. Move with REPLACE_EXISTING instead, and keep
+            // the atomicity by trying ATOMIC_MOVE first.
+            try {
+                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (e: AtomicMoveNotSupportedException) {
+                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
         } catch (e: Throwable) {
             tmp.delete()
             throw e

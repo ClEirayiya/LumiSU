@@ -121,13 +121,6 @@ android {
         jniLibs {
             useLegacyPackaging = true
             excludes += "lib/*/libandroidx.graphics.path.so"
-            // The temporary-root page ships third-party ELFs (a kernel-race engine
-            // and its ksud) inside jniLibs. AGP would strip their sections, which
-            // changes their bytes: the engine hard-codes ksud size 6402736, and the
-            // asset catalogue pins every payload's sha256. Keep them intact.
-            keepDebugSymbols += "**/libcve98260.so"
-            keepDebugSymbols += "**/libksud.so"
-            keepDebugSymbols += "**/libksu_*.so"
         }
     }
 

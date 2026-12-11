@@ -19,10 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -38,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.dialog.rememberConfirmDialog
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.SegmentedCheckboxItem
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
@@ -45,9 +42,15 @@ import me.weishu.claudsu.ui.component.material.SegmentedDropdownItem
 import me.weishu.claudsu.ui.component.material.SegmentedListItem
 import me.weishu.claudsu.ui.component.material.SegmentedRadioItem
 import me.weishu.claudsu.ui.component.material.SnackBarHost
-import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.util.LkmSelection
+import me.weishu.claudsu.ui.LocalUiSkin
+import me.weishu.claudsu.ui.UiSkin
+import me.weishu.claudsu.ui.component.coui.CouiButton
+import io.github.suqi8.coui.kmp.basic.Icon as CouiIcon
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import me.weishu.claudsu.ui.component.material.ExpressiveButton
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 
 /**
  * @author weishu
@@ -60,6 +63,10 @@ internal fun InstallScreenMaterial(
     snackBarHost: SnackbarHostState,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val coui = LocalUiSkin.current == UiSkin.Coui
+    // COUI icons read their own colour; the trailing / leading glyphs here used to inherit the
+    // row's Material content colour, which COUI rows do not publish.
+    val iconTint = if (coui) COUITheme.colorScheme.labelSecondary else androidx.compose.material3.LocalContentColor.current
 
     ExpressiveScaffold(
         topBar = {
@@ -125,9 +132,10 @@ internal fun InstallScreenMaterial(
                     add {
                         SegmentedListItem(
                             leadingContent = {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.DriveFileMove,
-                                    null
+                                CouiIcon(
+                                    imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
+                                    contentDescription = null,
+                                    tint = iconTint,
                                 )
                             },
                             headlineContent = { Text(stringResource(R.string.install_upload_lkm_file)) },
@@ -143,14 +151,16 @@ internal fun InstallScreenMaterial(
                             },
                             trailingContent = {
                                 if (uiState.lkmSelection is LkmSelection.LkmUri) {
-                                    IconButton(onClick = actions.onClearLkm) {
-                                        Icon(
-                                            Icons.Filled.Close,
-                                            contentDescription = stringResource(android.R.string.cancel)
-                                        )
+                                    val clearLabel = stringResource(android.R.string.cancel)
+                                    ExpressiveIconButton(onClick = actions.onClearLkm) {
+                                        ExpressiveIcon(Icons.Filled.Close, contentDescription = clearLabel)
                                     }
                                 } else {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                                    CouiIcon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = iconTint,
+                                    )
                                 }
                             },
                             onClick = actions.onUploadLkm
@@ -170,10 +180,11 @@ internal fun InstallScreenMaterial(
                     SegmentedListItem(
                         headlineContent = { Text(stringResource(R.string.advanced_options)) },
                         trailingContent = {
-                            Icon(
+                            CouiIcon(
                                 imageVector = Icons.Filled.ExpandMore,
                                 contentDescription = stringResource(R.string.expand),
-                                modifier = Modifier.graphicsLayer { rotationZ = rotationState }
+                                modifier = Modifier.graphicsLayer { rotationZ = rotationState },
+                                tint = iconTint,
                             )
                         },
                         onClick = actions.onAdvancedOptionsClicked
@@ -196,13 +207,12 @@ internal fun InstallScreenMaterial(
                     )
                 }
             }
-            Button(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+            ExpressiveButton(
+                text = stringResource(R.string.install_next),
+                onClick = actions.onNext,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 enabled = uiState.installMethod != null,
-                onClick = actions.onNext
-            ) { Text(stringResource(R.string.install_next)) }
+            )
         }
     }
 }
@@ -254,13 +264,11 @@ private fun TopBar(
     onBack: () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    LargeFlexibleTopAppBar(
-        title = { Text(stringResource(R.string.install)) },
-        navigationIcon = {
-            TopBarBackButton(onClick = onBack)
-        },
-        colors = expressiveTopAppBarColors(),
+    PageTopBar(
+        title = stringResource(R.string.install),
+        onBack = onBack,
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+        large = true,
     )
 }

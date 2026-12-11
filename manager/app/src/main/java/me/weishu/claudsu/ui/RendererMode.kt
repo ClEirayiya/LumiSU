@@ -3,20 +3,17 @@ package me.weishu.claudsu.ui
 /**
  * Which widget set draws a screen.
  *
- * [UiSkin.Coui] replaces the widget set only where COUI widgets actually exist: the workspace
- * shell (overview, authorization, modules, preferences) branches on
- * `LocalThemeTokens.current.isCoui` and draws COUI cards, rows and the floating capsule.
+ * COUI is a full skin now: every page's Material implementation branches on
+ * `LocalUiSkin.current == UiSkin.Coui` and swaps in COUI widgets where COUI has one — the
+ * scaffold, the title bar, the list rows, the cards, the switches, the dropdowns, the text
+ * fields. A page therefore renders as COUI without a third implementation per screen.
  *
- * Every other screen in the app dispatches on [UiMode] alone and has just two implementations,
- * Material and Miuix. Drawing those through the Miuix widget set while the theme supplies
- * COUI's palette produced unreadable pages: Miuix `Card` keeps its own corner radius and row
- * metrics, so COUI-coloured Miuix cards came out as tall pills with rows overlapping and the
- * last row clipped (UI-DEFECTS D-01, the log page in screenshot A).
- *
- * So a COUI theme always renders non-workspace screens through the Material widget set, which
- * inherits COUI's palette, type scale and corner ladder from `LumiSUTheme` - the mapping in
- * `rememberCouiMaterialScheme` / `rememberCouiMaterialTypography` / `rememberCouiMaterialShapes`
- * exists for exactly this reason. Workspace pages are unaffected: they never read this value.
+ * What is left of the old folding rule is only the choice between Material and Miuix. Miuix
+ * cannot draw a COUI page: COUI-coloured Miuix cards came out as tall pills with rows
+ * overlapping and the last row clipped (UI-DEFECTS D-01, the log page in screenshot A), because
+ * Miuix `Card` keeps its own corner radius and row metrics. So a COUI theme still answers
+ * "Material" here and the Material implementation does the COUI drawing itself; the palette,
+ * type scale and corner ladder reach it through `LumiSUTheme`.
  */
 fun rendererMode(mode: UiMode, skin: UiSkin): UiMode =
     if (skin == UiSkin.Coui) UiMode.Material else mode

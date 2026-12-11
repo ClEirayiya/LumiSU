@@ -16,9 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -30,12 +28,16 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.weishu.claudsu.R
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedTextField
-import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.component.profile.RootProfileConfig
+import me.weishu.claudsu.ui.LocalUiSkin
+import me.weishu.claudsu.ui.UiSkin
+import me.weishu.claudsu.ui.component.coui.CouiIconButton
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 
 @Composable
 fun TemplateEditorScreenMaterial(
@@ -174,38 +176,38 @@ private fun TopBar(
     onSave: () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    TopAppBar(
-        title = {
-            Column {
-                Text(title)
-                if (summary.isNotBlank()) {
-                    Text(
-                        text = summary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+    PageTopBar(
+        title = title,
+        subtitle = summary.takeIf { it.isNotBlank() },
+        onBack = onBack,
+        actions = {
+            if (readOnly) return@PageTopBar
+            val deleteLabel = stringResource(id = R.string.app_profile_template_delete)
+            val saveLabel = stringResource(id = R.string.app_profile_template_save)
+            // COUI's IconButton has no container colour, so its icons sit straight on the bar.
+            // The Material one draws a surfaceContainerHighest disc, which turns into a white
+            // ring on a dark COUI page (UI-DEFECTS D-06).
+            if (LocalUiSkin.current == UiSkin.Coui) {
+                CouiIconButton(
+                    onClick = onDelete,
+                    icon = Icons.Filled.DeleteForever,
+                    contentDescription = deleteLabel,
+                )
+                CouiIconButton(
+                    onClick = onSave,
+                    icon = Icons.Filled.Save,
+                    contentDescription = saveLabel,
+                )
+            } else {
+                ExpressiveIconButton(onClick = onDelete) {
+                    ExpressiveIcon(Icons.Filled.DeleteForever, contentDescription = deleteLabel)
+                }
+                ExpressiveIconButton(onClick = onSave) {
+                    ExpressiveIcon(imageVector = Icons.Filled.Save, contentDescription = saveLabel)
                 }
             }
         },
-        navigationIcon = {
-            TopBarBackButton(onClick = onBack)
-        },
-        actions = {
-            if (readOnly) return@TopAppBar
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Filled.DeleteForever,
-                    contentDescription = stringResource(id = R.string.app_profile_template_delete)
-                )
-            }
-            IconButton(onClick = onSave) {
-                Icon(
-                    imageVector = Icons.Filled.Save,
-                    contentDescription = stringResource(id = R.string.app_profile_template_save)
-                )
-            }
-        },
-        colors = expressiveTopAppBarColors(),
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
     )
 }

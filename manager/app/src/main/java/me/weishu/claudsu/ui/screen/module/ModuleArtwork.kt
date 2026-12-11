@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +41,7 @@ import me.weishu.claudsu.R
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 
 /** No module ID becomes a filesystem path. Private inert images only, no root I/O. */
 internal fun artworkKey(moduleId: String): String = MessageDigest.getInstance("SHA-256")
@@ -168,10 +167,8 @@ fun ModuleArtworkFrame(moduleId: String, content: @Composable () -> Unit) {
         Column(Modifier.fillMaxWidth()) {
             content()
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(enabled = !busy && launcher != null, onClick = { launcher?.launch(arrayOf("image/jpeg", "image/png", "image/webp")) }) {
-                    Text(stringResource(R.string.atelier_background))
-                }
-                if (bitmap != null) TextButton(enabled = !busy, onClick = {
+                ExpressiveTextButton(text = stringResource(R.string.atelier_background), enabled = !busy && launcher != null, onClick = { launcher?.launch(arrayOf("image/jpeg", "image/png", "image/webp")) })
+                if (bitmap != null) ExpressiveTextButton(text = stringResource(R.string.atelier_background_reset), enabled = !busy, onClick = {
                     scope.launch {
                         busy = true
                         try {
@@ -181,7 +178,7 @@ fun ModuleArtworkFrame(moduleId: String, content: @Composable () -> Unit) {
                         catch (_: Exception) { Toast.makeText(context, failure, Toast.LENGTH_LONG).show() }
                         finally { busy = false }
                     }
-                }) { Text(stringResource(R.string.atelier_background_reset)) }
+                })
             }
         }
     }

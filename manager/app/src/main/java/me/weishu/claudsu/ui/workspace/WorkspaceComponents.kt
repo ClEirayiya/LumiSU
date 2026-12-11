@@ -70,6 +70,11 @@ import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import me.weishu.claudsu.ui.component.material.ExpressiveTextField
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
+import me.weishu.claudsu.ui.component.material.ExpressiveSwitch
 
 /*
  * The Workspace theme's component set.
@@ -269,8 +274,8 @@ fun WorkspacePanel(
 @Composable
 private fun WorkspaceCard(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier.fillMaxWidth(),
+    ExpressiveSurface(
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = colors.surfaceContainerLow,
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.50f)),
@@ -466,7 +471,7 @@ fun WorkspaceAction(
                 )
             }
         }
-        Icon(
+        ExpressiveIcon(
             Icons.Outlined.ChevronRight,
             contentDescription = null,
             modifier = Modifier
@@ -540,11 +545,13 @@ fun WorkspaceToggle(
                 )
             }
         }
-        Switch(
+        // The row itself owns the toggle gesture, so the switch stays a display-only thumb.
+        ExpressiveSwitch(
             checked = checked,
             onCheckedChange = null,
             enabled = enabled,
             modifier = Modifier.graphicsLayer { alpha = if (enabled) 1f else .45f },
+            showThumbIcon = false,
         )
     }
 }
@@ -604,7 +611,7 @@ fun WorkspaceNotice(
             color = if (error) colors.onErrorContainer else colors.onSurface,
         )
         if (action != null && onClick != null) {
-            TextButton(onClick = onClick) { Text(action) }
+            ExpressiveTextButton(text = action, onClick = onClick)
         } else {
             Spacer(Modifier.width(8.dp))
         }
@@ -699,7 +706,7 @@ fun WorkspaceCollapsible(
                     color = colors.onSurfaceVariant,
                 )
             }
-            Icon(
+            ExpressiveIcon(
                 Icons.Outlined.ExpandLess,
                 contentDescription = stringResource(
                     if (expanded) R.string.ws_collapse else R.string.ws_expand
@@ -745,7 +752,7 @@ fun WorkspaceSearch(value: String, label: String, onChange: (String) -> Unit) {
                 .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
+            ExpressiveIcon(
                 Icons.Outlined.Search,
                 contentDescription = null,
                 tint = colors.labelSecondary,
@@ -768,7 +775,7 @@ fun WorkspaceSearch(value: String, label: String, onChange: (String) -> Unit) {
             )
             if (value.isNotEmpty()) {
                 Spacer(Modifier.width(6.dp))
-                Icon(
+                ExpressiveIcon(
                     Icons.Outlined.Close,
                     contentDescription = null,
                     tint = colors.labelSecondary,
@@ -779,10 +786,10 @@ fun WorkspaceSearch(value: String, label: String, onChange: (String) -> Unit) {
         return
     }
     val flClash = tokens.isFlClash
-    OutlinedTextField(
+    ExpressiveTextField(
         value = value,
         onValueChange = onChange,
-        label = { Text(label) },
+        label = label,
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
         shape = if (flClash) RoundedCornerShape(FlClashCorners.sm) else RoundedCornerShape(16.dp),
@@ -932,7 +939,7 @@ fun WorkspaceTextAction(text: String, onClick: () -> Unit) {
         CouiTextAction(text, onClick)
         return
     }
-    TextButton(onClick = onClick) { Text(text) }
+    ExpressiveTextButton(text = text, onClick = onClick)
 }
 
 /** The "still waiting for the daemon" hairline. */

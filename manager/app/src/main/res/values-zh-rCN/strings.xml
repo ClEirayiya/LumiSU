@@ -323,6 +323,7 @@
     <string name="install_hide_boot_state_summary">在修补后的镜像里报告引导程序已锁定、验证启动链完整。只有刷入该镜像并重启后才生效：内核需要赶在 init 读取命令行之前改写它。</string>
     <string name="install_susfs">SUSFS</string>
     <string name="install_susfs_unsupported">当前内核未编入 SUSFS，开关已锁定。需要重新编译内核并启用对应选项，然后重新修补镜像。</string>
+    <string name="install_susfs_never_enabled">本设备从未开启过 SUSFS，开关已锁定。只有以前开启过的设备才能再次开启；首次开启需要通过重新修补 boot 镜像完成。</string>
     <string name="install_susfs_not_loaded">当前内核支持 SUSFS，但内核里没有加载对应模块。修补前先看启动日志——否则开关写进镜像也不会生效。</string>
     <string name="install_kernel_facts">内核事实</string>
     <string name="install_kernel_facts_detail">每一项都标注数据来源（文件或探测接口）。</string>

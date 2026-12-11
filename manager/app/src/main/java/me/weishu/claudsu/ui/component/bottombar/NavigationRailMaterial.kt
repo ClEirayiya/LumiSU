@@ -20,8 +20,6 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
@@ -38,6 +36,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import me.weishu.claudsu.Natives
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 import me.weishu.claudsu.R
 import me.weishu.claudsu.data.repository.SettingsRepositoryImpl
 import me.weishu.claudsu.ui.LocalMainPagerState
@@ -86,7 +86,7 @@ fun NavigationRailMaterial(
         ),
         contentPadding = PaddingValues(vertical = 20.dp),
         header = {
-            IconButton(
+            ExpressiveIconButton(
                 modifier = Modifier.padding(start = 24.dp),
                 onClick = {
                     scope.launch {
@@ -94,7 +94,7 @@ fun NavigationRailMaterial(
                     }
                 },
             ) {
-                Icon(
+                ExpressiveIcon(
                     if (expanded) Icons.AutoMirrored.Filled.MenuOpen else Icons.Filled.Menu,
                     contentDescription = stringResource(
                         if (expanded) R.string.nav_rail_collapse else R.string.nav_rail_expand

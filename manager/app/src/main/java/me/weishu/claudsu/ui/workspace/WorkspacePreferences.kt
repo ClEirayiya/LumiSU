@@ -43,6 +43,8 @@ import me.weishu.claudsu.ui.navigation3.LocalNavigator
 import me.weishu.claudsu.ui.navigation3.Route
 import me.weishu.claudsu.ui.screen.settings.SettingsScreenActions
 import me.weishu.claudsu.ui.screen.settings.SettingsUiState
+import me.weishu.claudsu.ui.component.material.ExpressiveDivider
+import me.weishu.claudsu.ui.component.material.ExpressiveSecondaryButton
 
 @Composable
 fun WorkspacePreferences(state: SettingsUiState, actions: SettingsScreenActions, bottom: Dp) {
@@ -91,7 +93,7 @@ internal fun WorkspacePreferencesBody(
                         stringResource(R.string.builtin_zygisk_title),
                         stringResource(R.string.builtin_zygisk_page_summary),
                     ) { navigator.push(Route.Zygisk) }
-                    HorizontalDivider()
+                    ExpressiveDivider()
                     WorkspaceAction(
                         stringResource(R.string.keybox_title),
                         stringResource(R.string.keybox_summary),
@@ -122,16 +124,16 @@ internal fun WorkspacePreferencesBody(
                         offered.indexOf(UiSkin.choiceOf(state.uiMode, state.uiSkin)).coerceAtLeast(0),
                         true,
                     ) { position -> actions.onSetUiModeIndex(offered[position]) }
-                    HorizontalDivider()
+                    ExpressiveDivider()
                     WorkspaceAction(stringResource(R.string.settings_theme), stringResource(R.string.ws_appearance_hint), onClick = actions.onOpenTheme)
-                    HorizontalDivider()
+                    ExpressiveDivider()
                     // Fifteen icons ship inside the app; the launcher entry is what changes,
                     // not the artwork in the title bar. See ui/icon/AppIcons.kt.
                     WorkspaceAction(
                         stringResource(R.string.settings_app_icon),
                         stringResource(R.string.settings_app_icon_summary),
                     ) { iconPicker = true }
-                    HorizontalDivider()
+                    ExpressiveDivider()
                     WorkspaceAction(stringResource(R.string.settings_profile_template), stringResource(R.string.settings_profile_template_summary), valid, actions.onOpenProfileTemplate)
                 }
             }
@@ -139,7 +141,7 @@ internal fun WorkspacePreferencesBody(
             item(key = "updates") {
                 WorkspacePanel {
                     WorkspaceToggle(stringResource(R.string.settings_check_update), stringResource(R.string.settings_check_update_summary), state.checkUpdate, onChange = actions.onSetCheckUpdate)
-                    HorizontalDivider()
+                    ExpressiveDivider()
                     WorkspaceToggle(stringResource(R.string.settings_module_check_update), stringResource(R.string.settings_check_update_summary), state.checkModuleUpdate, valid, actions.onSetCheckModuleUpdate)
                 }
             }
@@ -149,11 +151,11 @@ internal fun WorkspacePreferencesBody(
                     WorkspacePanel {
                         val modes = listOf(stringResource(R.string.settings_mode_enable_by_default), stringResource(R.string.settings_mode_disable_until_reboot), stringResource(R.string.settings_mode_disable_always))
                         WorkspaceChoice(stringResource(R.string.settings_sucompat), featureSummary(state.suCompatStatus, stringResource(R.string.settings_sucompat_summary)), modes, state.suCompatMode, state.suCompatStatus == "supported", actions.onSetSuCompatMode)
-                        HorizontalDivider()
+                        ExpressiveDivider()
                         WorkspaceFeature(stringResource(R.string.settings_kernel_umount), stringResource(R.string.settings_kernel_umount_summary), state.kernelUmountStatus, state.isKernelUmountEnabled, actions.onSetKernelUmountEnabled)
-                        HorizontalDivider()
+                        ExpressiveDivider()
                         WorkspaceFeature(stringResource(R.string.settings_selinux_hide), stringResource(R.string.settings_selinux_hide_summary), state.selinuxHideStatus, state.isSelinuxHideEnabled, actions.onSetSelinuxHideEnabled)
-                        HorizontalDivider()
+                        ExpressiveDivider()
                         WorkspaceFeature(stringResource(R.string.settings_sulog), stringResource(R.string.settings_sulog_summary), state.sulogStatus, state.isSulogEnabled, actions.onSetSulogEnabled)
                     }
                 }
@@ -185,9 +187,9 @@ internal fun WorkspacePreferencesBody(
                 item(key = "bridge") {
                     WorkspacePanel {
                         WorkspaceFeature(stringResource(R.string.settings_adb_root), stringResource(R.string.settings_adb_root_summary), state.adbRootStatus, state.isAdbRootEnabled, actions.onSetAdbRootEnabled)
-                        HorizontalDivider()
+                        ExpressiveDivider()
                         WorkspaceFeature(stringResource(R.string.settings_shell_su_adb_only), stringResource(R.string.settings_shell_su_adb_only_summary), state.shellSuAdbOnlyStatus, state.isShellSuAdbOnlyEnabled, actions.onSetShellSuAdbOnlyEnabled)
-                        HorizontalDivider()
+                        ExpressiveDivider()
                         WorkspaceToggle(stringResource(R.string.settings_umount_modules_default), stringResource(R.string.settings_umount_modules_default_summary), state.isDefaultUmountModules, onChange = actions.onSetDefaultUmountModules)
                     }
                 }
@@ -195,7 +197,7 @@ internal fun WorkspacePreferencesBody(
                 item(key = "advanced") {
                     WorkspacePanel {
                         WorkspaceToggle(stringResource(R.string.enable_web_debugging), stringResource(R.string.enable_web_debugging_summary), state.enableWebDebugging, onChange = actions.onSetEnableWebDebugging)
-                        HorizontalDivider()
+                        ExpressiveDivider()
                         WorkspaceToggle(stringResource(R.string.settings_soft_reboot), stringResource(R.string.settings_soft_reboot_summary), state.isLateLoadMode || state.useSoftReboot, !state.isLateLoadMode, actions.onSetUseSoftReboot)
                     }
                 }
@@ -205,10 +207,10 @@ internal fun WorkspacePreferencesBody(
                 Box(Modifier.then(probe("prefs.panel.maintenance"))) {
                     WorkspacePanel {
                     WorkspaceAction(stringResource(R.string.send_log), stringResource(R.string.ws_log_export_hint)) { logs = true }
-                    HorizontalDivider()
+                    ExpressiveDivider()
                     WorkspaceAction(stringResource(R.string.about), stringResource(R.string.ws_about_hint), onClick = actions.onOpenAbout)
                     if (state.isLkmMode) {
-                        HorizontalDivider()
+                        ExpressiveDivider()
                         WorkspaceAction(stringResource(R.string.settings_uninstall), stringResource(R.string.ws_uninstall_hint), !state.isLateLoadMode) { uninstall = true }
                     }
                     }
@@ -270,11 +272,12 @@ fun WorkspaceChoice(title: String, summary: String, choices: List<String>, selec
         Box {
             // ButtonDefaults.MinHeight is 40 dp, which is below the 48 dp touch-target gate
             // this project audits every clickable element against, so the floor is raised here.
-            OutlinedButton(
+            ExpressiveSecondaryButton(
+                text = choices.getOrElse(selected) { "—" },
                 onClick = { expanded = true },
                 modifier = Modifier.heightIn(min = 48.dp),
                 enabled = enabled,
-            ) { Text(choices.getOrElse(selected) { "—" }) }
+            )
             // Every expand-on-tap control in the app is this one menu, so the fold and unfold
             // behave the same wherever it appears. The trigger stays a plain button: the menu
             // is a popup that grows out of it.
@@ -336,7 +339,8 @@ internal fun CouiChoice(
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(
+        ExpressiveSecondaryButton(
+            text = choices.getOrElse(selected) { "—" },
             onClick = { expanded = true },
             modifier = Modifier
                 .heightIn(min = 48.dp)
@@ -347,7 +351,7 @@ internal fun CouiChoice(
                 }
                 .then(probe("choice.coui.trigger")),
             enabled = enabled,
-        ) { Text(choices.getOrElse(selected) { "—" }) }
+        )
     }
 
     if (!expanded) return

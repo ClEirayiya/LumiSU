@@ -2,7 +2,6 @@ package me.weishu.claudsu.ui.webui
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
@@ -11,6 +10,7 @@ import me.weishu.claudsu.ui.LocalUiMode
 import me.weishu.claudsu.ui.UiMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.concurrent.atomic.AtomicReference
+import androidx.compose.material3.surfaceColorAtElevation
 
 /**
  * @author rifsxd

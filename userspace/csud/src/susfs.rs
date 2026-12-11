@@ -165,7 +165,7 @@ pub fn enabled() -> bool {
 
 /// Reads the pre-feature toggle left behind by a csud that could still write it.
 /// New builds never create this file, so it only ever shrinks.
-fn legacy_enabled() -> bool {
+pub fn legacy_enabled() -> bool {
     fs::read_to_string(LEGACY_CONFIG)
         .map(|text| text.lines().any(|line| line.trim() == "enabled=1"))
         .unwrap_or(false)
@@ -200,6 +200,16 @@ pub fn status() -> String {
             None => format!("{kmi}: not loaded"),
         },
     }
+}
+
+/// Whether this device carries the pre-feature toggle, as one word for the CLI.
+///
+/// [enabled] only reports it on a kernel that does not know the feature. The
+/// manager needs the raw fact even on a kernel that does: it is the only
+/// evidence this device ever ran with SUSFS on, and that is what decides
+/// whether the switch may be offered again after a re-flash.
+pub fn legacy_state() -> &'static str {
+    if legacy_enabled() { "enabled" } else { "disabled" }
 }
 
 /// The first line of the last boot-time failure, if one was recorded.

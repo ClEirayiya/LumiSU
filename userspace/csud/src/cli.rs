@@ -1364,9 +1364,11 @@ pub fn run() -> Result<()> {
                         "disabled"
                     }
                 );
-                // Keep the two lines above stable - the manager parses the
-                // second one verbatim - and explain the provenance here.
+                // Keep the three lines above stable - the manager parses them
+                // verbatim - and explain the provenance and the raw legacy
+                // flag here.
                 println!("source: {}", crate::susfs::decision_source());
+                println!("legacy: {}", crate::susfs::legacy_state());
                 Ok(())
             }
             Susfs::Enable => {

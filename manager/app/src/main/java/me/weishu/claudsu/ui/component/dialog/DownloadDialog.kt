@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
+import me.weishu.claudsu.ui.component.material.ExpressiveTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +30,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.window.WindowDialog
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 
 @Composable
 fun DownloadDialog(
@@ -61,28 +62,20 @@ private fun DownloadDialogMaterial(
             )
         },
         text = {
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = url,
                 onValueChange = { url = it },
-                placeholder = { Text(stringResource(R.string.download_dialog_msg)) },
+                placeholder = stringResource(R.string.download_dialog_msg),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth().then(probe("dlg.download.body"))
             )
         },
         confirmButton = {
-            TextButton(
-                enabled = isValidUrl(url.trim()),
-                onClick = { onConfirm(url.trim()) },
-                modifier = probe("dlg.download.action.1")
-            ) {
-                Text(stringResource(android.R.string.ok))
-            }
+            ExpressiveTextButton(text = stringResource(android.R.string.ok), enabled = isValidUrl(url.trim()), onClick = { onConfirm(url.trim()) }, modifier = probe("dlg.download.action.1"))
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = probe("dlg.download.action.0")) {
-                Text(stringResource(android.R.string.cancel))
-            }
+            ExpressiveTextButton(text = stringResource(android.R.string.cancel), onClick = onDismiss, modifier = probe("dlg.download.action.0"))
         }
     )
 }

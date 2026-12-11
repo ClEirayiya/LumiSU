@@ -19,6 +19,9 @@ import me.weishu.claudsu.ui.screen.install.InstallUiState
 import me.weishu.claudsu.ui.util.Handshake
 import me.weishu.claudsu.ui.util.KernelFacts
 import me.weishu.claudsu.ui.util.LkmSelection
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveButton
+import me.weishu.claudsu.ui.component.material.ExpressiveRadioButton
 
 /** New presentation around the unchanged, validated image/partition controller. */
 @Composable
@@ -119,9 +122,9 @@ internal fun WorkspaceInstallBody(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.then(probe("install.step.$index")),
                         ) {
-                            RadioButton(option.javaClass == state.installMethod?.javaClass, onClick = select)
+                            ExpressiveRadioButton(selected = option.javaClass == state.installMethod?.javaClass, onClick = select)
                             Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                                TextButton(onClick = select) { Text(stringResource(option.label)) }
+                                ExpressiveTextButton(text = stringResource(option.label), onClick = select)
                                 option.summary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                         }
@@ -145,7 +148,7 @@ internal fun WorkspaceInstallBody(
                             WorkspaceAction(stringResource(R.string.install_upload_lkm_file), installPayloadLabel(state.lkmSelection, stringResource(R.string.ws_use_bundled)), onClick = actions.onUploadLkm)
                         }
                         if (state.lkmSelection != LkmSelection.KmiNone) {
-                            TextButton(onClick = actions.onClearLkm, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ws_use_bundled)) }
+                            ExpressiveTextButton(text = stringResource(R.string.ws_use_bundled), onClick = actions.onClearLkm, modifier = Modifier.heightIn(min = 48.dp))
                         }
                         if (state.canForceBackup) WorkspaceToggle(stringResource(R.string.install_force_backup), stringResource(R.string.install_force_backup_summary), state.forceBackup, onChange = actions.onSelectForceBackup)
                     }
@@ -188,14 +191,15 @@ internal fun WorkspaceInstallBody(
             }
             item {
                 // Material's Button bottoms out at 40 dp; the tap target has to stay 48.
-                Button(
+                ExpressiveButton(
+                    text = stringResource(R.string.install_next),
                     onClick = actions.onNext,
                     // A remembered selection can outlive its eligibility after resume or a slot change.
                     enabled = state.installMethodOptions.any { it.javaClass == state.installMethod?.javaClass } &&
                         (state.installMethod !is InstallMethod.DirectInstall && state.installMethod !is InstallMethod.DirectInstallToInactiveSlot ||
                             state.displayPartitions.isNotEmpty()),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).then(probe("install.next")),
-                ) { Text(stringResource(R.string.install_next)) }
+                )
             }
             // The list used to end on the button itself, so on a phone with a gesture bar the
             // last row sat under it. One breath of the shared bottom inset fixes it.

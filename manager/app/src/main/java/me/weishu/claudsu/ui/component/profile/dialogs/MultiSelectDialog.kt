@@ -10,15 +10,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
+import me.weishu.claudsu.ui.component.material.ExpressiveTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import me.weishu.claudsu.ui.component.material.SegmentedCheckboxItem
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import top.yukonga.miuix.kmp.nav.gesture.WindowNavigationEventBridge
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
+import me.weishu.claudsu.ui.component.material.ExpressiveBottomSheet
 
 @Composable
 fun <T> MultiSelectDialog(
@@ -56,10 +54,7 @@ fun <T> MultiSelectDialog(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-    ) {
+    ExpressiveBottomSheet(onDismissRequest = onDismiss) {
         WindowNavigationEventBridge()
         Column(
             modifier = Modifier
@@ -85,20 +80,20 @@ fun <T> MultiSelectDialog(
                         )
                     }
                 }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = null)
+                ExpressiveIconButton(onClick = onDismiss) {
+                    ExpressiveIcon(Icons.Filled.Close, contentDescription = null)
                 }
             }
 
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                leadingIcon = { ExpressiveIcon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Filled.Close, contentDescription = null)
+                        ExpressiveIconButton(onClick = { searchQuery = "" }) {
+                            ExpressiveIcon(Icons.Filled.Close, contentDescription = null)
                         }
                     }
                 },
@@ -136,3 +131,4 @@ fun <T> MultiSelectDialog(
         }
     }
 }
+

@@ -4,10 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +46,8 @@ import me.weishu.claudsu.ui.util.runBlockGuard
 import me.weishu.claudsu.ui.util.runSecurity
 import me.weishu.claudsu.ui.workspace.WorkspacePanel
 import me.weishu.claudsu.ui.workspace.WorkspaceToggle
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveDivider
 
 /**
  * One page that answers "what is the kernel actually doing", instead of making the
@@ -351,7 +351,7 @@ private fun KernelCenterContent(
                     )
                 }
                 susfs.ruleCount?.let { WorkspaceFact(stringResource(R.string.kernel_center_rules), it.toString()) }
-                HorizontalDivider()
+                ExpressiveDivider()
                 WorkspaceToggle(
                     title = stringResource(R.string.kernel_center_avc),
                     summary = stringResource(R.string.kernel_center_avc_summary),
@@ -372,7 +372,7 @@ private fun KernelCenterContent(
                 if (susfs.avcDetail.contains("su_sid=0")) {
                     WorkspaceNotice(stringResource(R.string.kernel_center_avc_no_domain), error = true)
                 }
-                HorizontalDivider()
+                ExpressiveDivider()
                 // The module can be down while the image is perfectly able to run it
                 // (the image carries --susfs but the module was never inserted, or it
                 // failed to insert at boot). Offer the insertion here instead of making
@@ -468,7 +468,7 @@ private fun KernelCenterContent(
                 enabled = !state.busy,
                 onSelect = { index -> actions.onNomountMethod(if (index == 0) "nomount" else "susfs") },
             )
-            HorizontalDivider()
+            ExpressiveDivider()
             if (state.nomountRules.isNotEmpty()) {
                 WorkspaceFact(
                     stringResource(R.string.kernel_center_nomount_rules),
@@ -559,9 +559,7 @@ private fun KernelCenterContent(
 
         state.message?.let { WorkspaceNotice(it, error = true) }
 
-        TextButton(onClick = actions.onRefresh, enabled = !state.busy, modifier = Modifier.heightIn(min = 48.dp).then(probe("kernel.refresh"))) {
-            Text(stringResource(R.string.ws_refresh))
-        }
+        ExpressiveTextButton(text = stringResource(R.string.ws_refresh), onClick = actions.onRefresh, enabled = !state.busy, modifier = Modifier.heightIn(min = 48.dp).then(probe("kernel.refresh")))
     }
 }
 

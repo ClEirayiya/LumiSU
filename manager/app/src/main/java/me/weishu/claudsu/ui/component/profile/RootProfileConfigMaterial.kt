@@ -7,10 +7,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
+import me.weishu.claudsu.ui.component.material.ExpressiveDialog
+import me.weishu.claudsu.ui.component.material.ExpressiveTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +33,7 @@ import me.weishu.claudsu.ui.component.profile.dialogs.MultiSelectDialog
 import me.weishu.claudsu.ui.component.profile.dialogs.SingleSelectDialog
 import me.weishu.claudsu.ui.util.isSepolicyValid
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 
 @Composable
 fun RootProfileConfigMaterial(
@@ -422,7 +422,7 @@ internal fun SELinuxDialog(
     }
     val isRulesValid = remember(currentRules) { isSepolicyValid(currentRules) }
 
-    AlertDialog(
+    ExpressiveDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -432,10 +432,10 @@ internal fun SELinuxDialog(
         },
         text = {
             Column(modifier = probe("dlg.selinux.body")) {
-                OutlinedTextField(
+                ExpressiveTextField(
                     value = currentDomain,
                     onValueChange = { currentDomain = it },
-                    label = { Text(stringResource(R.string.profile_selinux_domain)) },
+                    label = stringResource(R.string.profile_selinux_domain),
                     isError = !isDomainValid,
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(
@@ -445,10 +445,10 @@ internal fun SELinuxDialog(
                     singleLine = true
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                ExpressiveTextField(
                     value = currentRules,
                     onValueChange = { currentRules = it },
-                    label = { Text(stringResource(R.string.profile_selinux_rules)) },
+                    label = stringResource(R.string.profile_selinux_rules),
                     isError = !isRulesValid,
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(
@@ -460,18 +460,10 @@ internal fun SELinuxDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = { onConfirm(currentDomain, currentRules) },
-                enabled = isDomainValid && isRulesValid,
-                modifier = probe("dlg.selinux.action.1")
-            ) {
-                Text(stringResource(R.string.confirm))
-            }
+            ExpressiveTextButton(text = stringResource(R.string.confirm), onClick = { onConfirm(currentDomain, currentRules) }, enabled = isDomainValid && isRulesValid, modifier = probe("dlg.selinux.action.1"))
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = probe("dlg.selinux.action.0")) {
-                Text(stringResource(android.R.string.cancel))
-            }
+            ExpressiveTextButton(text = stringResource(android.R.string.cancel), onClick = onDismiss, modifier = probe("dlg.selinux.action.0"))
         }
     )
 }

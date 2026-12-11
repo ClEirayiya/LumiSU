@@ -109,18 +109,27 @@ fun InstallScreen() {
     // C2: a switch the kernel cannot honour is worse than a missing switch - the
     // owner patches an image, reboots, and the page still says "not loaded".
     val susfsCapability by produceState<SusfsCapability?>(initialValue = null) { value = probeSusfsCapability() }
-    // The switch must be usable on a kernel that was *built* with the feature even when the
-    // running image was never patched with --susfs: that is exactly the case where the owner
-    // needs to tick it and re-patch. Only a kernel without the feature at all locks it.
-    val susfsSupported = susfsCapability?.supported ?: true
+    // The switch is not a build flag: it is only offered where the feature ran before.
+    // A kernel that merely knows the feature is not evidence - enabling it is written into
+    // the boot image and cannot be undone from here, so a device that never had it stays
+    // locked. [SusfsCapability.canOfferSwitch] holds that decision; the note below says why.
+    val susfsSupported = susfsCapability?.canOfferSwitch ?: false
     val susfsUnsupportedText = stringResource(R.string.install_susfs_unsupported)
     val susfsNotLoadedText = stringResource(R.string.install_susfs_not_loaded)
-    val susfsNote = remember(susfsCapability, susfsUnsupportedText, susfsNotLoadedText) {
+    val susfsNeverEnabledText = stringResource(R.string.install_susfs_never_enabled)
+    val susfsNote = remember(
+        susfsCapability,
+        susfsUnsupportedText,
+        susfsNotLoadedText,
+        susfsNeverEnabledText,
+    ) {
         val capability = susfsCapability
         when {
             capability == null -> null
             capability.supported == false -> susfsUnsupportedText
-            // Supported but not in the kernel right now: the note explains that ticking the box
+            // The kernel can do it, but this device has no record of ever having it on.
+            !capability.canOfferSwitch -> susfsNeverEnabledText
+            // Offered but not in the kernel right now: the note explains that ticking the box
             // and re-patching is the fix, not that the device cannot do it. When the daemon
             // recorded why the load failed, that line replaces the generic sentence - the generic
             // one is what sent people to rebuild a kernel that was already fine.

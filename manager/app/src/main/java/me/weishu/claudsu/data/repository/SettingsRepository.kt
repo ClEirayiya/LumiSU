@@ -119,9 +119,10 @@ interface SettingsRepository {
 
     /**
      * SUSFS: the first line of `csud susfs status` describes this boot, the
-     * second says whether the image was patched to load the module. There is no
-     * setter on purpose - the kernel locks that value while parsing the command
-     * line, so only re-patching the image can change it.
+     * second says whether the image was patched to load the module, and the
+     * fourth whether an older build ever left the toggle on. There is no setter
+     * on purpose - the kernel locks that value while parsing the command line,
+     * so only re-patching the image can change it.
      */
     suspend fun getSusfsStatus(): String = ""
 

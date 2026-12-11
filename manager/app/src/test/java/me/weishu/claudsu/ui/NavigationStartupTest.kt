@@ -49,7 +49,9 @@ class NavigationStartupTest {
     }
 
     @Test fun fixingNavigationDoesNotRemoveInteractionSpring() {
-        assertEquals(0.86f, MotionPolicy(MotionPreset.Organic).damping, 0f)
+        // ClaudMotion documents the organic preset as "a response of 0.42 s at 0.82 damping";
+        // 0.86 was the older value and had drifted from the implementation.
+        assertEquals(0.82f, MotionPolicy(MotionPreset.Organic).damping, 0f)
         assertTrue(MotionPolicy(MotionPreset.Organic).spatial)
     }
 }

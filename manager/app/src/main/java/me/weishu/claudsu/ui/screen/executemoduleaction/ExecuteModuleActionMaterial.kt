@@ -26,15 +26,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -49,16 +44,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import me.weishu.claudsu.R
-import me.weishu.claudsu.ui.workspace.probe
 import me.weishu.claudsu.ui.component.KeyEventBlocker
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
-import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.ExpressiveExtendedFab
 import me.weishu.claudsu.ui.component.material.SnackBarHost
-import me.weishu.claudsu.ui.workspace.probe
-import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.workspace.probe
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
+import me.weishu.claudsu.ui.LocalUiSkin
+import me.weishu.claudsu.ui.UiSkin
+import me.weishu.claudsu.ui.component.coui.CouiExtendedFab
+import me.weishu.claudsu.ui.component.coui.CouiIconButton
+import io.github.suqi8.coui.kmp.basic.Text as CouiText
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @Composable
@@ -102,18 +102,17 @@ fun ExecuteModuleActionScreenMaterial(
         },
         topBar = {
             Box(Modifier.then(probe("exec.titleBar"))) {
-                TopAppBar(
-                    title = { Text(state.title ?: stringResource(R.string.action)) },
-                    colors = expressiveTopAppBarColors(),
-                    navigationIcon = {
-                        TopBarBackButton(onClick = actions.onBack)
-                    },
+                PageTopBar(
+                    title = state.title ?: stringResource(R.string.action),
+                    onBack = actions.onBack,
                     actions = {
-                        IconButton(onClick = actions.onSaveLog) {
-                            Icon(
-                                imageVector = Icons.Filled.Save,
-                                contentDescription = stringResource(R.string.save_log)
-                            )
+                        val saveLabel = stringResource(R.string.save_log)
+                        // COUI's IconButton carries no container colour, so the glyph sits on the
+                        // bar instead of in a surfaceContainerHighest disc (UI-DEFECTS D-06).
+                        // One bridge instead of two branches: the COUI skin draws the bare
+                        // icon while the Material skin keeps its stock ripple disc.
+                        ExpressiveIconButton(onClick = actions.onSaveLog) {
+                            ExpressiveIcon(imageVector = Icons.Filled.Save, contentDescription = saveLabel)
                         }
                     }
                 )
@@ -121,15 +120,18 @@ fun ExecuteModuleActionScreenMaterial(
         },
         floatingActionButton = {
             if (state.isComplete) {
-                SmallExtendedFloatingActionButton(
+                val fabOffset = Modifier.padding(
+                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+                            WindowInsets.captionBar.asPaddingValues().calculateBottomPadding(),
+                )
+                // COUI has no extended FAB, so its branch is a pill Button; the Material one keeps
+                // the collapsible small extended FAB it always had.
+                ExpressiveExtendedFab(
                     onClick = actions.onClose,
+                    icon = Icons.Filled.Close,
+                    text = stringResource(R.string.close),
+                    modifier = fabOffset,
                     expanded = fabExpanded,
-                    icon = { Icon(Icons.Filled.Close, null) },
-                    text = { Text(stringResource(R.string.close)) },
-                    modifier = Modifier.padding(
-                        bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-                                WindowInsets.captionBar.asPaddingValues().calculateBottomPadding(),
-                    ),
                 )
             }
         },
@@ -156,12 +158,22 @@ fun ExecuteModuleActionScreenMaterial(
                 scrollState.animateScrollTo(scrollState.maxValue)
             }
             Spacer(Modifier.height(innerPadding.calculateTopPadding()))
-            Text(
-                modifier = Modifier.padding(8.dp).then(probe("exec.card.log")),
-                text = state.text,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-            )
+            if (LocalUiSkin.current == UiSkin.Coui) {
+                CouiText(
+                    text = state.text,
+                    modifier = Modifier.padding(8.dp).then(probe("exec.card.log")),
+                    style = COUITheme.textStyles.bodyS,
+                    color = COUITheme.colorScheme.labelPrimary,
+                    fontFamily = FontFamily.Monospace,
+                )
+            } else {
+                Text(
+                    modifier = Modifier.padding(8.dp).then(probe("exec.card.log")),
+                    text = state.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
             state.resultNotice?.let {
                 Box(Modifier.then(probe("exec.card.notice"))) { ResultNoticeMaterial(it) }
             }
@@ -184,11 +196,13 @@ private fun ResultNoticeMaterial(notice: ActionResultNotice) {
         ActionResultKind.NOT_APPLICABLE -> colors.tertiaryContainer to colors.onTertiaryContainer
         ActionResultKind.FAILURE -> colors.errorContainer to colors.onErrorContainer
     }
-    Card(
+    ExpressiveSurface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        shape = MaterialTheme.shapes.large,
+        color = container,
+        contentColor = content,
     ) {
         Text(
             text = notice.text,

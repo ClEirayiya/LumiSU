@@ -131,8 +131,10 @@ suspend fun getFeatureStatus(feature: String): String = withContext(Dispatchers.
 suspend fun getFeaturePersistValue(feature: String): Long? = readFeatureValue("--config $feature")
 
 /**
- * `csud susfs status` prints two lines: "{kmi}: loaded|not loaded" for this boot
- * and "boot: enabled|disabled" for the configuration the next boot reads.
+ * `csud susfs status` prints four lines: "{kmi}: loaded|not loaded" for this boot,
+ * "boot: enabled|disabled" for the configuration the next boot reads, "source: ..."
+ * naming where that answer came from, and "legacy: enabled|disabled" for the toggle
+ * older builds left behind - the only record that this device ever ran SUSFS.
  */
 suspend fun getSusfsStatus(): String = withContext(Dispatchers.IO) {
     val shell = getRootShell()

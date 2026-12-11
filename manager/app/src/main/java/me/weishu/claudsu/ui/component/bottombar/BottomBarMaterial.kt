@@ -17,7 +17,6 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import me.weishu.claudsu.Natives
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.LocalMainPagerState
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
 
 @Composable
 fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
@@ -101,9 +101,9 @@ internal fun NavigationIconWithBadge(
                 }
             }
         ) {
-            Icon(icon, contentDescription)
+            ExpressiveIcon(icon, contentDescription)
         }
     } else {
-        Icon(icon, contentDescription)
+        ExpressiveIcon(icon, contentDescription)
     }
 }

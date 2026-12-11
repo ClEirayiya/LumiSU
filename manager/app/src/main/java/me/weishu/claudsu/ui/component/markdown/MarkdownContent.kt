@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +20,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import me.weishu.claudsu.ui.LocalUiMode
 import me.weishu.claudsu.ui.UiMode
+import me.weishu.claudsu.ui.component.material.ExpressiveLoadingIndicator
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
 @Composable
@@ -72,7 +72,7 @@ fun MarkdownContent(
                 contentAlignment = Alignment.Center,
             ) {
                 when (LocalUiMode.current) {
-                    UiMode.Material -> LoadingIndicator()
+                    UiMode.Material -> ExpressiveLoadingIndicator()
                     UiMode.Miuix -> InfiniteProgressIndicator()
                 }
             }

@@ -25,7 +25,7 @@ internal data class InstallUiState(
     val canForceBackup: Boolean,
     val hideBootState: Boolean,
     val susfs: Boolean,
-    /** False when the running kernel cannot do SUSFS; the switch is then locked. */
+    /** False when the switch must stay locked: no kernel support, or no record that this device ever ran SUSFS. */
     val susfsSupported: Boolean = true,
     /** Non-null when the switch is locked, or when the module is missing after boot. */
     val susfsNote: String? = null,

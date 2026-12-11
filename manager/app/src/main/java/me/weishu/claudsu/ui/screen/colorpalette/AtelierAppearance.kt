@@ -22,18 +22,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuOpen
-import androidx.compose.material.icons.rounded.BlurOn
-import androidx.compose.material.icons.rounded.CallToAction
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DesignServices
-import androidx.compose.material.icons.rounded.Pin
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Swipe
-import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,15 +41,15 @@ import androidx.compose.ui.unit.dp
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import me.weishu.claudsu.R
+import me.weishu.claudsu.ui.component.material.ExpressiveSlider
 import me.weishu.claudsu.ui.component.AtelierControls
 import me.weishu.claudsu.ui.component.AtelierSection
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedDropdownItem
 import me.weishu.claudsu.ui.component.material.SegmentedSwitchItem
 import me.weishu.claudsu.ui.component.material.TonalCard
-import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.theme.ColorMode
 import me.weishu.claudsu.ui.theme.keyColorOptions
 import kotlin.math.roundToInt
@@ -67,10 +60,9 @@ fun AtelierAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenAct
     val settings = state.uiState
     ExpressiveScaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_theme)) },
-                navigationIcon = { TopBarBackButton(onClick = actions.onBack) },
-                colors = expressiveTopAppBarColors(),
+            PageTopBar(
+                title = stringResource(R.string.settings_theme),
+                onBack = actions.onBack,
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
             )
         },
@@ -166,7 +158,7 @@ private fun AtelierSlider(title: String, value: Float, range: ClosedFloatingPoin
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(format(current), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-            Slider(value = current, onValueChange = { current = it }, valueRange = range, onValueChangeFinished = { onCommit(current) })
+            ExpressiveSlider(value = current, onValueChange = { current = it }, valueRange = range, onValueChangeFinished = { onCommit(current) })
         }
     }
 }

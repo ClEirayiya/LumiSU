@@ -47,8 +47,16 @@ class BuiltinZygiskSettingsTest {
         assertArrayEquals(byteArrayOf(1, 2, 0, 0), BuiltinZygiskProtocol.request(2, false))
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun unsupportedOperationHasNoRequest() {
-        BuiltinZygiskProtocol.request(3)
+    @Test fun detailAndDiagnosticsHaveTheirOwnOperations() {
+        // 3 was once reserved; it now carries the runtime-detail reply and 4 the diagnostics
+        // report, so the guard has to stay above the highest operation in use.
+        assertArrayEquals(byteArrayOf(1, 3, 0, 0), BuiltinZygiskProtocol.detailRequest())
+        assertArrayEquals(byteArrayOf(1, 4, 0, 0), BuiltinZygiskProtocol.diagnosticsRequest())
+    }
+
+    @Test fun outOfRangeOperationHasNoRequest() {
+        for (operation in listOf(-1, 5, 255)) {
+            assertThrows(IllegalArgumentException::class.java) { BuiltinZygiskProtocol.request(operation) }
+        }
     }
 }

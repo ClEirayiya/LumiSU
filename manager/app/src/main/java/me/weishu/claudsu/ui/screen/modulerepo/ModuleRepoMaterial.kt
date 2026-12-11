@@ -51,25 +51,12 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
@@ -99,6 +86,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import me.weishu.claudsu.ui.component.material.ExpressiveDropdownMenu
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveMenuItem
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 import me.weishu.claudsu.R
 import me.weishu.claudsu.data.model.RepoModule
 import me.weishu.claudsu.data.model.RepoRelease
@@ -106,6 +97,8 @@ import me.weishu.claudsu.ui.component.ScrollToTopOnChange
 import me.weishu.claudsu.ui.component.dialog.ConfirmDialogHandle
 import me.weishu.claudsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.claudsu.ui.component.markdown.GithubMarkdown
+import me.weishu.claudsu.ui.component.material.ExpressivePullToRefresh
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.workspace.probe
 import me.weishu.claudsu.ui.component.material.ExpressiveTabRow
@@ -115,15 +108,19 @@ import me.weishu.claudsu.ui.component.material.SegmentedItemContainer
 import me.weishu.claudsu.ui.component.material.SegmentedListItem
 import me.weishu.claudsu.ui.component.material.TonalCard
 import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.component.statustag.StatusTag
 import me.weishu.claudsu.ui.screen.module.ExpandableDescriptionText
 import me.weishu.claudsu.ui.screen.scriptrun.lastRunText
 import me.weishu.claudsu.ui.theme.LocalModuleDescriptionMaxLines
 import me.weishu.claudsu.ui.util.isDownloadAvailable
 import me.weishu.claudsu.ui.util.rememberContentReady
+import me.weishu.claudsu.ui.component.material.ExpressiveLoadingIndicator
+import me.weishu.claudsu.ui.component.material.ExpressiveProgressIndicator
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import java.text.NumberFormat
+import me.weishu.claudsu.ui.component.material.ExpressiveButton
+import me.weishu.claudsu.ui.component.material.ExpressiveTonalButton
+import me.weishu.claudsu.ui.component.material.ExpressiveDivider
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @Composable
@@ -147,7 +144,7 @@ fun ModuleRepoScreenMaterial(
         topBar = {
             SearchAppBar(
                 snackbarHostState = snackbarHostState,
-                title = { Text(text = stringResource(R.string.module_repos)) },
+                title = stringResource(R.string.module_repos),
                 searchText = state.searchStatus.searchText,
                 onSearchTextChange = actions.onSearchTextChange,
                 onClearClick = actions.onClearSearch,
@@ -156,49 +153,27 @@ fun ModuleRepoScreenMaterial(
                     TopBarBackButton(onClick = actions.onBack)
                 },
                 actions = {
-                    var showSortMenu by remember { mutableStateOf(false) }
+                    val sortOptions = listOf(
+                        RepoSort.UPDATED to R.string.module_repos_sort_updated,
+                        RepoSort.NAME to R.string.module_repos_sort_name,
+                        RepoSort.STARS to R.string.module_repos_sort_stars,
+                    )
 
-                    IconButton(
-                        onClick = { showSortMenu = true }
+                    ExpressiveDropdownMenu(
+                        items = sortOptions.map { (order, resId) ->
+                            ExpressiveMenuItem(
+                                text = stringResource(resId),
+                                selected = state.sortOrder == order,
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                actions.onSetSortOrder(order)
+                            }
+                        },
                     ) {
-                        Icon(
+                        ExpressiveIcon(
                             imageVector = Icons.AutoMirrored.Filled.Sort,
                             contentDescription = stringResource(R.string.menu_sort)
                         )
-
-                        DropdownMenuPopup(expanded = showSortMenu, onDismissRequest = {
-                            showSortMenu = false
-                        }) {
-                            val sortOptions = listOf(
-                                RepoSort.UPDATED to R.string.module_repos_sort_updated,
-                                RepoSort.NAME to R.string.module_repos_sort_name,
-                                RepoSort.STARS to R.string.module_repos_sort_stars,
-                            )
-                            DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
-                                sortOptions.forEachIndexed { index, (order, resId) ->
-                                    SelectableDropdownMenuItem(
-                                        text = { Text(stringResource(resId)) },
-                                        selected = state.sortOrder == order,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                            actions.onSetSortOrder(order)
-                                            showSortMenu = false
-                                        },
-                                        shapes = MenuDefaults.itemShape(
-                                            index = index,
-                                            count = sortOptions.size
-                                        ),
-                                        selectedLeadingIcon = {
-                                            Icon(
-                                                Icons.Filled.Check,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
                     }
                 },
                 searchContent = { _, closeSearch ->
@@ -242,14 +217,13 @@ fun ModuleRepoScreenMaterial(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(text = stringResource(emptyMessage), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(12.dp))
-                        Button(
+                        ExpressiveButton(
+                            text = stringResource(R.string.network_retry),
                             onClick = actions.onRefresh,
-                        ) {
-                            Text(stringResource(R.string.network_retry))
-                        }
+                        )
                     }
                 } else {
-                    LoadingIndicator()
+                    ExpressiveLoadingIndicator()
                 }
             }
         }
@@ -262,7 +236,7 @@ fun ModuleRepoScreenMaterial(
                 refreshTick.intValue,
                 isBusy = { latestRefreshing.value },
             ) { latestModules.value }
-            PullToRefreshBox(
+            ExpressivePullToRefresh(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -440,7 +414,7 @@ private fun RepoModuleList(
                     }
 
                     RepoBadges(module.metamodule, module.isScript, installState)
-                    HorizontalDivider(thickness = Dp.Hairline)
+                    ExpressiveDivider(thickness = Dp.Hairline)
                     Spacer(modifier = Modifier.height(4.dp))
 
                     Row(
@@ -459,7 +433,7 @@ private fun RepoModuleList(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(start = 12.dp),
                             ) {
-                                Icon(
+                                ExpressiveIcon(
                                     imageVector = Icons.Rounded.Star,
                                     contentDescription = stringResource(R.string.module_repos_sort_stars),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -507,23 +481,20 @@ fun ModuleRepoDetailScreenMaterial(
 
     ExpressiveScaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(text = state.detail?.module?.moduleName ?: module.moduleName) },
-                navigationIcon = {
-                    TopBarBackButton(onClick = actions.onBack)
-                },
+            PageTopBar(
+                title = state.detail?.module?.moduleName ?: module.moduleName,
+                onBack = actions.onBack,
                 actions = {
                     if (state.webUrl.isNotEmpty()) {
-                        IconButton(onClick = actions.onOpenWebUrl) {
-                            Icon(
+                        ExpressiveIconButton(onClick = actions.onOpenWebUrl) {
+                            ExpressiveIcon(
                                 imageVector = Icons.AutoMirrored.Outlined.ChromeReaderMode,
                                 contentDescription = null,
                             )
                         }
                     }
                 },
-                colors = expressiveTopAppBarColors(),
-                scrollBehavior = scrollBehavior
+                scrollBehavior = scrollBehavior,
             )
         },
         contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
@@ -625,14 +596,14 @@ private fun LazyItemScope.detailStatus(state: ModuleRepoDetailUiState, onRetry: 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = onRetry) { Text(stringResource(R.string.network_retry)) }
+                    ExpressiveButton(text = stringResource(R.string.network_retry), onClick = onRetry)
                 }
             }
         }
 
         state.detail == null -> {
             Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                LoadingIndicator()
+                ExpressiveLoadingIndicator()
             }
         }
 
@@ -709,7 +680,7 @@ private fun ReadmePage(
                             modifier = Modifier.fillParentMaxSize(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            LoadingIndicator()
+                            ExpressiveLoadingIndicator()
                         }
                     }
                 }
@@ -726,7 +697,7 @@ private fun ReadmePage(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = onRetry) { Text(stringResource(R.string.network_retry)) }
+                        ExpressiveButton(text = stringResource(R.string.network_retry), onClick = onRetry)
                     }
                 } else {
                     Text(
@@ -835,7 +806,7 @@ fun ReleasesPage(
                                                 .graphicsLayer { this.alpha = descPlaceholderAlpha },
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            LoadingIndicator()
+                                            ExpressiveLoadingIndicator()
                                         }
                                     }
                                 }
@@ -903,7 +874,7 @@ private fun ReleaseZipSegmentedItem(
                 )
                 if (release.immutable) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
+                        ExpressiveIcon(
                             imageVector = Icons.Outlined.Verified,
                             contentDescription = null,
                             modifier = Modifier.size(14.dp),
@@ -921,7 +892,7 @@ private fun ReleaseZipSegmentedItem(
             {
                 val downloadedUri = handle.downloadedUri
                 if (downloadedUri != null) {
-                    FilledTonalButton(
+                    ExpressiveTonalButton(
                         onClick = {
                             scope.launch {
                                 if (isDownloadAvailable(downloadedUri)) {
@@ -934,7 +905,7 @@ private fun ReleaseZipSegmentedItem(
                         contentPadding = ButtonDefaults.TextButtonContentPadding
                     ) {
                         val label = stringResource(if (isScript) R.string.script_run else R.string.install)
-                        Icon(
+                        ExpressiveIcon(
                             modifier = Modifier.size(20.dp),
                             imageVector = if (isScript) Icons.Outlined.PlayArrow else Icons.Outlined.InstallMobile,
                             contentDescription = label
@@ -946,18 +917,18 @@ private fun ReleaseZipSegmentedItem(
                         )
                     }
                 } else {
-                    FilledTonalButton(
+                    ExpressiveTonalButton(
                         onClick = onClickDownload,
                         enabled = !handle.isDownloading,
                         contentPadding = ButtonDefaults.TextButtonContentPadding
                     ) {
                         if (handle.isDownloading) {
-                            CircularWavyProgressIndicator(
+                            ExpressiveProgressIndicator(
                                 progress = { handle.progress / 100f },
                                 modifier = Modifier.size(20.dp),
                             )
                         } else {
-                            Icon(
+                            ExpressiveIcon(
                                 modifier = Modifier.size(20.dp),
                                 imageVector = Icons.Outlined.Download,
                                 contentDescription = stringResource(R.string.download)
@@ -994,12 +965,12 @@ private fun InfoLinkItem(
         supportingContent = supporting?.let { { Text(text = it) } },
         trailingContent = url?.takeIf { it.isNotEmpty() }?.let { link ->
             {
-                FilledTonalButton(
+                ExpressiveTonalButton(
                     modifier = Modifier.defaultMinSize(52.dp, 32.dp),
                     onClick = { uriHandler.openUri(link) },
                     contentPadding = ButtonDefaults.TextButtonContentPadding
                 ) {
-                    Icon(
+                    ExpressiveIcon(
                         modifier = Modifier.size(20.dp),
                         imageVector = Icons.Outlined.Link,
                         contentDescription = null

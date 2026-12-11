@@ -20,13 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import me.weishu.claudsu.ui.component.material.ExpressiveTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -47,6 +45,8 @@ import kotlinx.coroutines.launch
 import me.weishu.claudsu.R
 import me.weishu.claudsu.data.consent.ConsentRepository
 import me.weishu.claudsu.data.consent.ConsentRequest
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveButton
 
 /**
  * The confirmation card for one pending partition write.
@@ -167,11 +167,11 @@ private fun ConsentCard(request: ConsentRequest, onAnswer: (String) -> Unit) {
         )
 
         if (request.fatal) {
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = typed,
                 onValueChange = { typed = it },
                 singleLine = true,
-                label = { Text(stringResource(R.string.consent_typed_label, request.target)) },
+                label = stringResource(R.string.consent_typed_label, request.target),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -183,24 +183,15 @@ private fun ConsentCard(request: ConsentRequest, onAnswer: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TextButton(onClick = { onAnswer("deny") }, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.consent_deny), maxLines = 1)
-            }
-            Button(
+            ExpressiveTextButton(text = stringResource(R.string.consent_deny), onClick = { onAnswer("deny") }, modifier = Modifier.weight(1f), maxLines = 1)
+            ExpressiveButton(
+                text = stringResource(R.string.consent_allow_once),
                 onClick = { onAnswer("allow") },
                 enabled = canAllow,
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(stringResource(R.string.consent_allow_once), maxLines = 1)
-            }
+            )
         }
-        TextButton(
-            onClick = { onAnswer("session") },
-            enabled = canAllow,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.consent_allow_session), maxLines = 1)
-        }
+        ExpressiveTextButton(text = stringResource(R.string.consent_allow_session), onClick = { onAnswer("session") }, enabled = canAllow, modifier = Modifier.fillMaxWidth(), maxLines = 1)
     }
 }
 

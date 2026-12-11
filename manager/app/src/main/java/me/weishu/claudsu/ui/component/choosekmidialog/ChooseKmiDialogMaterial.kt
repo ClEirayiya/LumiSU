@@ -2,9 +2,8 @@ package me.weishu.claudsu.ui.component.choosekmidialog
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
+import me.weishu.claudsu.ui.component.material.ExpressiveDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +19,7 @@ import me.weishu.claudsu.ui.component.material.SegmentedRadioItem
 import me.weishu.claudsu.ui.util.getCurrentKmi
 import me.weishu.claudsu.ui.util.getSupportedKmis
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 
 /**
  * The KMI list comes from `boot-info supported-kmis` through a root shell, which only exists on
@@ -42,33 +42,22 @@ fun ChooseKmiDialogMaterial(
 
     val selectedKmi = remember(currentKmiValue) { mutableStateOf(currentKmiValue) }
 
-    AlertDialog(
+    ExpressiveDialog(
         onDismissRequest = {
             onDismissRequest()
             selectedKmi.value = currentKmiValue
         },
         confirmButton = {
-            TextButton(
-                modifier = probe("dlg.choosekmi.action.1"),
-                onClick = {
+            ExpressiveTextButton(text = stringResource(id = R.string.confirm), modifier = probe("dlg.choosekmi.action.1"), onClick = {
                     onSelected(selectedKmi.value)
                     onDismissRequest()
-                },
-                enabled = supportedKMIs.contains(selectedKmi.value)
-            ) {
-                Text(stringResource(id = R.string.confirm))
-            }
+                }, enabled = supportedKMIs.contains(selectedKmi.value))
         },
         dismissButton = {
-            TextButton(
-                modifier = probe("dlg.choosekmi.action.0"),
-                onClick = {
+            ExpressiveTextButton(text = stringResource(id = android.R.string.cancel), modifier = probe("dlg.choosekmi.action.0"), onClick = {
                     onDismissRequest()
                     selectedKmi.value = currentKmiValue
-                },
-            ) {
-                Text(stringResource(id = android.R.string.cancel))
-            }
+                })
         },
         title = {
             Text(

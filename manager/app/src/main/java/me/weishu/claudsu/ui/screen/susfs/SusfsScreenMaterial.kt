@@ -15,15 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import me.weishu.claudsu.ui.workspace.WorkspaceNotice
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -31,23 +22,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import me.weishu.claudsu.ui.LocalUiSkin
+import me.weishu.claudsu.ui.UiSkin
+import me.weishu.claudsu.ui.component.coui.CouiOutlinedTextField
+import me.weishu.claudsu.ui.component.material.ConsoleAction
+import me.weishu.claudsu.ui.component.material.ConsoleCard
+import me.weishu.claudsu.ui.component.material.ConsoleDivider
+import me.weishu.claudsu.ui.component.material.ConsoleText
+import me.weishu.claudsu.ui.component.material.ConsoleTint
+import me.weishu.claudsu.ui.component.material.ConsoleTone
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
-import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
+import me.weishu.claudsu.ui.component.material.ExpressiveSwitch
+import me.weishu.claudsu.ui.component.material.PageTopBar
+import me.weishu.claudsu.ui.workspace.WorkspaceNotice
 import me.weishu.claudsu.ui.workspace.probe
 
+/**
+ * The SUSFS console.
+ *
+ * Unlike the other pages this one never went through `SegmentedColumn`: every card is drawn by
+ * hand because each one carries a probe the geometry audits measure. The [ConsoleCard] family
+ * takes the skin branch once, so the structure, the probe tree and the audit numbers are the same
+ * on COUI as they are on Material.
+ */
 @Composable
 internal fun SusfsScreenMaterial(state: SusfsUiState, actions: SusfsActions) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     ExpressiveScaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(state.title) },
-                navigationIcon = { TopBarBackButton(onClick = actions.onBack) },
-                colors = expressiveTopAppBarColors(),
+            PageTopBar(
+                title = state.title,
+                onBack = actions.onBack,
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -61,7 +68,7 @@ internal fun SusfsScreenMaterial(state: SusfsUiState, actions: SusfsActions) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Text(state.summary, style = MaterialTheme.typography.bodyMedium, modifier = probe("susfs.summary")) }
+            item { ConsoleText(state.summary, modifier = probe("susfs.summary")) }
 
             item { StatusCard(state) }
 
@@ -87,13 +94,7 @@ internal fun SusfsScreenMaterial(state: SusfsUiState, actions: SusfsActions) {
                 item { ReportCard(state) }
             }
 
-            item {
-                Text(
-                    state.note,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            item { ConsoleText(state.note, ConsoleTone.Small, ConsoleTint.Secondary) }
 
             item {
                 Spacer(
@@ -108,18 +109,13 @@ internal fun SusfsScreenMaterial(state: SusfsUiState, actions: SusfsActions) {
 
 @Composable
 private fun StatusCard(state: SusfsUiState) {
-    Card(Modifier.fillMaxWidth().then(probe("susfs.card_status"))) {
-        Column(
-            Modifier.padding(16.dp).then(probe("susfs.inset_status")),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            FactRow("susfs.status", state.statusLabel, state.status, mono = false)
-            FactRow("susfs.boot", state.bootLabel, state.boot, mono = false)
-            if (state.source.isNotBlank()) {
-                FactRow("susfs.source", state.sourceLabel, state.source, mono = false)
-            }
-            FactRow("susfs.module", state.moduleLabel, state.module, mono = true)
+    ConsoleCard(spacing = 6.dp, insetProbe = "susfs.inset_status", modifier = probe("susfs.card_status")) {
+        FactRow("susfs.status", state.statusLabel, state.status, mono = false)
+        FactRow("susfs.boot", state.bootLabel, state.boot, mono = false)
+        if (state.source.isNotBlank()) {
+            FactRow("susfs.source", state.sourceLabel, state.source, mono = false)
         }
+        FactRow("susfs.module", state.moduleLabel, state.module, mono = true)
     }
 }
 
@@ -145,109 +141,63 @@ private fun OneShotCard(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                summary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TextButton(onClick = onClick, enabled = enabled) {
-                Text(title)
-            }
-        }
+    ConsoleCard {
+        ConsoleText(title, ConsoleTone.Title)
+        ConsoleText(summary, ConsoleTone.Small, ConsoleTint.Secondary)
+        ConsoleAction(title, onClick, enabled = enabled)
     }
 }
 
 @Composable
 private fun SectionCard(section: SusfsSection, actions: SusfsActions) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    section.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f),
-                )
-                if (section.usage != null) {
-                    Text(
-                        section.usage,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+    ConsoleCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ConsoleText(section.title, ConsoleTone.Title, modifier = Modifier.weight(1f))
+            if (section.usage != null) {
+                ConsoleText(section.usage, ConsoleTone.Label, ConsoleTint.Secondary, mono = true)
             }
-            Text(
-                section.summary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        }
+        ConsoleText(section.summary, ConsoleTone.Small, ConsoleTint.Secondary)
 
-            if (section.editable) {
-                OutlinedTextField(
+        if (section.editable) {
+            if (LocalUiSkin.current == UiSkin.Coui) {
+                CouiOutlinedTextField(
+                    value = section.draft,
+                    onValueChange = { actions.onDraftChange(section.list, it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = section.addLabel,
+                    placeholder = section.addHint,
+                )
+            } else {
+                androidx.compose.material3.OutlinedTextField(
                     value = section.draft,
                     onValueChange = { actions.onDraftChange(section.list, it) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(section.addHint) },
-                    label = { Text(section.addLabel) },
+                    placeholder = { androidx.compose.material3.Text(section.addHint) },
+                    label = { androidx.compose.material3.Text(section.addLabel) },
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        onClick = { actions.onAdd(section.list) },
-                        enabled = section.canAdd,
-                    ) {
-                        Text(section.addAction)
-                    }
-                    if (section.clearLabel != null) {
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(
-                            onClick = { actions.onClear(section.list) },
-                            enabled = section.clearEnabled,
-                        ) {
-                            Text(section.clearLabel)
-                        }
-                    }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ConsoleAction(section.addAction, { actions.onAdd(section.list) }, enabled = section.canAdd)
+                if (section.clearLabel != null) {
+                    Spacer(Modifier.width(8.dp))
+                    ConsoleAction(section.clearLabel, { actions.onClear(section.list) }, enabled = section.clearEnabled)
                 }
             }
+        }
 
-            if (section.entries.isEmpty()) {
-                Text(
-                    section.emptyText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                section.entries.forEach { entry ->
-                    HorizontalDivider()
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SelectionContainer(modifier = Modifier.weight(1f)) {
-                            Text(
-                                entry,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                            )
-                        }
-                        TextButton(
-                            onClick = { actions.onRemove(section.list, entry) },
-                            enabled = section.editable,
-                        ) {
-                            Text(section.removeAction)
-                        }
+        if (section.entries.isEmpty()) {
+            ConsoleText(section.emptyText, ConsoleTone.Small, ConsoleTint.Secondary)
+        } else {
+            section.entries.forEach { entry ->
+                ConsoleDivider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SelectionContainer(modifier = Modifier.weight(1f)) {
+                        ConsoleText(entry, ConsoleTone.Small, mono = true)
                     }
+                    ConsoleAction(section.removeAction, { actions.onRemove(section.list, entry) }, enabled = section.editable)
                 }
             }
         }
@@ -256,44 +206,30 @@ private fun SectionCard(section: SusfsSection, actions: SusfsActions) {
 
 @Composable
 private fun SwitchesCard(state: SusfsUiState, actions: SusfsActions) {
-    Card(Modifier.fillMaxWidth().then(probe("susfs.card_switches"))) {
-        Column(
-            Modifier.padding(16.dp).then(probe("susfs.inset_switches")),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                state.togglesSection,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium,
-            )
-            ToggleRow(
-                name = "logging",
-                title = state.loggingLabel,
-                summary = state.loggingSummary,
-                checked = state.logging,
-                enabled = state.controlsEnabled,
-                onChange = actions.onToggleLogging,
-            )
-            HorizontalDivider()
-            ToggleRow(
-                name = "avc",
-                title = state.avcLabel,
-                summary = state.avcSummary,
-                checked = state.avc,
-                enabled = state.avcEnabled,
-                onChange = actions.onToggleAvc,
-            )
-            if (state.avcDetail.isNotBlank()) {
-                Text(
-                    state.avcDetail,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            state.avcBlockedHint?.let {
-                WorkspaceNotice(it, error = true)
-            }
+    ConsoleCard(spacing = 8.dp, insetProbe = "susfs.inset_switches", modifier = probe("susfs.card_switches")) {
+        ConsoleText(state.togglesSection, ConsoleTone.Title)
+        ToggleRow(
+            name = "logging",
+            title = state.loggingLabel,
+            summary = state.loggingSummary,
+            checked = state.logging,
+            enabled = state.controlsEnabled,
+            onChange = actions.onToggleLogging,
+        )
+        ConsoleDivider()
+        ToggleRow(
+            name = "avc",
+            title = state.avcLabel,
+            summary = state.avcSummary,
+            checked = state.avc,
+            enabled = state.avcEnabled,
+            onChange = actions.onToggleAvc,
+        )
+        if (state.avcDetail.isNotBlank()) {
+            ConsoleText(state.avcDetail, ConsoleTone.Small, ConsoleTint.Secondary, mono = true)
+        }
+        state.avcBlockedHint?.let {
+            WorkspaceNotice(it, error = true)
         }
     }
 }
@@ -309,53 +245,40 @@ private fun ToggleRow(
 ) {
     Row(Modifier.then(probe("susfs.row_$name")), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                summary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            ConsoleText(title)
+            ConsoleText(summary, ConsoleTone.Small, ConsoleTint.Secondary)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled, modifier = probe("susfs.switch_$name"))
+        // showThumbIcon = false keeps the Material side exactly the bare switch it drew before;
+        // COUI ignores every thumbnail parameter it does not have.
+        ExpressiveSwitch(
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            modifier = probe("susfs.switch_$name"),
+            showThumbIcon = false,
+        )
     }
 }
 
 @Composable
 private fun FactsCard(state: SusfsUiState) {
-    Card(Modifier.fillMaxWidth().then(probe("susfs.card_facts"))) {
-        Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                state.factsSection,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium,
-            )
-            state.facts.forEachIndexed { index, fact -> FactRow("susfs.fact[$index]", fact.label, fact.value, mono = true) }
+    ConsoleCard(spacing = 6.dp, modifier = probe("susfs.card_facts")) {
+        ConsoleText(state.factsSection, ConsoleTone.Title)
+        state.facts.forEachIndexed { index, fact ->
+            FactRow("susfs.fact[$index]", fact.label, fact.value, mono = true)
         }
     }
 }
 
 @Composable
 private fun ReportCard(state: SusfsUiState) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            state.report?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall)
-            }
-            state.error?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+    ConsoleCard(spacing = 6.dp) {
+        state.report?.let {
+            ConsoleText(it, ConsoleTone.Small)
+        }
+        state.error?.let {
+            ConsoleText(it, ConsoleTone.Small, ConsoleTint.Error, mono = true)
         }
     }
 }
@@ -363,10 +286,10 @@ private fun ReportCard(state: SusfsUiState) {
 @Composable
 private fun FactRow(name: String, label: String, value: String, mono: Boolean) {
     Row(Modifier.then(probe(name)), verticalAlignment = Alignment.Top) {
-        Text(
+        ConsoleText(
             label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            ConsoleTone.Small,
+            ConsoleTint.Secondary,
             modifier = Modifier.weight(1f).then(probe("$name.label")),
         )
         Spacer(Modifier.width(12.dp))
@@ -374,14 +297,10 @@ private fun FactRow(name: String, label: String, value: String, mono: Boolean) {
         // width; the value wraps inside its own half instead of pushing past the card.
         if (mono) {
             SelectionContainer(Modifier.weight(1f).then(probe("$name.value"))) {
-                Text(
-                    value,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                )
+                ConsoleText(value, ConsoleTone.Small, mono = true)
             }
         } else {
-            Text(value, modifier = Modifier.weight(1f).then(probe("$name.value")), style = MaterialTheme.typography.bodySmall)
+            ConsoleText(value, ConsoleTone.Small, modifier = Modifier.weight(1f).then(probe("$name.value")))
         }
     }
 }

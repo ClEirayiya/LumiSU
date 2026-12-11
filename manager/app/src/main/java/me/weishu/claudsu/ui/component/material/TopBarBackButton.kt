@@ -10,6 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import me.weishu.claudsu.ui.LocalUiSkin
+import me.weishu.claudsu.ui.UiSkin
+import me.weishu.claudsu.ui.component.coui.CouiBackButton
 
 @Composable
 fun TopBarBackButton(
@@ -17,6 +20,10 @@ fun TopBarBackButton(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiBackButton(onClick = onClick, modifier = modifier, contentDescription = contentDescription)
+        return
+    }
     IconButton(
         modifier = modifier.padding(horizontal = 10.dp),
         onClick = onClick,

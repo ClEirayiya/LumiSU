@@ -2,10 +2,8 @@ package me.weishu.claudsu.ui.component.uninstalldialog
 
 import me.weishu.claudsu.ui.workspace.probe
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
+import me.weishu.claudsu.ui.component.material.ExpressiveDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +19,8 @@ import me.weishu.claudsu.ui.screen.flash.FlashIt
 import me.weishu.claudsu.ui.screen.flash.UninstallType
 import me.weishu.claudsu.ui.screen.flash.UninstallType.PERMANENT
 import me.weishu.claudsu.ui.screen.flash.UninstallType.RESTORE_STOCK_IMAGE
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
 
 @Composable
 fun UninstallDialogMaterial(
@@ -45,7 +45,7 @@ fun UninstallDialogMaterial(
     }
 
     if (show) {
-        AlertDialog(
+        ExpressiveDialog(
             onDismissRequest = onDismissRequest,
             title = { Text(stringResource(R.string.settings_uninstall)) },
             text = {
@@ -61,7 +61,7 @@ fun UninstallDialogMaterial(
                                 headlineContent = { Text(stringResource(type.title)) },
                                 supportingContent = { Text(stringResource(type.message)) },
                                 leadingContent = {
-                                    Icon(
+                                    ExpressiveIcon(
                                         imageVector = type.icon,
                                         contentDescription = null
                                     )
@@ -72,9 +72,7 @@ fun UninstallDialogMaterial(
                 )
             },
             confirmButton = {
-                TextButton(onClick = onDismissRequest, modifier = probe("dlg.uninstall.action.0")) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+                ExpressiveTextButton(text = stringResource(android.R.string.cancel), onClick = onDismissRequest, modifier = probe("dlg.uninstall.action.0"))
             }
         )
     }

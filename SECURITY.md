@@ -1,14 +1,7 @@
 # Reporting Security Issues
 
-The LumiSU maintainers take security bugs in LumiSU seriously, and appreciate
-efforts to responsibly disclose findings.
+The ClaudSU team and community take security bugs in ClaudSU seriously. We appreciate your efforts to responsibly disclose your findings, and will make every effort to acknowledge your contributions.
 
-Please report security issues through this repository's GitHub Security Advisory
-form: <https://github.com/ClEirayiya/LumiSU/security/advisories/new>
+To report a security issue, please use the GitHub Security Advisory ["Report a Vulnerability"](https://github.com/tiann/KernelSU/security/advisories/new) tab, or you can mailto [weishu](mailto:twsxtd@gmail.com) directly.
 
-Do not open a public issue for a vulnerability. You will get an initial reply
-describing the next steps; the maintainers will keep you informed of progress
-towards a fix and may ask for additional detail.
-
-This repository is a fork. Vulnerabilities that exist in unmodified upstream
-KernelSU code should also be reported to the upstream project.
+The ClaudSU team will send a response indicating the next steps in handling your report. After the initial reply to your report, the security team will keep you informed of the progress towards a fix and full announcement, and may ask for additional information or guidance.

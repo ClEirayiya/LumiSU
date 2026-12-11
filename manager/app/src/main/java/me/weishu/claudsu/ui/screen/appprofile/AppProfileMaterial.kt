@@ -27,14 +27,7 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.SelectableDropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -58,22 +51,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import me.weishu.claudsu.Natives
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.AppIconImage
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.ExpressiveToggleButton
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedListItem
 import me.weishu.claudsu.ui.component.material.SegmentedSwitchItem
 import me.weishu.claudsu.ui.component.material.SnackBarHost
-import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.component.profile.AppProfileConfig
 import me.weishu.claudsu.ui.component.profile.RootProfileConfig
 import me.weishu.claudsu.ui.component.profile.TemplateConfig
 import me.weishu.claudsu.ui.component.statustag.StatusTag
 import me.weishu.claudsu.ui.util.ownerNameForUid
 import me.weishu.claudsu.ui.viewmodel.SuperUserViewModel
+import me.weishu.claudsu.ui.component.material.ExpressiveDropdownMenu
+import me.weishu.claudsu.ui.component.material.ExpressiveMenuItem
 
 /**
  * @author weishu
@@ -240,7 +236,7 @@ private fun AppProfileInner(
                     SegmentedListItem(
                         headlineContent = { Text(stringResource(R.string.profile)) },
                         supportingContent = { Text(mode.text, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        leadingContent = { Icon(Icons.Filled.AccountCircle, null) },
+                        leadingContent = { ExpressiveIcon(Icons.Filled.AccountCircle, null) },
                     )
                 }
             }
@@ -344,52 +340,35 @@ private fun TopBar(
     onRestartApp: (String, Int) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
-    TopAppBar(
-        title = { Text(stringResource(R.string.profile)) },
-        navigationIcon = {
-            TopBarBackButton(onClick = onBack)
-        },
+    PageTopBar(
+        title = stringResource(R.string.profile),
+        onBack = onBack,
         actions = {
             if (!isUidGroup && showActions) {
-                var showDropdown by remember { mutableStateOf(false) }
 
-                IconButton(
-                    onClick = { showDropdown = true },
+                val menuItems = listOf(
+                    R.string.launch_app to onLaunchApp,
+                    R.string.force_stop_app to onForceStopApp,
+                    R.string.restart_app to onRestartApp,
+                )
+
+                ExpressiveDropdownMenu(
+                    items = menuItems.map { (resId, action) ->
+                        ExpressiveMenuItem(text = stringResource(id = resId)) {
+                            haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                            action(packageName, userId)
+                        }
+                    },
                 ) {
-                    Icon(
+                    ExpressiveIcon(
                         imageVector = Icons.Filled.MoreVert,
                         contentDescription = stringResource(id = R.string.settings)
                     )
-                    DropdownMenuPopup(
-                        expanded = showDropdown,
-                        onDismissRequest = { showDropdown = false }
-                    ) {
-                        val menuItems = listOf(
-                            R.string.launch_app to onLaunchApp,
-                            R.string.force_stop_app to onForceStopApp,
-                            R.string.restart_app to onRestartApp,
-                        )
-                        DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
-                            menuItems.forEachIndexed { index, (resId, action) ->
-                                SelectableDropdownMenuItem(
-                                    selected = false,
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                        showDropdown = false
-                                        action(packageName, userId)
-                                    },
-                                    text = { Text(stringResource(id = resId)) },
-                                    shapes = MenuDefaults.itemShape(index = index, count = menuItems.size),
-                                )
-                            }
-                        }
-                    }
                 }
             }
         },
-        colors = expressiveTopAppBarColors(),
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
     )
 }
 
@@ -444,7 +423,7 @@ private fun AppProfilePreview() {
     AppProfileInner(
         packageName = "icu.nullptr.test",
         appLabel = "Test",
-        appIcon = { Icon(Icons.Filled.Android, null) },
+        appIcon = { ExpressiveIcon(Icons.Filled.Android, null) },
         appUid = 1,
         appVersionName = "v1.0.0",
         appVersionCode = 12345,

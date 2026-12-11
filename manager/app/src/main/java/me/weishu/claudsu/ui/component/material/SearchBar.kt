@@ -23,16 +23,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
@@ -56,10 +51,13 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.nav.gesture.WindowNavigationEventBridge
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
 
 @Composable
 fun SearchAppBar(
-    title: @Composable () -> Unit,
+    title: String,
     searchText: String,
     onSearchTextChange: (String) -> Unit,
     onClearClick: () -> Unit,
@@ -153,25 +151,21 @@ fun SearchAppBar(
                 },
                 leadingIcon = {
                     if (isSearchExpanded) {
-                        IconButton(
+                        ExpressiveIconButton(
                             modifier = Modifier.padding(end = 8.dp),
                             onClick = { collapseAndClear() },
-                            colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, null)
+                            ExpressiveIcon(Icons.AutoMirrored.Rounded.ArrowBack, null)
                         }
                     } else {
-                        Icon(Icons.Filled.Search, null)
+                        ExpressiveIcon(Icons.Filled.Search, null)
                     }
                 },
                 trailingIcon = {
                     if (isSearchExpanded && currentQuery.isNotEmpty()) {
-                        IconButton(
+                        ExpressiveIconButton(
                             onClick = { clearSearchText() },
-                            content = { Icon(Icons.Filled.Close, null) }
+                            content = { ExpressiveIcon(Icons.Filled.Close, null) }
                         )
                     }
                 },
@@ -180,17 +174,17 @@ fun SearchAppBar(
         }
     }
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    ExpressiveSurface(color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(
             modifier = Modifier.fillMaxWidth()
         ) {
-            TopAppBar(
+            PageTopBar(
                 title = title,
-                colors = expressiveTopAppBarColors(),
                 navigationIcon = { if (navigationIcon != null) navigationIcon() },
                 actions = { if (actions != null) actions() },
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                scrollBehavior = scrollBehavior
+                scrollBehavior = scrollBehavior,
+                small = true,
             )
 
             SearchBar(
@@ -233,3 +227,4 @@ fun SearchAppBar(
         }
     )
 }
+

@@ -2,11 +2,8 @@ package me.weishu.claudsu.ui.component.dialog
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
@@ -18,6 +15,9 @@ import androidx.compose.ui.window.DialogProperties
 import me.weishu.claudsu.data.registry.RegistryUrls
 import me.weishu.claudsu.ui.component.markdown.MarkdownContent
 import me.weishu.claudsu.ui.component.material.ExpressiveDialog
+import me.weishu.claudsu.ui.component.material.ExpressiveLoadingIndicator
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
 
 @Composable
 fun LoadingDialogMaterial(
@@ -32,13 +32,13 @@ fun LoadingDialogMaterial(
                 dismissOnBackPress = false,
             )
         ) {
-            Surface(
+            ExpressiveSurface(
                 modifier = Modifier.size(100.dp), shape = MaterialTheme.shapes.extraLarge
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                 ) {
-                    LoadingIndicator()
+                    ExpressiveLoadingIndicator()
                 }
             }
         }
@@ -74,24 +74,16 @@ fun ConfirmDialogMaterial(
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                ExpressiveTextButton(text = visuals.confirm ?: stringResource(id = android.R.string.ok), onClick = {
                         confirm()
                         showDialog.value = false
-                    }
-                ) {
-                    Text(visuals.confirm ?: stringResource(id = android.R.string.ok))
-                }
+                    })
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
+                ExpressiveTextButton(text = visuals.dismiss ?: stringResource(id = android.R.string.cancel), onClick = {
                         dismiss()
                         showDialog.value = false
-                    }
-                ) {
-                    Text(visuals.dismiss ?: stringResource(id = android.R.string.cancel))
-                }
+                    })
             }
         )
     }

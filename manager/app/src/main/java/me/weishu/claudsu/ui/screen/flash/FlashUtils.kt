@@ -10,10 +10,9 @@ import androidx.compose.material.icons.rounded.Adb
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.RemoveModerator
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.AlertDialog
+import me.weishu.claudsu.ui.component.material.ExpressiveDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 
 enum class FlashingStatus {
     FLASHING,
@@ -265,7 +265,7 @@ fun JailbreakFlashWarningDialog(
         }
     }
 
-    AlertDialog(
+    ExpressiveDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(android.R.string.dialog_alert_title)) },
         text = {
@@ -275,22 +275,13 @@ fun JailbreakFlashWarningDialog(
             )
         },
         confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                enabled = countdown == 0
-            ) {
-                Text(
-                    if (countdown > 0)
+            ExpressiveTextButton(text = if (countdown > 0)
                         stringResource(R.string.jailbreak_flash_warning_countdown, countdown)
                     else
-                        stringResource(R.string.install_next)
-                )
-            }
+                        stringResource(R.string.install_next), onClick = onConfirm, enabled = countdown == 0)
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
+            ExpressiveTextButton(text = stringResource(android.R.string.cancel), onClick = onDismiss)
         }
     )
 }

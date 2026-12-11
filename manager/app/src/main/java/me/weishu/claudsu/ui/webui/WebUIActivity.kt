@@ -23,6 +23,7 @@ import me.weishu.claudsu.ui.UiMode
 import me.weishu.claudsu.ui.theme.LumiSUTheme
 import me.weishu.claudsu.ui.theme.LocalColorMode
 import me.weishu.claudsu.ui.theme.ThemeController
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 
 @SuppressLint("SetJavaScriptEnabled")
 class WebUIActivity : ComponentActivity() {
@@ -80,8 +81,8 @@ private fun MainContent(activity: ComponentActivity, onFinish: () -> Unit) {
                 Text(stringResource(R.string.webui_unavailable_title), style = MaterialTheme.typography.titleLarge)
                 Text(event.message, style = MaterialTheme.typography.bodyMedium)
                 Row {
-                    TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.webui_retry)) }
-                    TextButton(onClick = onFinish) { Text(stringResource(R.string.webui_close)) }
+                    ExpressiveTextButton(text = stringResource(R.string.webui_retry), onClick = { attempt++ })
+                    ExpressiveTextButton(text = stringResource(R.string.webui_close), onClick = onFinish)
                 }
             }
             else -> if (state.webView != null) WebUIScreen(state)

@@ -7,9 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import me.weishu.claudsu.ui.component.material.ExpressiveTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.util.runBlockGuard
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 
 /**
  * The block-device gate, as a setting.
@@ -198,13 +198,7 @@ fun BlockGuardSettingsBody(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp).then(probe("guard.status")),
             )
         }
-        TextButton(
-            onClick = onReset,
-            enabled = !busy,
-            modifier = Modifier.align(Alignment.End).then(probe("guard.reset")),
-        ) {
-            Text(stringResource(R.string.block_guard_forget))
-        }
+        ExpressiveTextButton(text = stringResource(R.string.block_guard_forget), onClick = onReset, enabled = !busy, modifier = Modifier.align(Alignment.End).then(probe("guard.reset")))
     }
 }
 
@@ -284,18 +278,14 @@ fun BlockGuardTunables(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = timeoutText,
                 onValueChange = { timeoutText = it.filter(Char::isDigit) },
                 singleLine = true,
-                label = { Text(stringResource(R.string.block_guard_timeout_seconds)) },
+                label = stringResource(R.string.block_guard_timeout_seconds),
                 modifier = Modifier.weight(1f).then(probe("guard.timeout.field")),
             )
-            TextButton(
-                enabled = !busy && timeoutText.isNotEmpty() && timeoutText != timeout,
-                onClick = { onSetting("timeout", timeoutText) },
-                modifier = Modifier.then(probe("guard.timeout.apply")),
-            ) { Text(stringResource(R.string.block_guard_apply)) }
+            ExpressiveTextButton(text = stringResource(R.string.block_guard_apply), enabled = !busy && timeoutText.isNotEmpty() && timeoutText != timeout, onClick = { onSetting("timeout", timeoutText) }, modifier = Modifier.then(probe("guard.timeout.apply")))
         }
         WorkspaceToggle(
             title = stringResource(R.string.block_guard_timeout_kill),
@@ -316,28 +306,24 @@ fun BlockGuardTunables(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = budgetText,
                 onValueChange = { budgetText = it.filter(Char::isDigit) },
                 singleLine = true,
-                label = { Text(stringResource(R.string.block_guard_zero_budget)) },
+                label = stringResource(R.string.block_guard_zero_budget),
                 modifier = Modifier.weight(1f).then(probe("guard.zero.field")),
             )
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = windowText,
                 onValueChange = { windowText = it.filter(Char::isDigit) },
                 singleLine = true,
-                label = { Text(stringResource(R.string.block_guard_zero_window)) },
+                label = stringResource(R.string.block_guard_zero_window),
                 modifier = Modifier.weight(1f).padding(start = 8.dp),
             )
-            TextButton(
-                enabled = !busy && ((budgetText != zeroBudget) || (windowText != zeroWindow)),
-                onClick = {
+            ExpressiveTextButton(text = stringResource(R.string.block_guard_apply), enabled = !busy && ((budgetText != zeroBudget) || (windowText != zeroWindow)), onClick = {
                     onSetting("zero_budget", budgetText)
                     onSetting("zero_window", windowText)
-                },
-                modifier = Modifier.then(probe("guard.zero.apply")),
-            ) { Text(stringResource(R.string.block_guard_apply)) }
+                }, modifier = Modifier.then(probe("guard.zero.apply")))
         }
         Text(
             text = stringResource(R.string.block_guard_zero_off),
@@ -356,18 +342,14 @@ fun BlockGuardTunables(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = maskText,
                 onValueChange = { maskText = it },
                 singleLine = true,
-                label = { Text(stringResource(R.string.block_guard_spoof_mask)) },
+                label = stringResource(R.string.block_guard_spoof_mask),
                 modifier = Modifier.weight(1f).then(probe("guard.spoof.field")),
             )
-            TextButton(
-                enabled = !busy && maskText != spoofMask,
-                onClick = { onSetting("spoof_mask", maskText) },
-                modifier = Modifier.then(probe("guard.spoof.apply")),
-            ) { Text(stringResource(R.string.block_guard_apply)) }
+            ExpressiveTextButton(text = stringResource(R.string.block_guard_apply), enabled = !busy && maskText != spoofMask, onClick = { onSetting("spoof_mask", maskText) }, modifier = Modifier.then(probe("guard.spoof.apply")))
         }
     }
 }

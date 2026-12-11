@@ -26,9 +26,15 @@ class DownloadStoreTest {
 
     private fun root() = tmp.newFolder("registry_downloads")
 
-    /** Everything under [dir], recursively, as relative paths. */
+    /**
+     * Everything under [dir], recursively, as relative paths.
+     *
+     * [File.relativeTo] returns the platform separator ('\\' on Windows), while the
+     * expectations below are written the way the store documents its layout - with '/'.
+     * Normalizing here keeps the assertions readable and the test portable.
+     */
     private fun listing(dir: File): List<String> =
-        dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).path }.sorted().toList()
+        dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).invariantSeparatorsPath }.sorted().toList()
 
     @Test
     fun verifiedDownloadIsStoredUnderItsExpectation() {

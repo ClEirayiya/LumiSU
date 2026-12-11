@@ -6,13 +6,13 @@
 ## 一、来源
 
 - 工具：**kmroot 0.9.4**（Android 包名 `com.km.kmroot`，versionCode 216，minSdk 30 / targetSdk 34）。
-- 本机参考材完整目录：`$REPO\temp-root\kmroot-0.9.4\`
+- 本机参考材完整目录：`E:\ClaudSU\temp-root\kmroot-0.9.4\`
   - `engines/`：15 个预编译引擎（约 10 MB）。
   - `profiles/`：21 份档案（`prof_00..prof_18.txt` + `trprofile_pkh110/pkj110.txt`）。
   - `syms/`：`trsyms.txt`（本机 kallsyms，110,445 行，约 15 MB）等。
   - `scripts/`：`trrun.sh`（设备端主流程，2719 行，权威调用契约）+ `trslide.sh` + 备份。该脚本原始变量名仍称 `KSUD`，但本应用在 6.6 路径把它绑定到 ClaudSU 的 `libcsud.so`。
   - `manager/`、`module/`：kmroot 自己的管理器与模块。
-- 月虹 1.7.0 参考材（另一条链，已弃用）：`$REPO\temp-root\yuehong-1.7.0\`。
+- 月虹 1.7.0 参考材（另一条链，已弃用）：`E:\ClaudSU\temp-root\yuehong-1.7.0\`。
 
 > 源码交接包**只内嵌了构建必需的 3 个引擎 + 19 份档案 + `trrun.sh` 参考**（见下）。
 > 完整 kmroot 工具（其余引擎、`syms/`、manager/module）体积大，未随源码包分发，按上述路径取用。
@@ -103,4 +103,4 @@ page_offset=0x…
 `boot.img`/`init_boot.img`：月虹的 `libextract.so` 能从内核镜像恢复 kallsyms（本机恢复 110,445 个符号，
 与 kmroot `syms/trsyms.txt` 逐位一致）。要给新构建补档案：取该构建 boot.img → 恢复 kallsyms →
 按上表 anchor 算偏移 → 写成 `prof_NN.txt` 放进 assets。`trsyms.txt` 在
-`$REPO\temp-root\kmroot-0.9.4\syms\trsyms.txt`（本机这份，约 15 MB，未随源码包分发）。
+`E:\ClaudSU\temp-root\kmroot-0.9.4\syms\trsyms.txt`（本机这份，约 15 MB，未随源码包分发）。

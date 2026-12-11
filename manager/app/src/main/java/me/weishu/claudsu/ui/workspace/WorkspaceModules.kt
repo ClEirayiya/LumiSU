@@ -35,6 +35,13 @@ import me.weishu.claudsu.ui.screen.module.*
 import me.weishu.claudsu.ui.theme.LocalModuleDescriptionMaxLines
 import me.weishu.claudsu.ui.util.RootImpl
 import me.weishu.claudsu.ui.util.reboot
+import me.weishu.claudsu.ui.component.material.ExpressiveTextField
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveButton
+import me.weishu.claudsu.ui.component.material.ExpressiveDialog
+import me.weishu.claudsu.ui.component.material.ExpressiveDivider
+import me.weishu.claudsu.ui.component.material.ExpressiveSecondaryButton
+import me.weishu.claudsu.ui.component.material.ExpressiveSwitch
 
 @Composable
 fun WorkspaceModules(state: ModuleUiState, actions: ModuleActions, events: Flow<ModuleEffect>, bottom: Dp) {
@@ -92,23 +99,23 @@ fun WorkspaceModules(state: ModuleUiState, actions: ModuleActions, events: Flow<
     )
 
     if (shortcutVisible) {
-        AlertDialog(onDismissRequest = { shortcutVisible = false }, title = { Text(stringResource(R.string.module_shortcut_title)) },
+        ExpressiveDialog(onDismissRequest = { shortcutVisible = false }, title = { Text(stringResource(R.string.module_shortcut_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(shortcut.name, shortcut::updateName, label = { Text(stringResource(R.string.module_shortcut_name_label)) }, singleLine = true)
-                    TextButton(onClick = { iconPicker.launch("image/*") }) { Text(stringResource(R.string.module_shortcut_icon_pick)) }
-                    TextButton(onClick = shortcut::resetIconToDefault) { Text(stringResource(R.string.atelier_background_reset)) }
-                    TextButton(onClick = {
+                    ExpressiveTextField(value = shortcut.name, onValueChange = shortcut::updateName, label = stringResource(R.string.module_shortcut_name_label), singleLine = true)
+                    ExpressiveTextButton(text = stringResource(R.string.module_shortcut_icon_pick), onClick = { iconPicker.launch("image/*") })
+                    ExpressiveTextButton(text = stringResource(R.string.atelier_background_reset), onClick = shortcut::resetIconToDefault)
+                    ExpressiveTextButton(text = stringResource(R.string.module_shortcut_copy_scheme), onClick = {
                         shortcut.buildShortcutUrl()?.let { uri ->
                             (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("LumiSU", uri))
                             Toast.makeText(context, R.string.module_shortcut_scheme_copied, Toast.LENGTH_SHORT).show()
                         }
-                    }) { Text(stringResource(R.string.module_shortcut_copy_scheme)) }
-                    if (shortcut.hasExistingShortcut) TextButton(onClick = { shortcut.deleteShortcut(context); shortcutVisible = false }) { Text(stringResource(R.string.module_shortcut_delete)) }
+                    })
+                    if (shortcut.hasExistingShortcut) ExpressiveTextButton(text = stringResource(R.string.module_shortcut_delete), onClick = { shortcut.deleteShortcut(context); shortcutVisible = false })
                 }
             },
-            confirmButton = { TextButton(onClick = { shortcut.createShortcut(context); shortcutVisible = false }, enabled = shortcut.name.isNotBlank()) { Text(stringResource(android.R.string.ok)) } },
-            dismissButton = { TextButton(onClick = { shortcutVisible = false }) { Text(stringResource(android.R.string.cancel)) } })
+            confirmButton = { ExpressiveTextButton(text = stringResource(android.R.string.ok), onClick = { shortcut.createShortcut(context); shortcutVisible = false }, enabled = shortcut.name.isNotBlank()) },
+            dismissButton = { ExpressiveTextButton(text = stringResource(android.R.string.cancel), onClick = { shortcutVisible = false }) })
     }
 }
 
@@ -147,7 +154,7 @@ internal fun WorkspaceModulesBody(
             item(key = "title") {
                 Box(probe("modules.title")) {
                     WorkspaceTitle(stringResource(R.string.ws_module_title), stringResource(R.string.ws_module_hint), "03 / MODULES") {
-                        TextButton(onClick = actions.onOpenRepo) { Text(stringResource(R.string.ws_catalog)) }
+                        ExpressiveTextButton(text = stringResource(R.string.ws_catalog), onClick = actions.onOpenRepo)
                     }
                 }
             }
@@ -161,10 +168,10 @@ internal fun WorkspaceModulesBody(
                     Box(probe("modules.count")) { WorkspacePill("${state.modules.count { it.enabled }} / ${state.modules.size}", accent = true) }
                     Spacer(Modifier.weight(1f))
                     Box(probe("modules.refresh")) {
-                        TextButton(onClick = actions.onRefresh, enabled = !state.isRefreshing) { Text(stringResource(R.string.ws_refresh)) }
+                        ExpressiveTextButton(text = stringResource(R.string.ws_refresh), onClick = actions.onRefresh, enabled = !state.isRefreshing)
                     }
                     Box(probe("modules.add")) {
-                        Button(onClick = onInstall, enabled = state.installButtonVisible) { Text(stringResource(R.string.ws_add_zip)) }
+                        ExpressiveButton(text = stringResource(R.string.ws_add_zip), onClick = onInstall, enabled = state.installButtonVisible)
                     }
                 }
             }
@@ -269,7 +276,7 @@ private fun WorkspaceModuleEntry(
                         }
                     }
                     Box(Modifier.then(probe("modules.item[$index].switch"))) {
-                        Switch(module.enabled, onCheckedChange = { if (it != module.enabled) actions.onToggleModule(module) }, enabled = !module.update && !module.remove)
+                        ExpressiveSwitch(checked = module.enabled, onCheckedChange = { if (it != module.enabled) actions.onToggleModule(module) }, enabled = !module.update && !module.remove)
                     }
                 }
                 FlowRow(
@@ -293,31 +300,23 @@ private fun WorkspaceModuleEntry(
                     // affordance keeps a 48 dp touch target even though the text is only 20 dp.
                     if (canExpand) {
                         Box(Modifier.then(probe("modules.item[$index].more"))) {
-                            TextButton(
-                                onClick = { expanded = !expanded },
-                                contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier.minimumInteractiveComponentSize(),
-                            ) {
-                                Text(stringResource(if (expanded) R.string.ws_less else R.string.ws_more))
-                            }
+                            ExpressiveTextButton(text = stringResource(if (expanded) R.string.ws_less else R.string.ws_more), onClick = { expanded = !expanded }, modifier = Modifier.minimumInteractiveComponentSize(), contentPadding = PaddingValues(0.dp))
                         }
                     }
                 }
-                HorizontalDivider()
+                ExpressiveDivider()
                 FlowRow(
                     Modifier.then(probe("modules.item[$index].actions")),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (module.hasWebUi) OutlinedButton(enabled = active, onClick = { actions.onOpenWebUi(module) }) { Text("WebUI") }
-                    if (module.hasActionScript) OutlinedButton(enabled = active, onClick = { actions.onExecuteModuleAction(module) }) { Text(stringResource(R.string.action)) }
-                    if (updateAvailable) Button(enabled = !module.remove, onClick = onUpdate) { Text(stringResource(R.string.module_update)) }
-                    TextButton(onClick = { if (module.remove) actions.onUndoUninstallModule(module) else actions.onRequestUninstallConfirmation(module) }) {
-                        Text(stringResource(if (module.remove) R.string.ws_restore else R.string.ws_remove), color = MaterialTheme.colorScheme.error)
-                    }
+                    if (module.hasWebUi) ExpressiveSecondaryButton(text = "WebUI", onClick = { actions.onOpenWebUi(module) }, enabled = active)
+                    if (module.hasActionScript) ExpressiveSecondaryButton(text = stringResource(R.string.action), onClick = { actions.onExecuteModuleAction(module) }, enabled = active)
+                    if (updateAvailable) ExpressiveButton(text = stringResource(R.string.module_update), onClick = onUpdate, enabled = !module.remove)
+                    ExpressiveTextButton(text = stringResource(if (module.remove) R.string.ws_restore else R.string.ws_remove), onClick = { if (module.remove) actions.onUndoUninstallModule(module) else actions.onRequestUninstallConfirmation(module) }, contentColor = MaterialTheme.colorScheme.error)
                 }
                 if (module.hasWebUi || module.hasActionScript) FlowRow(Modifier.then(probe("modules.item[$index].shortcuts")), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (module.hasWebUi) TextButton(onClick = { onShortcut(ShortcutType.WebUI) }) { Text(stringResource(R.string.ws_shortcut_web)) }
-                    if (module.hasActionScript) TextButton(onClick = { onShortcut(ShortcutType.Action) }) { Text(stringResource(R.string.ws_shortcut_action)) }
+                    if (module.hasWebUi) ExpressiveTextButton(text = stringResource(R.string.ws_shortcut_web), onClick = { onShortcut(ShortcutType.WebUI) })
+                    if (module.hasActionScript) ExpressiveTextButton(text = stringResource(R.string.ws_shortcut_action), onClick = { onShortcut(ShortcutType.Action) })
                 }
             }
         }

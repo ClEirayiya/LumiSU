@@ -3,8 +3,6 @@ package me.weishu.claudsu.ui.component.rebootlistpopup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.CsuIsValid
 import me.weishu.claudsu.ui.component.dialog.rememberConfirmDialog
@@ -41,11 +41,11 @@ fun RebootListPopupMaterial(initiallyExpanded: Boolean = false) {
 
     CsuIsValid {
         Box {
-            IconButton(
+            ExpressiveIconButton(
                 onClick = { expanded = !expanded },
                 modifier = probe("menu.reboot.anchor")
             ) {
-                Icon(Icons.Filled.PowerSettingsNew, contentDescription = stringResource(R.string.reboot))
+                ExpressiveIcon(Icons.Filled.PowerSettingsNew, contentDescription = stringResource(R.string.reboot))
             }
             LiquidMenu(
                 expanded = expanded,

@@ -25,9 +25,13 @@ import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.LocalUiSkin
 import me.weishu.claudsu.ui.UiSkin
 import me.weishu.claudsu.ui.component.material.TopBarBackButton
+import me.weishu.claudsu.ui.component.material.ExpressiveSlider
 import me.weishu.claudsu.ui.screen.colorpalette.ColorPaletteScreenActions
 import me.weishu.claudsu.ui.screen.colorpalette.ColorPaletteUiState
 import me.weishu.claudsu.ui.theme.*
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
+import me.weishu.claudsu.ui.component.material.ExpressiveDivider
+import me.weishu.claudsu.ui.component.material.ExpressiveRadioButton
 
 /** Appearance is part of Workspace, not a legacy renderer or bottom-bar selector. */
 @Composable
@@ -86,7 +90,7 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
                             AtelierPalette.Custom -> R.string.atelier_custom
                         }
                         val preview = atelierScheme(entry, dark)
-                        Surface(onClick = { DesignPreferences.palette = entry }, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                        ExpressiveSurface(onClick = { DesignPreferences.palette = entry }, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
                             color = preview.background, border = androidx.compose.foundation.BorderStroke(if (palette == entry) 2.dp else 1.dp,
                                 if (palette == entry) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.width(132.dp)) {
@@ -200,10 +204,10 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
             item(key = "scale") {
                 WorkspacePanel {
                     WorkspaceRange(stringResource(R.string.settings_page_scale), settings.pageScale, .8f..1.1f, { "${(it * 100).toInt()}%" }, actions.onSetPageScale)
-                    HorizontalDivider()
+                    ExpressiveDivider()
                     WorkspaceRange(stringResource(R.string.settings_module_description_max_lines), settings.moduleDescriptionMaxLines.toFloat(), 0f..10f,
                         { if (it.toInt() == 0) "∞" else it.toInt().toString() }, { actions.onSetModuleDescriptionMaxLines(it.toInt()) })
-                    HorizontalDivider()
+                    ExpressiveDivider()
                     WorkspaceToggle(stringResource(R.string.settings_navigation_badge), stringResource(R.string.settings_navigation_badge_summary), settings.enableNavigationBadge, onChange = actions.onSetEnableNavigationBadge)
                 }
             }
@@ -225,18 +229,18 @@ private fun WorkspaceRange(title: String, value: Float, range: ClosedFloatingPoi
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(format(slider.value), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        Slider(state = slider, onValueChangeFinished = { onCommit(slider.value) })
+        ExpressiveSlider(state = slider, onValueChangeFinished = { onCommit(slider.value) })
     }
 }
 @Composable
 private fun InterfacePreview(style: InterfaceStyle, selected: Boolean, modifier: Modifier, onSelect: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(onClick = onSelect, modifier = modifier, shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+    ExpressiveSurface(onClick = onSelect, modifier = modifier, shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         color = colors.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp,
             if (selected) colors.primary else colors.outlineVariant)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                RadioButton(selected, null, Modifier.size(24.dp))
+                ExpressiveRadioButton(selected = selected, onClick = null, modifier = Modifier.size(24.dp))
                 Text(style.name, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.titleSmall)
             }
             Column(Modifier.fillMaxWidth().height(150.dp).background(colors.background,

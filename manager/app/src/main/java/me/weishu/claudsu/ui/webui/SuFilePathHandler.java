@@ -107,15 +107,29 @@ public final class SuFilePathHandler implements WebViewAssetLoader.PathHandler {
     }
 
     public static String getCanonicalDirPath(@NonNull File file) throws IOException {
+        // Canonical paths come back with the platform separator - '\\' on Windows - while the
+        // asset path handed to us is always '/'-joined. Appending a hard-coded '/' therefore
+        // made every containment check fail off Android, so the prefix below is built with the
+        // separator the canonical path actually uses.
         String canonicalPath = file.getCanonicalPath();
-        if (!canonicalPath.endsWith("/")) canonicalPath += "/";
+        if (!canonicalPath.endsWith(File.separator)) canonicalPath += File.separator;
         return canonicalPath;
     }
 
     public static File getCanonicalFileIfChild(@NonNull File parent, @NonNull String child)
             throws IOException {
-        String parentCanonicalPath = getCanonicalDirPath(parent);
-        String childCanonicalPath = new File(parent, child).getCanonicalPath();
+        String parentCanonicalPath = getCanonicalDirPath(parent.getCanonicalFile().toPath().toRealPath().toFile());
+        // getCanonicalPath does not resolve reparse points on Windows, so a symbolic link that
+        // escaped the directory still matched the parent prefix there. toRealPath resolves links
+        // and junctions on every platform; a missing file falls back to the canonical path, which
+        // is what the asset loader wants for a plain 404.
+        File candidate = new File(parent, child);
+        String childCanonicalPath;
+        try {
+            childCanonicalPath = candidate.toPath().toRealPath().toString();
+        } catch (java.nio.file.NoSuchFileException e) {
+            childCanonicalPath = candidate.getCanonicalPath();
+        }
         if (childCanonicalPath.startsWith(parentCanonicalPath)) {
             return new File(childCanonicalPath);
         }

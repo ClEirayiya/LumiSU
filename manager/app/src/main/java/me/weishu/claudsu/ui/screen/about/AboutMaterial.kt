@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -35,12 +34,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.weishu.claudsu.R
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedItemContainer
 import me.weishu.claudsu.ui.component.material.SegmentedListItem
-import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
+import me.weishu.claudsu.ui.LocalUiSkin
+import me.weishu.claudsu.ui.UiSkin
+import io.github.suqi8.coui.kmp.basic.Text as CouiText
+import io.github.suqi8.coui.kmp.theme.COUITheme
 import me.weishu.claudsu.ui.workspace.probe
 
 @Composable
@@ -49,15 +51,13 @@ fun AboutScreenMaterial(
     actions: AboutScreenActions,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val coui = LocalUiSkin.current == UiSkin.Coui
 
     ExpressiveScaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(state.title) },
-                navigationIcon = {
-                    TopBarBackButton(onClick = actions.onBack)
-                },
-                colors = expressiveTopAppBarColors(),
+            PageTopBar(
+                title = state.title,
+                onBack = actions.onBack,
                 scrollBehavior = scrollBehavior
             )
         },
@@ -89,16 +89,28 @@ fun AboutScreenMaterial(
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit
                         )
                     }
-                    Text(
-                        modifier = Modifier.padding(top = 12.dp),
-                        text = state.appName,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = MaterialTheme.typography.headlineMedium.fontSize
-                    )
-                    Text(
-                        text = state.versionName,
-                        fontSize = MaterialTheme.typography.bodyMedium.fontSize
-                    )
+                    if (coui) {
+                        val scheme = COUITheme.colorScheme
+                        val styles = COUITheme.textStyles
+                        CouiText(
+                            state.appName,
+                            modifier = Modifier.padding(top = 12.dp),
+                            style = styles.headlineM,
+                            color = scheme.labelPrimary,
+                        )
+                        CouiText(state.versionName, style = styles.bodyM, color = scheme.labelSecondary)
+                    } else {
+                        Text(
+                            modifier = Modifier.padding(top = 12.dp),
+                            text = state.appName,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = MaterialTheme.typography.headlineMedium.fontSize
+                        )
+                        Text(
+                            text = state.versionName,
+                            fontSize = MaterialTheme.typography.bodyMedium.fontSize
+                        )
+                    }
                 }
             }
             item {
@@ -138,15 +150,26 @@ fun AboutScreenMaterial(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     DeveloperAvatar(developer.avatar)
-                                    Text(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(start = 12.dp),
-                                        text = developer.name,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    if (coui) {
+                                        CouiText(
+                                            developer.name,
+                                            modifier = Modifier.weight(1f).padding(start = 12.dp),
+                                            style = COUITheme.textStyles.bodyL,
+                                            color = COUITheme.colorScheme.labelPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    } else {
+                                        Text(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(start = 12.dp),
+                                            text = developer.name,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }

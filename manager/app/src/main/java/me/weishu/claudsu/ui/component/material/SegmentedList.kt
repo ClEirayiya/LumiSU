@@ -3,10 +3,13 @@ package me.weishu.claudsu.ui.component.material
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,9 +21,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.SelectableDropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -29,9 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -69,8 +68,26 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
+import me.weishu.claudsu.ui.LocalUiSkin
+import me.weishu.claudsu.ui.UiSkin
+import me.weishu.claudsu.ui.component.coui.CouiGroupCard
+import me.weishu.claudsu.ui.component.coui.CouiSectionLabel
+import io.github.suqi8.coui.kmp.basic.BasicComponent
+import io.github.suqi8.coui.kmp.basic.Card as CouiCard
+import io.github.suqi8.coui.kmp.basic.CardListPosition
+import io.github.suqi8.coui.kmp.basic.LocalCardListPosition
+import io.github.suqi8.coui.kmp.preference.CheckboxPreference
+import io.github.suqi8.coui.kmp.preference.InputPreference
+import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference
+import io.github.suqi8.coui.kmp.preference.RadioButtonPreference
+import io.github.suqi8.coui.kmp.preference.SwitchPreference
+import io.github.suqi8.coui.kmp.theme.COUITheme
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveCheckbox
+import me.weishu.claudsu.ui.component.material.ExpressiveRadioButton
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
 
 val LocalListItemShapes = compositionLocalOf<ListItemShapes?> { null }
 private val SegmentedOuterRadius = 24.dp
@@ -98,6 +115,101 @@ private fun defaultSingleSegmentedShape(index: Int, count: Int): ListItemShapes 
     }
 }
 
+/**
+ * COUI rendering of a segmented column: a section label, then one card whose rows are enumerated
+ * by COUI's own [CouiGroupCard] so every row gets the corner ladder and the divider for free.
+ *
+ * COUI rows own their inside margin, so the Material column's 2.dp gutter between rows must not be
+ * reproduced here: nesting padded rows inside a padded card double-counts the inset.
+ */
+@Composable
+private fun CouiSegmentedColumn(
+    modifier: Modifier = Modifier,
+    title: String = "",
+    content: List<@Composable () -> Unit>,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        CouiSectionLabel(title = title)
+        CouiGroupCard(rows = content)
+    }
+}
+
+/**
+ * COUI rows draw their press layer and their inside margin themselves, but they assume a card
+ * behind them. Inside a [CouiGroupCard] the group's own [io.github.suqi8.coui.kmp.basic.CardListGroup]
+ * already provides that card and the corner for this index; anywhere else the row needs one of its
+ * own, otherwise a bare preference would float on the page background with no rounded surface.
+ */
+@Composable
+private fun CouiPreferenceHost(content: @Composable () -> Unit) {
+    if (LocalCardListPosition.current == CardListPosition.None) {
+        CouiCard(modifier = Modifier.fillMaxWidth()) {
+            // Callers still fill these rows with Material `Text`; on a dark COUI card that text
+            // would be black-on-black without a content colour.
+            CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides COUITheme.colorScheme.labelPrimary,
+            ) {
+                content()
+            }
+        }
+    } else {
+        content()
+    }
+}
+
+/**
+ * COUI rendering of one [SegmentedListItem] row.
+ *
+ * [BasicComponent] has no long-press parameter, so a long press is layered on with
+ * [combinedClickable]; when it is present the component's own click handling is left off so the
+ * gesture is not fired twice.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CouiSegmentedRow(
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    leadingContent: @Composable (() -> Unit)? = null,
+    headlineContent: @Composable () -> Unit,
+    overlineContent: @Composable (() -> Unit)? = null,
+    supportingContent: @Composable (() -> Unit)? = null,
+    trailingContent: @Composable (() -> Unit)? = null,
+) {
+    val rowModifier = if (onLongClick != null) {
+        modifier.combinedClickable(
+            enabled = enabled,
+            onClick = { onClick?.invoke() },
+            onLongClick = onLongClick,
+        )
+    } else {
+        modifier
+    }
+
+    val endActions: (@Composable RowScope.() -> Unit)? = if (trailingContent != null) {
+        { trailingContent.invoke() }
+    } else {
+        null
+    }
+
+    CouiPreferenceHost {
+        BasicComponent(
+            modifier = rowModifier.fillMaxWidth(),
+            startAction = leadingContent,
+            endActions = endActions,
+            enabled = enabled,
+            selected = selected,
+            onClick = if (onLongClick == null) onClick else null,
+        ) {
+            overlineContent?.invoke()
+            headlineContent()
+            supportingContent?.invoke()
+        }
+    }
+}
+
 @Composable
 fun SegmentedColumn(
     modifier: Modifier = Modifier,
@@ -106,6 +218,15 @@ fun SegmentedColumn(
     content: List<@Composable () -> Unit>,
 ) {
     if (content.isEmpty()) return
+
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiSegmentedColumn(
+            modifier = modifier,
+            title = title,
+            content = content,
+        )
+        return
+    }
 
     Column(modifier = modifier) {
         if (title.isNotEmpty()) {
@@ -158,6 +279,15 @@ fun SegmentedColumn(
 ) {
     val entries = SegmentedColumnScope().apply(content).entries
     if (entries.isEmpty()) return
+
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiSegmentedColumn(
+            modifier = modifier,
+            title = title,
+            content = entries.filter { it.visible }.map { it.content },
+        )
+        return
+    }
 
     Column(modifier = modifier) {
         if (title.isNotEmpty()) {
@@ -260,6 +390,11 @@ fun SegmentedItem(
     count: Int,
     content: @Composable () -> Unit,
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        content()
+        return
+    }
+
     CompositionLocalProvider(
         LocalListItemShapes provides defaultSingleSegmentedShape(index, count),
     ) {
@@ -272,8 +407,13 @@ fun SegmentedItemContainer(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiCard(modifier = modifier.fillMaxWidth()) { content() }
+        return
+    }
+
     val shapes = LocalListItemShapes.current ?: ListItemDefaults.segmentedShapes(0, 1)
-    Surface(
+    ExpressiveSurface(
         modifier = modifier.fillMaxWidth(),
         color = colorScheme.surfaceBright,
         shape = shapes.shape,
@@ -298,6 +438,21 @@ fun SegmentedListItem(
     leadingContent: @Composable (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiSegmentedRow(
+            modifier = modifier,
+            enabled = enabled,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            leadingContent = leadingContent,
+            headlineContent = headlineContent,
+            overlineContent = overlineContent,
+            supportingContent = supportingContent,
+            trailingContent = trailingContent,
+        )
+        return
+    }
+
     SegmentedListItem(
         onClick = onClick ?: {},
         onLongClick = onLongClick,
@@ -330,6 +485,22 @@ fun SegmentedListItem(
     trailingContent: @Composable (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiSegmentedRow(
+            modifier = modifier,
+            enabled = enabled,
+            selected = checked,
+            onClick = { onCheckedChange(!checked) },
+            onLongClick = onLongClick,
+            leadingContent = leadingContent,
+            headlineContent = headlineContent,
+            overlineContent = overlineContent,
+            supportingContent = supportingContent,
+            trailingContent = trailingContent,
+        )
+        return
+    }
+
     SegmentedListItem(
         checked = checked,
         onCheckedChange = onCheckedChange,
@@ -363,6 +534,22 @@ fun SegmentedListItem(
     trailingContent: @Composable (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiSegmentedRow(
+            modifier = modifier,
+            enabled = enabled,
+            selected = selected,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            leadingContent = leadingContent,
+            headlineContent = headlineContent,
+            overlineContent = overlineContent,
+            supportingContent = supportingContent,
+            trailingContent = trailingContent,
+        )
+        return
+    }
+
     SegmentedListItem(
         selected = selected,
         onClick = onClick,
@@ -391,6 +578,20 @@ fun SegmentedSwitchItem(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiPreferenceHost {
+            SwitchPreference(
+                checked = checked,
+                onCheckedChange = { onCheckedChange(it) },
+                title = title,
+                modifier = Modifier.fillMaxWidth(),
+                summary = summary,
+                enabled = enabled,
+            )
+        }
+        return
+    }
+
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -403,7 +604,7 @@ fun SegmentedSwitchItem(
         interactionSource = interactionSource,
         colors = colors,
         headlineContent = { Text(title) },
-        leadingContent = icon?.let { { Icon(it, title) } },
+        leadingContent = icon?.let { { ExpressiveIcon(it, title) } },
         trailingContent = {
             ExpressiveSwitch(
                 checked = checked,
@@ -428,16 +629,36 @@ fun SegmentedDropdownItem(
     selectedIndex: Int,
     onItemSelected: (Int) -> Unit,
 ) {
-    val haptic = LocalHapticFeedback.current
-    var expanded by remember { mutableStateOf(false) }
-    var anchorOffset by remember { mutableStateOf(IntOffset.Zero) }
-
     val hasItems = items.isNotEmpty()
     val safeIndex = if (hasItems) {
         selectedIndex.coerceIn(0, items.lastIndex)
     } else {
         -1
     }
+
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiPreferenceHost {
+            OverlayDropdownPreference(
+                items = items,
+                selectedIndex = safeIndex,
+                title = title,
+                modifier = Modifier.fillMaxWidth(),
+                summary = summary,
+                enabled = enabled,
+                onSelectedIndexChange = { index ->
+                    if (index in items.indices) {
+                        onClick?.invoke()
+                        onItemSelected(index)
+                    }
+                },
+            )
+        }
+        return
+    }
+
+    val haptic = LocalHapticFeedback.current
+    var expanded by remember { mutableStateOf(false) }
+    var anchorOffset by remember { mutableStateOf(IntOffset.Zero) }
 
     Box(modifier = Modifier.trackPressPosition { anchorOffset = it.round() }) {
         SegmentedListItem(
@@ -450,7 +671,7 @@ fun SegmentedDropdownItem(
             } else null,
             enabled = enabled,
             colors = colors,
-            leadingContent = icon?.let { { Icon(it, title) } },
+            leadingContent = icon?.let { { ExpressiveIcon(it, title) } },
             headlineContent = { Text(text = title) },
             supportingContent = summary?.let { { Text(it) } },
             trailingContent = {
@@ -480,7 +701,7 @@ fun SegmentedDropdownItem(
                     },
                     shapes = MenuDefaults.itemShape(index = index, count = items.size),
                     selectedLeadingIcon = {
-                        Icon(
+                        ExpressiveIcon(
                             Icons.Filled.Check,
                             contentDescription = null,
                             modifier = Modifier.size(MenuDefaults.LeadingIconSize),
@@ -501,6 +722,20 @@ fun SegmentedRadioItem(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiPreferenceHost {
+            RadioButtonPreference(
+                title = title,
+                selected = selected,
+                onClick = onClick,
+                modifier = Modifier.fillMaxWidth(),
+                summary = summary,
+                enabled = enabled,
+            )
+        }
+        return
+    }
+
     val haptic = LocalHapticFeedback.current
 
     SegmentedListItem(
@@ -513,7 +748,7 @@ fun SegmentedRadioItem(
         colors = colors,
         headlineContent = { Text(title) },
         leadingContent = {
-            RadioButton(
+            ExpressiveRadioButton(
                 selected = selected,
                 onClick = null,
                 enabled = enabled
@@ -532,6 +767,20 @@ fun SegmentedCheckboxItem(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiPreferenceHost {
+            CheckboxPreference(
+                title = title,
+                checked = checked,
+                onCheckedChange = { onCheckedChange(it) },
+                modifier = Modifier.fillMaxWidth(),
+                summary = summary,
+                enabled = enabled,
+            )
+        }
+        return
+    }
+
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -546,11 +795,11 @@ fun SegmentedCheckboxItem(
         interactionSource = interactionSource,
         headlineContent = { Text(title) },
         leadingContent = {
-            Checkbox(
+            // The row owns the interaction source and the gesture; the box only shows the state.
+            ExpressiveCheckbox(
                 checked = checked,
-                enabled = enabled,
                 onCheckedChange = null,
-                interactionSource = interactionSource,
+                enabled = enabled,
                 modifier = Modifier.size(24.dp)
             )
         },
@@ -583,6 +832,25 @@ fun SegmentedTextField(
     supportingContent: @Composable (() -> Unit)? = null,
     isError: Boolean = false
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        CouiPreferenceHost {
+            InputPreference(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth(),
+                title = label,
+                enabled = enabled,
+                readOnly = readOnly,
+                // COUI takes the message as a plain string; an empty one means "no error".
+                errorMessage = if (isError) label else "",
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                visualTransformation = visualTransformation,
+            )
+        }
+        return
+    }
+
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }

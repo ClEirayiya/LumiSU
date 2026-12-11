@@ -34,11 +34,8 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -69,6 +66,8 @@ import me.weishu.claudsu.ui.theme.ClaudMotion
 import me.weishu.claudsu.ui.theme.IOSMotion
 import me.weishu.claudsu.ui.theme.LocalClaudMotion
 import me.weishu.claudsu.ui.theme.StudioCorners
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
 
 /**
  * The Studio dashboard.
@@ -570,12 +569,12 @@ private fun StudioTile(
         animationSpec = motion.settle(900f),
         label = "studio_tile_press",
     )
-    Surface(
+    ExpressiveSurface(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(StudioCorners.row),
         color = colors.surfaceContainerHigh,
-        interactionSource = interaction,
+        contentColor = colors.onSurface,
         modifier = Modifier
             .width(104.dp)
             .height(76.dp)
@@ -588,7 +587,7 @@ private fun StudioTile(
             Modifier.fillMaxSize().padding(10.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Icon(
+            ExpressiveIcon(
                 icon,
                 contentDescription = null,
                 modifier = Modifier.size(19.dp),

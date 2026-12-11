@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +45,8 @@ import me.weishu.claudsu.ui.component.CsuIsValid
 import me.weishu.claudsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.claudsu.ui.workspace.probe
 import kotlin.math.roundToInt
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 
 /** Test handle for the header icon, so a test can open the sheet the way a finger does. */
 internal const val RebootAnchorTag = "menu.reboot.anchor"
@@ -98,11 +98,11 @@ fun RebootListPopupCoui(initiallyExpanded: Boolean = false) {
 
     CsuIsValid {
         Box {
-            IconButton(
+            ExpressiveIconButton(
                 onClick = { expanded = true },
                 modifier = Modifier.testTag(RebootAnchorTag).then(probe("menu.reboot.anchor")),
             ) {
-                Icon(
+                ExpressiveIcon(
                     Icons.Filled.PowerSettingsNew,
                     contentDescription = stringResource(R.string.reboot),
                     tint = scheme.labelPrimary,

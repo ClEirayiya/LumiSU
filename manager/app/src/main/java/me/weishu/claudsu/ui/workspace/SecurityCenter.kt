@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import me.weishu.claudsu.ui.component.material.ExpressiveTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +37,8 @@ import me.weishu.claudsu.ui.util.loadSecurityEvents
 import me.weishu.claudsu.ui.util.loadSecurityReport
 import me.weishu.claudsu.ui.util.runPartitions
 import me.weishu.claudsu.ui.util.runSecurity
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveCheckbox
 
 /**
  * The security console: the mode in effect, the whitelist, and what the kernel decided.
@@ -175,11 +175,7 @@ internal fun SecurityCenterBody(
                 )
             }
             if (diagnosis.daemonDown) {
-                TextButton(
-                    onClick = onRestartDaemon,
-                    enabled = !busy,
-                    modifier = Modifier.heightIn(min = 48.dp).then(probe("sec.restart_daemon")),
-                ) { Text(stringResource(R.string.security_restart_daemon)) }
+                ExpressiveTextButton(text = stringResource(R.string.security_restart_daemon), onClick = onRestartDaemon, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).then(probe("sec.restart_daemon")))
                 diagnosis.detail?.let {
                     Text(
                         text = it,
@@ -276,9 +272,7 @@ internal fun SecurityCenterBody(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        TextButton(onClick = { onRemove(rule) }, enabled = !busy && !diagnosis.readOnly) {
-                            Text(stringResource(R.string.security_remove_action))
-                        }
+                        ExpressiveTextButton(text = stringResource(R.string.security_remove_action), onClick = { onRemove(rule) }, enabled = !busy && !diagnosis.readOnly)
                     }
                 }
             }
@@ -313,40 +307,34 @@ internal fun SecurityCenterBody(
             )
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = name,
                 onValueChange = { name = it },
                 enabled = !busy && !diagnosis.readOnly,
-                label = { Text(stringResource(R.string.security_add_name)) },
+                label = stringResource(R.string.security_add_name),
                 singleLine = true,
                 modifier = Modifier.weight(1f).then(probe("sec.add_name")),
             )
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = hash,
                 onValueChange = { hash = it },
                 enabled = !busy && !diagnosis.readOnly && kind == "module",
-                label = { Text(stringResource(R.string.security_add_hash)) },
+                label = stringResource(R.string.security_add_hash),
                 singleLine = true,
                 modifier = Modifier.weight(1f).then(probe("sec.add_hash")),
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Checkbox(checked = once, onCheckedChange = { once = it }, enabled = !busy)
+            ExpressiveCheckbox(checked = once, onCheckedChange = { once = it }, enabled = !busy)
             Text(stringResource(R.string.security_add_once), style = MaterialTheme.typography.bodySmall)
-            TextButton(
-                onClick = {
+            ExpressiveTextButton(text = stringResource(R.string.security_add_action), onClick = {
                     if (name.isNotBlank() && (kind != "module" || hash.length >= 32)) {
                         onAdd(kind, name.trim(), if (kind == "module") hash.trim() else "-", once)
                         name = ""
                         hash = ""
                         once = false
                     }
-                },
-                enabled = !busy && !diagnosis.readOnly && name.isNotBlank() && (kind != "module" || hash.length >= 32),
-                modifier = Modifier.then(probe("sec.add_action")),
-            ) {
-                Text(stringResource(R.string.security_add_action))
-            }
+                }, enabled = !busy && !diagnosis.readOnly && name.isNotBlank() && (kind != "module" || hash.length >= 32), modifier = Modifier.then(probe("sec.add_action")))
         }
 
         // Title and summary own the full width; the filters get their own scrollable row. The
@@ -458,24 +446,13 @@ internal fun SecurityCenterBody(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp).then(probe("sec.note")),
         )
-        TextButton(
-            onClick = onClear,
-            enabled = !busy && !diagnosis.readOnly && events.isNotEmpty(),
-            modifier = Modifier.align(Alignment.End).then(probe("sec.clear")),
-        ) {
-            Text(stringResource(R.string.security_clear))
-        }
+        ExpressiveTextButton(text = stringResource(R.string.security_clear), onClick = onClear, enabled = !busy && !diagnosis.readOnly && events.isNotEmpty(), modifier = Modifier.align(Alignment.End).then(probe("sec.clear")))
     }
 }
 
 @Composable
 private fun ModeButton(text: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled) {
-        Text(
-            text = text,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    ExpressiveTextButton(text = text, onClick = onClick, enabled = enabled, contentColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private fun clock(atMillis: Long): String {
@@ -622,12 +599,8 @@ fun PartitionsPanelBody(
             )
         }
         Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp).then(probe("part.actions")), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onVerify, enabled = !busy && recorded, modifier = Modifier.then(probe("part.verify"))) {
-                Text(stringResource(R.string.partitions_verify))
-            }
-            TextButton(onClick = onRecord, enabled = !busy, modifier = Modifier.then(probe("part.record"))) {
-                Text(stringResource(R.string.partitions_record))
-            }
+            ExpressiveTextButton(text = stringResource(R.string.partitions_verify), onClick = onVerify, enabled = !busy && recorded, modifier = Modifier.then(probe("part.verify")))
+            ExpressiveTextButton(text = stringResource(R.string.partitions_record), onClick = onRecord, enabled = !busy, modifier = Modifier.then(probe("part.record")))
         }
     }
 }

@@ -24,22 +24,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.SelectableDropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
@@ -57,16 +46,23 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 import me.weishu.claudsu.R
 import me.weishu.claudsu.data.model.TemplateInfo
+import me.weishu.claudsu.ui.component.material.ExpressivePullToRefresh
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.SegmentedItem
 import me.weishu.claudsu.ui.component.material.SegmentedListItem
 import me.weishu.claudsu.ui.component.material.SnackBarHost
-import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.component.statustag.StatusTag
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.ExpressiveLoadingIndicator
+import me.weishu.claudsu.ui.component.material.ExpressiveButton
+import me.weishu.claudsu.ui.component.material.ExpressiveExtendedFab
+import me.weishu.claudsu.ui.component.material.ExpressiveDropdownMenu
+import me.weishu.claudsu.ui.component.material.ExpressiveMenuItem
 
 /**
  * @author weishu
@@ -127,11 +123,11 @@ fun AppProfileTemplateScreenMaterial(
         },
         snackbarHost = { SnackBarHost(hostState = snackBarHost) },
         floatingActionButton = {
-            SmallExtendedFloatingActionButton(
+            ExpressiveExtendedFab(
                 expanded = fabExpanded,
                 onClick = actions.onCreateTemplate,
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(stringResource(id = R.string.app_profile_template_create)) },
+                icon = Icons.Filled.Add,
+                text = stringResource(id = R.string.app_profile_template_create),
                 modifier = probe("tpl.fab").padding(
                     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
                             WindowInsets.captionBar.asPaddingValues().calculateBottomPadding(),
@@ -140,7 +136,7 @@ fun AppProfileTemplateScreenMaterial(
         },
         contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
     ) { innerPadding ->
-        PullToRefreshBox(
+        ExpressivePullToRefresh(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -169,14 +165,13 @@ fun AppProfileTemplateScreenMaterial(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(text = stringResource(R.string.network_offline), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(12.dp))
-                            Button(
+                            ExpressiveButton(
+                                text = stringResource(R.string.network_retry),
                                 onClick = { actions.onRefresh(false) },
-                            ) {
-                                Text(stringResource(R.string.network_retry))
-                            }
+                            )
                         }
                     } else {
-                        LoadingIndicator()
+                        ExpressiveLoadingIndicator()
                     }
                 }
             } else {
@@ -279,48 +274,29 @@ private fun TopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     val haptic = LocalHapticFeedback.current
-    TopAppBar(
-        title = {
-            Text(stringResource(R.string.settings_profile_template))
-        },
-        navigationIcon = {
-            TopBarBackButton(onClick = onBack)
-        },
+    PageTopBar(
+        title = stringResource(R.string.settings_profile_template),
+        onBack = onBack,
         actions = {
-            var showDropdown by remember { mutableStateOf(false) }
-            IconButton(
-                onClick = { showDropdown = true }
+            val menuItems = listOf(
+                R.string.app_profile_import_from_clipboard to onImport,
+                R.string.app_profile_export_to_clipboard to onExport,
+            )
+
+            ExpressiveDropdownMenu(
+                items = menuItems.map { (resId, action) ->
+                    ExpressiveMenuItem(text = stringResource(id = resId)) {
+                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                        action()
+                    }
+                },
             ) {
-                Icon(
+                ExpressiveIcon(
                     imageVector = Icons.Filled.ContentCopy,
                     contentDescription = stringResource(id = R.string.app_profile_import_export)
                 )
-                DropdownMenuPopup(
-                    expanded = showDropdown,
-                    onDismissRequest = { showDropdown = false }
-                ) {
-                    val menuItems = listOf(
-                        R.string.app_profile_import_from_clipboard to onImport,
-                        R.string.app_profile_export_to_clipboard to onExport,
-                    )
-                    DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
-                        menuItems.forEachIndexed { index, (resId, action) ->
-                            SelectableDropdownMenuItem(
-                                selected = false,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                    action()
-                                    showDropdown = false
-                                },
-                                text = { Text(stringResource(id = resId)) },
-                                shapes = MenuDefaults.itemShape(index = index, count = menuItems.size),
-                            )
-                        }
-                    }
-                }
             }
         },
-        colors = expressiveTopAppBarColors(),
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
     )
 }

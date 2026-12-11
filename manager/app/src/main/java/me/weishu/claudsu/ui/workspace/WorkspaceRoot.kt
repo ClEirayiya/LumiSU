@@ -74,6 +74,9 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop as glassLayerBackdrop
 import me.weishu.claudsu.ui.component.glass.LocalGlassBackdrop
 import me.weishu.claudsu.ui.component.glass.rememberGlassWall
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
+import me.weishu.claudsu.ui.component.material.ExpressiveDivider
 
 enum class WorkspaceDestination(val label: Int, val indexLabel: String) {
     Overview(R.string.ws_overview, "01"), Access(R.string.ws_access, "02"),
@@ -364,7 +367,7 @@ private fun CouiRailTab(
         title = stringResource(destination.label),
         modifier = modifier,
         startAction = {
-            Icon(
+            ExpressiveIcon(
                 CouiTabIcons[destination.ordinal],
                 contentDescription = null,
                 modifier = Modifier.padding(end = 8.dp).size(20.dp),
@@ -410,7 +413,7 @@ internal fun InterfaceShell(initialPage: Int, studio: Boolean, onPageChanged: (I
     val palette = MaterialTheme.colorScheme
     val wall = rememberGlassWall()
     val glassContent = rememberGlassWall()
-    Surface(color = if (glass) Color.Transparent else palette.background) {
+    ExpressiveSurface(color = if (glass) Color.Transparent else palette.background) {
         Box(Modifier.fillMaxSize()) {
             if (glass) Box(
                 Modifier.fillMaxSize().glassLayerBackdrop(wall).drawBehind {
@@ -460,7 +463,7 @@ internal fun InterfaceShell(initialPage: Int, studio: Boolean, onPageChanged: (I
                                         Modifier.widthIn(min = 82.dp), onClick = { page = destination.ordinal })
                                 }
                             }
-                            if (studio) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            if (studio) ExpressiveDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             // The liquid bar floats over the page instead of occupying its own row: it
                             // blurs and refracts whatever sits behind it, so it has to overlap content.
                             // That also means each page needs extra bottom room to scroll clear of it.
@@ -531,7 +534,7 @@ private fun ShellTab(destination: WorkspaceDestination, selected: Boolean, ready
     val enabled = workspaceTabEnabled(destination, ready)
     val colors = MaterialTheme.colorScheme
     val icons = WorkspaceTabIcons
-    Surface(modifier = modifier.selectable(selected, enabled = enabled, role = Role.Tab, onClick = onClick),
+    ExpressiveSurface(modifier = modifier.selectable(selected, enabled = enabled, role = Role.Tab, onClick = onClick),
         color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
         shape = RoundedCornerShape(if (studio) 10.dp else 22.dp)) {
         Column(Modifier.heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 9.dp),
@@ -539,7 +542,7 @@ private fun ShellTab(destination: WorkspaceDestination, selected: Boolean, ready
             BadgedBox(badge = { if (badge > 0) Badge { Text(if (badge > 99) "99+" else badge.toString()) } }) {
                 if (studio) Text(destination.indexLabel, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
                     color = colors.primary.copy(alpha = if (enabled) 1f else .45f))
-                else Icon(icons[destination.ordinal], null, Modifier.size(21.dp), tint = (if (selected) colors.primary else colors.onSurfaceVariant).copy(alpha = if (enabled) 1f else .45f))
+                else ExpressiveIcon(icons[destination.ordinal], null, Modifier.size(21.dp), tint = (if (selected) colors.primary else colors.onSurfaceVariant).copy(alpha = if (enabled) 1f else .45f))
             }
             Text(stringResource(destination.label), style = MaterialTheme.typography.labelMedium,
                 color = (if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant).copy(alpha = if (enabled) 1f else .45f))

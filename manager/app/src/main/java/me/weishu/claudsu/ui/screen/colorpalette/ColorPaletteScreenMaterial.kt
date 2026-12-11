@@ -57,14 +57,11 @@ import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSliderState
+import me.weishu.claudsu.ui.component.material.ExpressiveSlider
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -86,18 +83,19 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.bottombar.useNavigationRail
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.ExpressiveToggleButton
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedDropdownItem
 import me.weishu.claudsu.ui.component.material.SegmentedSwitchItem
 import me.weishu.claudsu.ui.component.material.TonalCard
-import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.theme.ColorMode
 import me.weishu.claudsu.ui.theme.keyColorOptions
 import me.weishu.claudsu.ui.theme.rememberLumiSUColorScheme
 import kotlin.math.roundToInt
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
 
 @Composable
 fun ColorPaletteScreenMaterial(
@@ -114,14 +112,12 @@ fun ColorPaletteScreenMaterial(
 
     ExpressiveScaffold(
         topBar = {
-            LargeFlexibleTopAppBar(
-                navigationIcon = {
-                    TopBarBackButton(onClick = actions.onBack)
-                },
-                title = { Text(stringResource(R.string.settings_theme)) },
-                colors = expressiveTopAppBarColors(),
+            PageTopBar(
+                title = stringResource(R.string.settings_theme),
+                onBack = actions.onBack,
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                scrollBehavior = scrollBehavior
+                scrollBehavior = scrollBehavior,
+                large = true,
             )
         },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
@@ -215,7 +211,7 @@ fun ColorPaletteScreenMaterial(
                                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                                     },
                                 ) {
-                                    Icon(
+                                    ExpressiveIcon(
                                         imageVector = when (modes.first()) {
                                             ColorMode.SYSTEM -> Icons.Filled.Brightness4
                                             ColorMode.LIGHT -> Icons.Filled.Brightness7
@@ -345,7 +341,7 @@ fun ColorPaletteScreenMaterial(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
+                            ExpressiveIcon(
                                 Icons.Rounded.AspectRatio,
                                 contentDescription = stringResource(id = R.string.settings_page_scale),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -372,7 +368,7 @@ fun ColorPaletteScreenMaterial(
                             )
                         }
 
-                        Slider(
+                        ExpressiveSlider(
                             state = sliderState,
                             onValueChangeFinished = { actions.onSetPageScale(sliderState.value) },
                             modifier = Modifier.fillMaxWidth()
@@ -397,7 +393,7 @@ fun ColorPaletteScreenMaterial(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
+                            ExpressiveIcon(
                                 Icons.Rounded.Description,
                                 contentDescription = stringResource(id = R.string.settings_module_description_max_lines),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -424,7 +420,7 @@ fun ColorPaletteScreenMaterial(
                             )
                         }
 
-                        Slider(
+                        ExpressiveSlider(
                             state = sliderState,
                             onValueChangeFinished = {
                                 actions.onSetModuleDescriptionMaxLines(sliderState.value.roundToInt())
@@ -466,7 +462,7 @@ private fun ThemePreviewCard(
     )
 
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Surface(
+        ExpressiveSurface(
             modifier = Modifier
                 .fillMaxWidth(0.4f)
                 .aspectRatio(screenRatio),
@@ -528,7 +524,7 @@ private fun ThemePreviewCard(
 
             if (useRail) {
                 Row {
-                    Surface(
+                    ExpressiveSurface(
                         color = colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxHeight()
                     ) {
@@ -539,7 +535,7 @@ private fun ThemePreviewCard(
                             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(Icons.Filled.Home, null, tint = colorScheme.primary)
+                            ExpressiveIcon(Icons.Filled.Home, null, tint = colorScheme.primary)
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) { content() }
@@ -549,7 +545,7 @@ private fun ThemePreviewCard(
                     content()
 
                     // bottom bar
-                    Surface(
+                    ExpressiveSurface(
                         color = colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -561,7 +557,7 @@ private fun ThemePreviewCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Filled.Home, null, tint = colorScheme.primary)
+                                ExpressiveIcon(Icons.Filled.Home, null, tint = colorScheme.primary)
                             }
                         }
                     }
@@ -590,7 +586,7 @@ private fun ColorButtonMaterial(
         colorSpec = colorSpec,
     )
 
-    Surface(
+    ExpressiveSurface(
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
             onClick()
@@ -640,7 +636,7 @@ private fun ColorButtonMaterial(
                                 .clip(CircleShape)
                                 .background(colorScheme.primary, CircleShape)
                         ) {
-                            Icon(
+                            ExpressiveIcon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
                                 tint = colorScheme.onPrimary,

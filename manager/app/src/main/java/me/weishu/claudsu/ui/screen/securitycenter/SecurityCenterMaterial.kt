@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -18,9 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
-import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.LocalUiSkin
 import me.weishu.claudsu.ui.UiSkin
 import me.weishu.claudsu.ui.workspace.probe
@@ -44,13 +41,11 @@ internal fun SecurityCenterMaterial(
         containerColor = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
         topBar = {
             Box(Modifier.then(probe("security.titleBar"))) {
-                TopAppBar(
-                    title = { Text(title) },
-                    navigationIcon = { TopBarBackButton(onClick = onBack) },
-                    colors = expressiveTopAppBarColors(
-                        containerColor = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
-                    ),
+                PageTopBar(
+                    title = title,
+                    onBack = onBack,
                     scrollBehavior = scrollBehavior,
+                    containerColor = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
                 )
             }
         },

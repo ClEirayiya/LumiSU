@@ -35,7 +35,7 @@ ClaudSU 模块接管仍需与设备 release 匹配的 `claudsu.ko`（见下）�
 
 ```powershell
 $env:JAVA_HOME='C:\Program Files\Microsoft\jdk-21.0.9.10-hotspot'   # 按本机实际 JDK 调整
-$env:ANDROID_HOME='$ANDROID_SDK'         # 按本机实际 SDK 调整
+$env:ANDROID_HOME='C:\Users\User\AppData\Local\Android\Sdk'         # 按本机实际 SDK 调整
 cd manager        # settings.gradle.kts 在 manager/，不在上一级
 & 'D:\gradle-9.6.1\bin\gradle.bat' --no-daemon '-PcsuSkipProvenance' ':app:assembleDebug'
 ```

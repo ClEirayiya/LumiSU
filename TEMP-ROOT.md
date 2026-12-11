@@ -220,8 +220,8 @@ ClaudSU 用运行前后 `/proc/modules` 中 `^claudsu ` 的增量判定，避免
 
 ```powershell
 $env:JAVA_HOME='C:\Program Files\Microsoft\jdk-21.0.9.10-hotspot'
-$env:ANDROID_HOME='$ANDROID_SDK'
-cd $REPO\full\ClaudSU\manager      # settings.gradle.kts 在这里，不在上一级
+$env:ANDROID_HOME='C:\Users\User\AppData\Local\Android\Sdk'
+cd E:\ClaudSU\full\ClaudSU\manager      # settings.gradle.kts 在这里，不在上一级
 & 'D:\gradle-9.6.1\bin\gradle.bat' --no-daemon '-PcsuSkipProvenance' ':app:assembleDebug'
 ```
 

@@ -26,24 +26,13 @@ import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.CheckableDropdownMenuItem
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme.colorScheme
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,6 +50,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
+import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 import me.weishu.claudsu.R
 import me.weishu.claudsu.data.model.AppInfo
 import me.weishu.claudsu.ui.component.AppIconImage
@@ -73,6 +64,12 @@ import me.weishu.claudsu.ui.component.material.SegmentedListItem
 import me.weishu.claudsu.ui.component.statustag.StatusTag
 import me.weishu.claudsu.ui.util.ownerNameForUid
 import me.weishu.claudsu.ui.viewmodel.AppSortType
+import me.weishu.claudsu.ui.component.material.ExpressivePullToRefresh
+import androidx.compose.material3.surfaceColorAtElevation
+import me.weishu.claudsu.ui.component.material.ExpressiveDropdownMenu
+import me.weishu.claudsu.ui.component.material.ExpressiveMenuItem
+import androidx.compose.ui.graphics.Color
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
 
 @Composable
 fun SuperUserPagerMaterial(
@@ -98,7 +95,7 @@ fun SuperUserPagerMaterial(
         topBar = {
             SearchAppBar(
                 snackbarHostState = snackbarHostState,
-                title = { Text(stringResource(R.string.superuser)) },
+                title = stringResource(R.string.superuser),
                 searchText = localSearchText,
                 onSearchTextChange = {
                     localSearchText = it
@@ -109,138 +106,76 @@ fun SuperUserPagerMaterial(
                     actions.onClearSearch()
                 },
                 navigationIcon = {
-                    IconButton(onClick = actions.onOpenSulog) {
-                        Icon(
+                    ExpressiveIconButton(onClick = actions.onOpenSulog) {
+                        ExpressiveIcon(
                             imageVector = Icons.AutoMirrored.Outlined.Article,
                             contentDescription = stringResource(R.string.settings_sulog)
                         )
                     }
                 },
                 actions = {
-                    var showSortMenu by remember { mutableStateOf(false) }
-
-                    IconButton(onClick = { showSortMenu = true }) {
-                        Icon(
+                    val sortEntries = listOf(
+                        AppSortType.NAME to R.string.sort_by_name,
+                        AppSortType.PACKAGE_NAME to R.string.sort_by_package_name,
+                        AppSortType.INSTALL_TIME to R.string.sort_by_install_time,
+                        AppSortType.UPDATE_TIME to R.string.sort_by_update_time,
+                    )
+                    val sortConfig = uiState.sortConfig
+                    // [grouped] on the reversed row asks the Material skin for a second
+                    // DropdownMenuGroup, which is what the old two-group menu drew. COUI's
+                    // dropdown is flat, so the flag costs nothing there.
+                    ExpressiveDropdownMenu(
+                        items = sortEntries.mapIndexed { index, (type, resId) ->
+                            ExpressiveMenuItem(
+                                text = stringResource(resId),
+                                selected = sortConfig.sortType == type,
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                actions.onUpdateSortConfig(sortConfig.withType(type))
+                            }
+                        } + ExpressiveMenuItem(
+                            text = stringResource(R.string.sort_reverse),
+                            selected = sortConfig.reversed,
+                            grouped = true,
+                        ) {
+                            haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                            actions.onUpdateSortConfig(sortConfig.toggleReversed())
+                        },
+                    ) {
+                        ExpressiveIcon(
                             imageVector = Icons.AutoMirrored.Filled.Sort,
                             contentDescription = stringResource(R.string.menu_sort)
                         )
-
-                        DropdownMenuPopup(
-                            expanded = showSortMenu,
-                            onDismissRequest = { showSortMenu = false }
-                        ) {
-                            val sortEntries = listOf(
-                                AppSortType.NAME to R.string.sort_by_name,
-                                AppSortType.PACKAGE_NAME to R.string.sort_by_package_name,
-                                AppSortType.INSTALL_TIME to R.string.sort_by_install_time,
-                                AppSortType.UPDATE_TIME to R.string.sort_by_update_time,
-                            )
-                            val sortConfig = uiState.sortConfig
-
-                            DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 2)) {
-                                sortEntries.onEachIndexed { index, (type, resId) ->
-                                    SelectableDropdownMenuItem(
-                                        text = { Text(stringResource(resId)) },
-                                        selected = sortConfig.sortType == type,
-                                        selectedLeadingIcon = {
-                                            Icon(
-                                                Icons.Filled.Check,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                                            )
-                                        },
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                            actions.onUpdateSortConfig(sortConfig.withType(type))
-                                            showSortMenu = false
-                                        },
-                                        shapes = MenuDefaults.itemShape(
-                                            index = index,
-                                            count = sortEntries.size
-                                        ),
-                                    )
-                                }
-                            }
-
-                            Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-
-                            DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 1, count = 2)) {
-                                CheckableDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.sort_reverse)) },
-                                    checked = sortConfig.reversed,
-                                    checkedLeadingIcon = {
-                                        Icon(
-                                            Icons.Filled.Check,
-                                            modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    onCheckedChange = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                        actions.onUpdateSortConfig(sortConfig.toggleReversed())
-                                        showSortMenu = false
-                                    },
-                                    shapes = MenuDefaults.itemShape(
-                                        index = 0,
-                                        count = 1
-                                    ),
-                                )
-                            }
-                        }
                     }
 
-                    var showDropdown by remember { mutableStateOf(false) }
-
-                    IconButton(onClick = { showDropdown = true }) {
-                        Icon(
+                    ExpressiveDropdownMenu(
+                        items = buildList {
+                            add(
+                                ExpressiveMenuItem(
+                                    text = stringResource(R.string.show_system_apps),
+                                    selected = uiState.showSystemApps,
+                                ) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                    actions.onToggleShowSystemApps()
+                                }
+                            )
+                            if (uiState.userIds.size > 1) {
+                                add(
+                                    ExpressiveMenuItem(
+                                        text = stringResource(R.string.show_only_primary_user_apps),
+                                        selected = uiState.showOnlyPrimaryUserApps,
+                                    ) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                        actions.onToggleShowOnlyPrimaryUserApps()
+                                    }
+                                )
+                            }
+                        },
+                    ) {
+                        ExpressiveIcon(
                             imageVector = Icons.Filled.MoreVert,
                             contentDescription = stringResource(id = R.string.settings)
                         )
-
-                        DropdownMenuPopup(
-                            expanded = showDropdown,
-                            onDismissRequest = { showDropdown = false }
-                        ) {
-                            val filterCount = if (uiState.userIds.size > 1) 2 else 1
-                            DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
-                                CheckableDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.show_system_apps)) },
-                                    checked = uiState.showSystemApps,
-                                    checkedLeadingIcon = {
-                                        Icon(
-                                            Icons.Filled.Check,
-                                            modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    onCheckedChange = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                        actions.onToggleShowSystemApps()
-                                        showDropdown = false
-                                    },
-                                    shapes = MenuDefaults.itemShape(index = 0, count = filterCount),
-                                )
-                                if (uiState.userIds.size > 1) {
-                                    CheckableDropdownMenuItem(
-                                        text = { Text(stringResource(R.string.show_only_primary_user_apps)) },
-                                        checked = uiState.showOnlyPrimaryUserApps,
-                                        checkedLeadingIcon = {
-                                            Icon(
-                                                Icons.Filled.Check,
-                                                modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                                                contentDescription = null,
-                                            )
-                                        },
-                                        onCheckedChange = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                            actions.onToggleShowOnlyPrimaryUserApps()
-                                            showDropdown = false
-                                        },
-                                        shapes = MenuDefaults.itemShape(index = 1, count = filterCount),
-                                    )
-                                }
-                            }
-                        }
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -310,7 +245,7 @@ fun SuperUserPagerMaterial(
         },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
-        PullToRefreshBox(
+        ExpressivePullToRefresh(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -437,35 +372,41 @@ private fun SimpleAppItem(
     matched: Boolean = false,
     onNavigate: () -> Unit,
 ) {
-    ListItem(
+    // [matched] tints the row background; [SegmentedListItem]'s COUI branch folds every row into a
+    // single group card, which would swallow a per-row container colour, so the environment itself
+    // is painted instead and the row stays transparent on both skins.
+    ExpressiveSurface(
         onClick = onNavigate,
         modifier = Modifier.padding(horizontal = 4.dp),
-        colors = ListItemDefaults.colors(
-            containerColor = if (matched) {
-                colorScheme.secondaryContainer
-            } else {
-                colorScheme.surfaceColorAtElevation(3.dp)
-            }
-        ),
-        content = { Text(app.label, overflow = TextOverflow.Ellipsis, maxLines = 1) },
-        supportingContent = { Text(app.displayIdentifier, overflow = TextOverflow.Ellipsis, maxLines = 1) },
-        leadingContent = {
-            AppIconImage(
-                packageInfo = app.packageInfo,
-                label = app.label,
-                modifier = Modifier
-                    .size(40.dp)
-                    .padding(start = 4.dp)
-            )
-        },
-        trailingContent = {
-            Icon(
-                Icons.Filled.Remove,
-                contentDescription = null,
-                modifier = Modifier.padding(end = 4.dp)
-            )
-        }
-    )
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        color = if (matched) colorScheme.secondaryContainer else Color.Transparent,
+        contentColor = if (matched) colorScheme.onSecondaryContainer else colorScheme.onSurface,
+    ) {
+        SegmentedListItem(
+            headlineContent = {
+                Text(app.label, overflow = TextOverflow.Ellipsis, maxLines = 1)
+            },
+            supportingContent = {
+                Text(app.displayIdentifier, overflow = TextOverflow.Ellipsis, maxLines = 1)
+            },
+            leadingContent = {
+                AppIconImage(
+                    packageInfo = app.packageInfo,
+                    label = app.label,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .padding(start = 4.dp)
+                )
+            },
+            trailingContent = {
+                ExpressiveIcon(
+                    Icons.Filled.Remove,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+            },
+        )
+    }
 }
 
 @Composable

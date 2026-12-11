@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.DisplaySettings
-import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LayersClear
 import androidx.compose.material.icons.filled.Palette
@@ -30,8 +29,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import me.weishu.claudsu.ui.component.material.ExpressiveIcon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -52,6 +50,7 @@ import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.UiMode
 import me.weishu.claudsu.ui.UiSkin
 import me.weishu.claudsu.ui.component.CsuIsValid
+import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedDropdownItem
@@ -59,7 +58,6 @@ import me.weishu.claudsu.ui.component.material.SegmentedListItem
 import me.weishu.claudsu.ui.component.material.SegmentedSwitchItem
 import me.weishu.claudsu.ui.component.material.SendLogBottomSheet
 import me.weishu.claudsu.ui.component.material.SnackBarHost
-import me.weishu.claudsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.claudsu.ui.component.uninstalldialog.UninstallDialog
 
 /**
@@ -154,9 +152,9 @@ stringResource(id = R.string.settings_ui_mode_glass),
                             onClick = actions.onOpenTheme,
                             headlineContent = { Text(stringResource(id = R.string.settings_theme)) },
                             supportingContent = { Text(stringResource(id = R.string.settings_theme_summary)) },
-                            leadingContent = { Icon(Icons.Filled.Palette, stringResource(id = R.string.settings_theme)) },
+                            leadingContent = { ExpressiveIcon(Icons.Filled.Palette, stringResource(id = R.string.settings_theme)) },
                             trailingContent = {
-                                Icon(
+                                ExpressiveIcon(
                                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     null
                                 )
@@ -175,9 +173,9 @@ stringResource(id = R.string.settings_ui_mode_glass),
                             onClick = actions.onOpenProfileTemplate,
                             headlineContent = { Text(profileTemplate) },
                             supportingContent = { Text(stringResource(id = R.string.settings_profile_template_summary)) },
-                            leadingContent = { Icon(Icons.Filled.Description, profileTemplate) },
+                            leadingContent = { ExpressiveIcon(Icons.Filled.Description, profileTemplate) },
                             trailingContent = {
-                                Icon(
+                                ExpressiveIcon(
                                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     null
                                 )
@@ -360,7 +358,7 @@ stringResource(id = R.string.settings_ui_mode_glass),
                                 onClick = { showUninstallDialog.value = true },
                                 enabled = !uiState.isLateLoadMode,
                                 headlineContent = { Text(uninstall) },
-                                leadingContent = { Icon(Icons.Filled.Delete, uninstall) }
+                                leadingContent = { ExpressiveIcon(Icons.Filled.Delete, uninstall) }
                             )
                         }
                     )
@@ -375,7 +373,7 @@ stringResource(id = R.string.settings_ui_mode_glass),
                             onClick = { showBottomSheet = true },
                             headlineContent = { Text(stringResource(id = R.string.send_log)) },
                             leadingContent = {
-                                Icon(
+                                ExpressiveIcon(
                                     Icons.Filled.BugReport,
                                     stringResource(id = R.string.send_log)
                                 )
@@ -387,7 +385,7 @@ stringResource(id = R.string.settings_ui_mode_glass),
                             onClick = actions.onOpenAbout,
                             headlineContent = { Text(stringResource(id = R.string.about)) },
                             leadingContent = {
-                                Icon(
+                                ExpressiveIcon(
                                     Icons.Filled.Info,
                                     stringResource(id = R.string.about)
                                 )
@@ -414,10 +412,10 @@ stringResource(id = R.string.settings_ui_mode_glass),
 private fun TopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    LargeFlexibleTopAppBar(
-        title = { Text(stringResource(R.string.settings)) },
-        colors = expressiveTopAppBarColors(),
+    PageTopBar(
+        title = stringResource(R.string.settings),
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+        large = true,
     )
 }

@@ -42,6 +42,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import me.weishu.claudsu.ui.LocalUiMode
 import me.weishu.claudsu.ui.UiMode
+import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveSurface
 
 @Composable
 fun rememberFileLauncher(webUIState: WebUIState): ActivityResultLauncher<Intent> {
@@ -137,16 +139,16 @@ fun WebUIScreen(webUIState: WebUIState) {
 
     webUIState.pageError?.let { message ->
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(22.dp), contentAlignment = Alignment.Center) {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+            ExpressiveSurface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface) {
                 Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.webui_unavailable_title), style = MaterialTheme.typography.titleLarge)
                     Text(message, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = {
+                    ExpressiveTextButton(text = stringResource(R.string.webui_retry), onClick = {
                         webUIState.pageError = null
                         webUIState.pageLoading = true
                         webUIState.webView?.loadUrl(WebUiOrigin.HOME_URL)
-                    }) { Text(stringResource(R.string.webui_retry)) }
-                    TextButton(onClick = webUIState::requestExit) { Text(stringResource(R.string.webui_close)) }
+                    })
+                    ExpressiveTextButton(text = stringResource(R.string.webui_close), onClick = webUIState::requestExit)
                 }
             }
         }

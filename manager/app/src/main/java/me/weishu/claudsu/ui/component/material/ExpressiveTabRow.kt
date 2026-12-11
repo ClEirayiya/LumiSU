@@ -1,5 +1,7 @@
 package me.weishu.claudsu.ui.component.material
 
+import me.weishu.claudsu.ui.LocalUiSkin
+import me.weishu.claudsu.ui.UiSkin
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,17 @@ fun ExpressiveTabRow(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     val safeIndex = selectedTabIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        io.github.suqi8.coui.kmp.basic.TabRow(
+            tabs = tabs,
+            selectedTabIndex = safeIndex,
+            onTabSelected = { if (it in tabs.indices) onTabClick(it) },
+            modifier = modifier,
+        )
+        return
+    }
+
     PrimaryTabRow(
         selectedTabIndex = safeIndex,
         modifier = modifier,

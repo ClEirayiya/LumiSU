@@ -1,5 +1,7 @@
 package me.weishu.claudsu.ui.component.material
 
+import me.weishu.claudsu.ui.LocalUiSkin
+import me.weishu.claudsu.ui.UiSkin
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -26,6 +28,18 @@ fun ExpressiveSwitch(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     showThumbIcon: Boolean = true,
 ) {
+    if (LocalUiSkin.current == UiSkin.Coui) {
+        // COUI's switch has no thumb icon and its own track colours, so the Material-only
+        // parameters [thumbContent], [colors], [interactionSource] and [showThumbIcon] stop here.
+        io.github.suqi8.coui.kmp.basic.Switch(
+            checked = checked,
+            onCheckedChange = { onCheckedChange?.invoke(it) },
+            modifier = modifier,
+            enabled = enabled,
+        )
+        return
+    }
+
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,

@@ -82,46 +82,10 @@
     <string name="ws_visual_identity">让界面，有自己的表达。</string>
     <string name="ws_display_mode">显示模式</string>
 
-    <!-- 临时 Root -->
-    <string name="ws_temp">临时 Root</string>
-    <string name="ws_temp_title">重启就消失的 Root。</string>
-    <string name="ws_temp_hint">一次完成：kmroot 快速引擎自己校准、夺取带全部能力的凭据，再 late-load LumiSU。不需要填机型——偏移表按当前运行的内核构建匹配，且只有精确匹配才允许执行。</string>
-    <string name="ws_temp_shizuku_ok">Shizuku 就绪</string>
-    <string name="ws_temp_shizuku_missing">Shizuku 不可用</string>
-    <string name="ws_temp_shizuku_notice">引擎必须跑在 shell uid（2000）：在本应用里会落在 untrusted_app 域并带 seccomp 过滤，它需要的内核原语会被直接拒绝。请安装 Shizuku 并授权本应用。</string>
-    <string name="ws_temp_grant">授权</string>
-    <string name="ws_temp_kernel_label">当前内核</string>
+    <!-- Kernel facts (shared with the workspace dashboard) -->
     <string name="ws_temp_release">内核版本</string>
-    <string name="ws_temp_device">设备</string>
-    <string name="ws_temp_engine">引擎</string>
-    <string name="ws_temp_engine_none">这个内核没有对应的快速引擎</string>
-    <string name="ws_temp_profile_label">偏移表</string>
-    <string name="ws_temp_profile_detail">按内核版本匹配，不会问你是哪台机器。</string>
-    <string name="ws_temp_profile_none">归档里没有精确匹配本机内核构建的偏移表。宁可拒绝执行，也不用别的构建的偏移去跑——那等于野写。</string>
-    <string name="ws_temp_profile_tier">匹配度</string>
-    <string name="ws_temp_profile_file">来源</string>
-    <string name="ws_temp_profile_model">机型</string>
-    <string name="ws_temp_profile_offsets">关键偏移</string>
-    <string name="ws_temp_profile_offsets_ok">已取得 %1$d 个字段</string>
-    <string name="ws_temp_profile_offsets_bad">不完整——引擎会拒绝执行</string>
-    <string name="ws_temp_profile_offsets_tier2">同版本但 git 提交不同——已拦下</string>
-    <string name="ws_temp_profile_fallback">timer_link / cred_link 是随构建变化的调用点地址，所以只有精确 release（或相同 git 提交）才能执行；同版本但提交不同的表会显示但被拦下。引擎在运行时自己校准 KASLR slide 和 page offset。</string>
-    <string name="ws_temp_run_label">执行</string>
-    <string name="ws_temp_run_once">一键提权并载入 LumiSU</string>
-    <string name="ws_temp_recheck">重新检查状态</string>
-    <string name="ws_temp_step_exploit">正在注入…</string>
-    <string name="ws_temp_run_warning">这是内核竞态。偏移对不上可能让内核 panic 或中途重启。跑完后引擎会押住一页已释放的页停车、不再退出——不要 kill 它，重启才能清理。每次开机只允许跑一次。</string>
-    <string name="ws_temp_held_pill">本次开机已注入</string>
-    <string name="ws_temp_held_notice">本次开机已经注入过一次。引擎会故意押住一页已释放的 k_itimer slab，再注入一次等于多污染一处定时器槽位，任何无关进程退出都可能把内核带走。要重试请重启设备。</string>
-    <string name="ws_temp_step_exploit_held">已拦下：本次开机注入过</string>
-    <string name="ws_temp_log_label">输出</string>
-    <string name="ws_temp_log_empty">暂无输出。</string>
-    <string name="ws_install_temp_root">临时 Root</string>
-    <string name="ws_install_temp_root_hint">内核竞态，重启即消失</string>
     <string name="ws_stale_kernel">该内核使用了已经废弃的功能。请更新内核！</string>
     <string name="ws_stale_kernel_action">内核扩展中心</string>
-    <string name="ws_temp_mark_clear">清除残留标记</string>
-    <string name="ws_temp_mark_cleared">上次临时 root 未成功（LumiSU 未载入），残留标记已自动清理，可以重新执行一次。</string>
     <string name="security_audit_title">驱动加载 / 电源操作</string>
     <string name="security_audit_mode_observe">仅观察：决定写入审计，不拦截任何操作。</string>
     <string name="security_audit_mode_enforce">拦截模式：不在白名单内的一律拒绝并写入审计。</string>

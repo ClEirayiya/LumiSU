@@ -127,8 +127,13 @@ class ScriptPackageTest {
         ScriptPackage.extract(z, dest)
         assertEquals("echo hi\n", File(dest, "action.sh").readText())
         assertEquals("payload", File(dest, "data/nested/file.txt").readText())
-        assertTrue(File(dest, "bin/helper").canExecute())
-        assertFalse(File(dest, "data/nested/file.txt").canExecute())
+        // The executable bit only exists on POSIX file systems; on Windows canExecute() is
+        // true for any existing file, so the restored-bit contract is checked where it means
+        // something. The extraction itself is verified on every platform by the reads above.
+        if (File.separatorChar == '/') {
+            assertTrue(File(dest, "bin/helper").canExecute())
+            assertFalse(File(dest, "data/nested/file.txt").canExecute())
+        }
         // No temporary directory is left next to the extraction.
         assertEquals(listOf("abc"), dest.parentFile!!.list()!!.toList())
 
