@@ -21,7 +21,6 @@
     <string name="uninstall">Sil</string>
     <string name="module_failed_to_enable">Modulu aktiv etmək mümkün olmadı: %s</string>
     <string name="module_failed_to_disable">Modulu deaktiv etmək mümkün olmadı: %s</string>
-    <string name="module_empty">Heç bir modul quraşdırılmayıb</string>
     <string name="module">Modul</string>
     <string name="reboot">Yenidən başlat</string>
     <string name="settings">Parametrlər</string>
@@ -40,7 +39,6 @@
     <string name="send_log">Log-u göndər</string>
     <string name="safe_mode">Təhlükəsiz rejimi</string>
     <string name="reboot_to_apply">Qüvvəyə minməsi üçün yenidən başlat</string>
-    <string name="module_magisk_conflict">Modular deaktiv edilir,çünki o Magisk-in modulları ilə toqquşur!</string>
     <string name="home_learn_claudsu">LumiSU-yu öyrən</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_support_title">Bizi dəstəkləyin</string>
@@ -75,11 +73,9 @@ Kanalımıza %2$s qoşulun</string>
     <string name="restart_app">Təkrar başlat</string>
     <string name="failed_to_update_sepolicy">%s görə SELinux qaydalarını güncəlləmək mümkün olmadı</string>
     <string name="save_log">Girişləri Saxla</string>
-    <string name="home_lkm_update_available">Daxili LKM-in daha yeni versiyası mövcuddur. Yeniləmək üçün toxunun.</string>
     <string name="home_lkm_custom">Özəl</string>
     <string name="require_manager_version">Meneceri yeniləmək lazımdır.</string>
     <string name="require_kernel_version">Nüvəni yeniləmək lazımdır. Quraşdırmaq üçün toxunun.</string>
-    <string name="require_kernel_version_gki">Nüvəni yeniləmək lazımdır.</string>
     <string name="module_install_prompt_with_name">Aşağıdakı modullar quraşdırılacaq: %1$s</string>
     <string name="confirm">Təsdiq edin</string>
     <string name="module_sort_action_first">Sıralama (ilk hərəkət)</string>

@@ -8,7 +8,6 @@
     <string name="module_failed_to_enable">Nepavyko įjungti modulio: %s</string>
     <string name="module_failed_to_disable">Nepavyko išjungti modulio: %s</string>
     <string name="selinux_status_permissive">Leistinas</string>
-    <string name="module_empty">Nėra įdiegtų modulių</string>
     <string name="module">Moduliai</string>
     <string name="reboot_userspace">Perkrovimas neišjungus</string>
     <string name="reboot_recovery">Perkrauti į atkūrimo rėžimą</string>
@@ -24,7 +23,6 @@
     <string name="reboot">Paleisti iš naujo</string>
     <string name="safe_mode">Saugus rėžimas</string>
     <string name="reboot_to_apply">Paleiskite iš naujo, kad įsigaliotų</string>
-    <string name="module_magisk_conflict">Moduliai yra išjungti, nes jie konfliktuoja su Magisk\'s!</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_learn_claudsu">Sužinokite apie LumiSU</string>
     <string name="home_click_to_learn_claudsu">Sužinokite, kaip įdiegti LumiSU ir naudoti modulius</string>
@@ -74,11 +72,9 @@
     <string name="failed_to_update_app_profile">Nepavyko atnaujinti programos profilio %s</string>
     <string name="settings_umount_modules_default_summary">Visuotinė numatytoji „Modulių atjungimo“ reikšmė programų profiliuose. Jei įjungta, ji pašalins visus sistemos modulio pakeitimus programoms, kurios neturi profilio.</string>
     <string name="module_changelog">Keitimų žurnalas</string>
-    <string name="home_lkm_update_available">Pasiekiama naujesnė integruoto LKM versija. Palieskite, kad atnaujintumėte.</string>
     <string name="home_lkm_custom">Pasirinktinis</string>
     <string name="require_manager_version">Reikia atnaujinti tvarkyklę.</string>
     <string name="require_kernel_version">Reikia atnaujinti branduolį. Palieskite, kad įdiegtumėte.</string>
-    <string name="require_kernel_version_gki">Reikia atnaujinti branduolį.</string>
     <string name="save_log">Saglabāt Žurnālus</string>
     <string name="settings_sucompat">Nukreipti su dvejetainį failą</string>
     <string name="settings_sucompat_summary">Nukreipti /system/bin/su į csud programoms, kurioms suteiktas Superuser leidimas programos profilyje; veiksminga tik naujiems procesams.</string>

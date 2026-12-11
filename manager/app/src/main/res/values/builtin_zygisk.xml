@@ -10,32 +10,12 @@
     <string name="builtin_zygisk_detail_root">Root implementation</string>
     <string name="builtin_zygisk_detail_abi">Device ABI</string>
     <string name="builtin_zygisk_module_companion">companion</string>
-    <string name="builtin_zygisk_summary">Built into LumiSU. No separate app or module.</string>
-    <string name="builtin_zygisk_source_version">Built-in Zygisk v2.5 · 64-bit</string>
     <string name="builtin_zygisk_compatibility">Use LSPlt</string>
     <string name="builtin_zygisk_compatibility_summary">Use LSPlt instead of ByteHook for compatible Zygisk Next extensions. Takes effect after a normal reboot.</string>
-    <string name="builtin_zygisk_loading">Reading the boot configuration…</string>
-    <string name="builtin_zygisk_saving">Saving…</string>
-    <string name="builtin_zygisk_unavailable">Requires a matching LumiSU kernel and userspace, started by normal boot.</string>
-    <string name="builtin_zygisk_conflict">Another Zygisk provider or root implementation was detected.</string>
     <string name="builtin_zygisk_conflict_detail">Zygisk Next or another provider module is installed, so the built-in engine stays off by design. Disable that module (and reboot) to use the built-in engine, or keep using the provider.</string>
-    <string name="builtin_zygisk_skipped">Not started in safe mode or late-load mode.</string>
-    <string name="builtin_zygisk_reboot">Saved for the next normal reboot.</string>
-    <string name="builtin_zygisk_failed_start">Enabled, but the boot monitor did not start.</string>
-    <string name="builtin_zygisk_monitor_ready">Boot monitor running; loader not yet reported.</string>
-    <string name="builtin_zygisk_loader_reported">The 64-bit Zygote loader reported ready.</string>
     <string name="builtin_zygisk_save_failed">Could not save the setting. Check the boot environment.</string>
 
-    <string name="builtin_zygisk_details">Built-in Zygisk details</string>
-    <string name="builtin_zygisk_details_summary">Engine, requested state, runtime status and daemon connection</string>
-    <string name="builtin_zygisk_detail_engine">Engine</string>
-    <string name="builtin_zygisk_detail_requested">Requested</string>
-    <string name="builtin_zygisk_detail_runtime">Runtime</string>
-    <string name="builtin_zygisk_detail_daemon">Configuration service</string>
-    <string name="builtin_zygisk_detail_on">Enabled</string>
-    <string name="builtin_zygisk_detail_off">Disabled</string>
     <string name="builtin_zygisk_detail_unknown">Unknown</string>
-    <string name="builtin_zygisk_detail_reachable">Reachable</string>
 
     <string name="builtin_zygisk_runtime_off">Not running</string>
     <string name="builtin_zygisk_runtime_pending">Waiting for the next normal boot</string>
@@ -63,7 +43,6 @@
     <string name="builtin_zygisk_section_boot">This boot</string>
     <string name="builtin_zygisk_section_idle">Installed but not loaded</string>
     <string name="builtin_zygisk_idle_hint">These modules ship a Zygisk payload but the engine did not list them. Either they have no target process on this device, or their own configuration is off.</string>
-    <string name="builtin_zygisk_idle_empty">Every installed Zygisk module is loaded.</string>
     <string name="builtin_zygisk_env_providers">Blocking provider modules</string>
     <string name="builtin_zygisk_env_magisk">Magisk present</string>
     <string name="builtin_zygisk_env_kernel">Kernel version</string>
@@ -79,6 +58,5 @@
     <string name="builtin_zygisk_value_yes">yes</string>
     <string name="builtin_zygisk_value_no">no</string>
     <string name="builtin_zygisk_value_none">none</string>
-    <string name="builtin_zygisk_value_unknown">not reported</string>
     <string name="builtin_zygisk_value_stale">This daemon predates the report; update csud by reopening the app.</string>
 </resources>

@@ -18,7 +18,6 @@
     <string name="superuser">مستخدم خارق</string>
     <string name="module_failed_to_enable">فشل في تمكين الوحدة %s</string>
     <string name="module_failed_to_disable">فشل تعطيل الإضافة : %s</string>
-    <string name="module_empty">لا توجد إضافات مثبتة</string>
     <string name="module">الإضافات</string>
     <string name="uninstall">إلغاء التثبيت</string>
     <string name="module_install">تثبيت الوحدة</string>
@@ -40,7 +39,6 @@
     <string name="send_log">إرسال السجلات</string>
     <string name="safe_mode">الوضع الآمن</string>
     <string name="reboot_to_apply">إعادة التشغيل لتطبيق التغييرات</string>
-    <string name="module_magisk_conflict">الوحدات غير متاحة بسبب تعارضها مع Magisk!</string>
     <string name="home_learn_claudsu">تعلم LumiSU</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">تعرف على كيفية تثبيت LumiSU واستخدام الإضافات</string>
@@ -73,11 +71,9 @@
     <string name="restart_app">إعادة تشغيل التطبيق</string>
     <string name="failed_to_update_sepolicy">فشل تحديث قواعد SELinux لـ %s</string>
     <string name="profile_name">اسم الملف الشخصي</string>
-    <string name="home_lkm_update_available">يتوفر إصدار أحدث من LKM المضمّن. اضغط للتحديث.</string>
     <string name="home_lkm_custom">مُخصّص</string>
     <string name="require_manager_version">يلزم تحديث المدير.</string>
     <string name="require_kernel_version">يلزم تحديث النواة. اضغط للتثبيت.</string>
-    <string name="require_kernel_version_gki">يلزم تحديث النواة.</string>
     <string name="module_changelog">سجل التغييرات</string>
     <string name="app_profile_template_import_success">تم الاستيراد بنجاح</string>
     <string name="app_profile_export_to_clipboard">تصدير إلى الحافظة</string>
@@ -126,7 +122,6 @@
     <string name="flashing">تركيب</string>
     <string name="flash_success">نجح التركيب</string>
     <string name="flash_failed">فشل التركيب</string>
-    <string name="selected_lkm">LKM المحددة: %s</string>
     <string name="settings_restore_stock_image_message">استعادة صورة المصنع المخزنة (في حالة وجود نسخة احتياطية)، والتي تُستخدم عادة قبل OTA؛ إذا كنت بحاجة إلى إلغاء تثبيت LumiSU، فيرجى استخدام \"إلغاء التثبيت الدائم\".</string>
     <string name="settings_uninstall_temporary_message">قم بإلغاء تثبيت LumiSU مؤقتًا، واستعد إلى حالته الأصلية بعد إعادة التشغيل التالية.</string>
     <string name="save_log">حفظ السجلات</string>

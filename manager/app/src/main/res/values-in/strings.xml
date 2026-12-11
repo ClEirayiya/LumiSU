@@ -36,7 +36,6 @@
     <string name="sulog_filter_daemon_restart">Muat ulang daemon</string>
     <string name="module_failed_to_enable">Gagal mengaktifkan modul: %s</string>
     <string name="module_failed_to_disable">Gagal menonaktifkan modul: %s</string>
-    <string name="module_empty">Tidak ada modul yang terpasang</string>
     <string name="module">Modul</string>
     <string name="module_install_prompt_with_name">Modul berikut akan dipasang: %1$s</string>
     <string name="module_sort_action_first">Urutkan (Aksi dahulu)</string>
@@ -93,12 +92,8 @@
     <string name="send_log">Kirim log</string>
     <string name="safe_mode">Mode aman</string>
     <string name="jailbreak_mode">Mode jailbreak</string>
-    <string name="home_jailbreak">Jailbreak</string>
-    <string name="jailbreak_timeout">Proses jailbreak mungkin gagal, harap periksa log</string>
-    <string name="jailbreak_reboot_warning">Anda sedang berada dalam mode jailbreak. Memulai ulang normal akan menghilangkan akses root, dan Anda harus melakukan jailbreak lagi setelah perangkat menyala. Tetap ingin mulai ulang?</string>
     <string name="safe_mode_module_disabled">Pemasangan modul dinonaktifkan pada mode aman</string>
     <string name="reboot_to_apply">Mulai ulang untuk menerapkan</string>
-    <string name="module_magisk_conflict">Modul tidak tersedia karena konflik dengan Magisk!</string>
     <string name="home_learn_claudsu">Pelajari LumiSU</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/id_ID/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">Pelajari cara memasang LumiSU dan menggunakan modul</string>
@@ -121,17 +116,14 @@
     <string name="profile_selinux_context">Konteks SELinux</string>
     <string name="profile_umount_modules">Umount modul</string>
     <string name="failed_to_update_app_profile">Gagal memperbarui profil aplikasi untuk %s</string>
-    <string name="home_lkm_update_available">Versi LKM bawaan yang lebih baru tersedia. Ketuk untuk memperbarui.</string>
     <string name="home_lkm_custom">Kustom</string>
     <string name="require_manager_version">Manajer perlu diperbarui</string>
     <string name="require_kernel_version">Kernel perlu diperbarui. Ketuk untuk memasang.</string>
-    <string name="require_kernel_version_gki">Kernel perlu diperbarui</string>
     <string name="settings_umount_modules_default">Umount modul secara bawaan</string>
     <string name="settings_umount_modules_default_summary">Nilai bawaan global untuk \"Umount modul\" pada profil aplikasi. Jika diaktifkan, fitur ini akan menghapus semua modifikasi modul pada sistem untuk aplikasi yang tidak memiliki profil yang ditetapkan.</string>
     <string name="profile_umount_modules_summary">Mengaktifkan opsi ini akan memungkinkan LumiSU untuk memulihkan berkas apa pun yang telah dimodifikasi oleh modul untuk aplikasi ini</string>
     <string name="profile_selinux_domain">Domain</string>
     <string name="profile_selinux_rules">Aturan</string>
-    <string name="recently_installed">Baru saja dipasang</string>
     <string name="module_update">Perbarui</string>
     <string name="module_downloading">Mengunduh modul: %s</string>
     <string name="module_start_downloading">Mulai mengunduh: %s</string>
@@ -211,7 +203,6 @@
     <string name="flashing">Memasang</string>
     <string name="flash_success">Pemasangan berhasil</string>
     <string name="flash_failed">Pemasangan gagal</string>
-    <string name="selected_lkm">LKM dipilih: %s</string>
     <string name="save_log">Simpan log</string>
     <string name="log_saved">Log disimpan</string>
     <string name="settings_sucompat">Perintah klasik SU</string>
@@ -297,8 +288,6 @@
     <string name="settings_enable_glass">Kaca cair</string>
     <string name="settings_enable_glass_summary">Aktifkan efek kaca cair (liquid glass) untuk bilah bawah mengambang</string>
     <string name="show_only_primary_user_apps">Hanya tampilkan aplikasi pengguna utama</string>
-    <string name="settings_auto_jailbreak">Jailbreak otomatis</string>
-    <string name="settings_auto_jailbreak_summary">Secara otomatis menggunakan Magica untuk meningkatkan hak akses ketika SELinux Permissive terdeteksi saat boot. Membutuhkan pemberian izin mulai otomatis ke aplikasi ini.</string>
     <string name="settings_soft_reboot">Mulai ulang lunak</string>
     <string name="settings_soft_reboot_summary">Gunakan mulai ulang lunak alih-alih mulai ulang normal saat memasang, memperbarui, atau mengaktifkan/menonaktifkan modul.</string>
     <string name="allow_shell">Selalu berikan izin akses root ke Shell</string>
@@ -321,11 +310,6 @@
     <string name="settings_shell_su_adb_only">Batasi root shell untuk ADB</string>
     <string name="settings_shell_su_adb_only_summary">Pemeriksaan tambahan saat shell diberi hak akses root: hanya proses yang dipicu oleh adbd atau proses root LumiSU (mis. modul ADB) yang dapat menggunakannya, guna mencegah aplikasi yang memperoleh hak akses shell melakukan peningkatan hak akses ke root.</string>
     <string name="menu_sort">Urutkan</string>
-    <string name="sort_by_name">Nama aplikasi</string>
-    <string name="sort_by_package_name">Nama paket</string>
-    <string name="sort_by_install_time">Waktu pemasangan</string>
-    <string name="sort_by_update_time">Waktu pembaruan</string>
-    <string name="sort_reverse">Terbalik</string>
     <string name="profile_flags_desc_no_new_privs">Mencegah peningkatan hak akses lebih lanjut melalui LumiSU dalam konteks profil root ini</string>
     <string name="module_shortcut_copy_scheme">Salin skema URL</string>
     <string name="module_shortcut_scheme_copied">Skema URL disalin</string>

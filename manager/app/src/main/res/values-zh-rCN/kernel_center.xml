@@ -32,7 +32,6 @@
     <string name="kernel_center_status_unknown">没有回应</string>
     <string name="kernel_center_debug_summary">隐藏开发者选项入口：system_server 启动前改一次，开机完成后再通过 provider 纠正一次。</string>
     <string name="kernel_center_hide_developer_summary">每次开机后都让开发者选项界面保持隐藏。</string>
-    <string name="kernel_center_hide_adb_summary">旧标志位。USB 调试本身不会再被关掉。</string>
     <string name="kernel_center_debug_notice">USB 调试保持可用：关掉它会让手机重启后连不上电脑，只能重新刷机才能救回来。</string>
     <string name="kernel_center_nomount">NoMount</string>
     <string name="kernel_center_nomount_loaded">运行中 %1$s</string>

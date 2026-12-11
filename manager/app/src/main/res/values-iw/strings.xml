@@ -10,7 +10,6 @@
     <string name="selinux_status_disabled">מושבת</string>
     <string name="home_support_title">תמכו בנו</string>
     <string name="profile_namespace_inherited">ירושה</string>
-    <string name="module_magisk_conflict">מודולים מושבתים מכיוון שהם מתנגשים עם זה של Magisk!</string>
     <string name="module_changelog">יומן שינויים</string>
     <string name="selinux_status_permissive">התרים</string>
     <string name="reboot_download">הפעלה מחדש למצב הורדה</string>
@@ -31,11 +30,9 @@
     <string name="profile_default">ברירת מחדל</string>
     <string name="launch_app">להשיק</string>
     <string name="safe_mode">מצב בטוח</string>
-    <string name="home_lkm_update_available">גרסה חדשה יותר של ה-LKM המובנה זמינה. הקש כדי לעדכן.</string>
     <string name="home_lkm_custom">מותאם אישית</string>
     <string name="require_manager_version">יש לעדכן את המנהל.</string>
     <string name="require_kernel_version">יש לעדכן את הליבה. הקש כדי להתקין.</string>
-    <string name="require_kernel_version_gki">יש לעדכן את הליבה.</string>
     <string name="reboot_recovery">הפעלה מחדש לריקברי</string>
     <string name="reboot_userspace">רך Reboot</string>
     <string name="profile_name">שם פרופיל</string>
@@ -68,7 +65,6 @@
     <string name="settings">הגדרות</string>
     <string name="home_working">עובד</string>
     <string name="module_failed_to_disable">השבתת מודל %s נכשלה:</string>
-    <string name="module_empty">אין מודלים מותקנים</string>
     <string name="install">להתקין</string>
     <string name="home_kernel">Kernel</string>
     <string name="home_not_installed">לא מותקן</string>

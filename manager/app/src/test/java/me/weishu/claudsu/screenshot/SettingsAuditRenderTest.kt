@@ -1,7 +1,5 @@
 package me.weishu.claudsu.screenshot
 
-import android.app.Application
-import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,15 +8,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import me.weishu.claudsu.ui.LocalUiMode
-import me.weishu.claudsu.LumiSUApplication
 import me.weishu.claudsu.ui.UiMode
 import me.weishu.claudsu.ui.screen.colorpalette.ColorPaletteScreenActions
-import me.weishu.claudsu.ui.screen.colorpalette.ColorPaletteScreenMaterial
 import me.weishu.claudsu.ui.screen.colorpalette.ColorPaletteUiState
 import me.weishu.claudsu.ui.workspace.WorkspaceAppearance
 import me.weishu.claudsu.ui.UiSkin
@@ -320,7 +315,6 @@ class SettingsAuditRenderTest : RenderTestBase(widthDp = 424, heightDp = HEIGHT_
                 uiMode = mode,
                 skin = skin,
             ) {
-                installApplicationIfNeeded()
                 content()
             }
         }
@@ -343,35 +337,6 @@ class SettingsAuditRenderTest : RenderTestBase(widthDp = 424, heightDp = HEIGHT_
         check2(transparent == 0) { "$name leaves $transparent transparent samples: the page background is not opaque" }
     }
 
-
-    /**
-     * Some pages read the application singleton (`csuApp`) for their preferences, which does not
-     * exist in a JVM snapshot. The page therefore cannot be rendered at all unless the singleton
-     * is installed first, so the harness attaches a real [LumiSUApplication] to the snapshot
-     * context. This is test scaffolding, not production behaviour: the coupling itself is
-     * reported as a defect because it makes every screen that uses `AtelierControls` unrenderable
-     * outside a running app.
-     */
-    @Composable
-    private fun installApplicationIfNeeded() {
-        if (applicationInstalled) return
-        val context = LocalContext.current
-        runCatching {
-            val application = LumiSUApplication()
-            val attach = Application::class.java.getDeclaredMethod("attach", Context::class.java)
-            attach.isAccessible = true
-            attach.invoke(application, context)
-            // The singleton is a top-level `lateinit var` with a private setter, so the static
-            // backing field of the file class is the only writable handle.
-            val holder = Class.forName("me.weishu.claudsu.LumiSUApplicationKt")
-            val field = holder.getDeclaredField("csuApp")
-            field.isAccessible = true
-            field.set(null, application)
-        }.onSuccess { applicationInstalled = true }
-            .onFailure { metrics.appendLine("  application install failed: ${it::class.java.name}: ${it.message} / ${(it as? java.lang.reflect.InvocationTargetException)?.targetException}") }
-    }
-
-    private var applicationInstalled = false
 
     private val paletteActions = ColorPaletteScreenActions(
         onBack = {},
@@ -408,7 +373,7 @@ class SettingsAuditRenderTest : RenderTestBase(widthDp = 424, heightDp = HEIGHT_
                 for (dark in listOf(true, false)) {
                     val name = "palette_${skin.name.lowercase()}_${if (dark) "dark" else "light"}_w$width"
                     renderPlain(name, width, mode, skin, dark) {
-                        ColorPaletteScreenMaterial(state = paletteState(dark), actions = paletteActions)
+                        WorkspaceAppearance(state = paletteState(dark), actions = paletteActions)
                     }
                 }
             }

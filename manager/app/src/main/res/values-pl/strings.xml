@@ -18,7 +18,6 @@
     <string name="superuser">Superużytkownik</string>
     <string name="module_failed_to_enable">Nie udało się włączyć modułu: %s</string>
     <string name="module_failed_to_disable">Nie udało się wyłączyć modułu: %s</string>
-    <string name="module_empty">Brak zainstalowanych modułów</string>
     <string name="module">Moduły</string>
     <string name="uninstall">Odinstaluj</string>
     <string name="module_install">Instaluj</string>
@@ -40,7 +39,6 @@
     <string name="send_log">Wyślij logi</string>
     <string name="safe_mode">Tryb bezpieczny</string>
     <string name="reboot_to_apply">Uruchom ponownie, aby zastosować zmiany</string>
-    <string name="module_magisk_conflict">Moduły są niedostępne z powodu konfliktu z Magiskiem!</string>
     <string name="home_learn_claudsu">Poznaj LumiSU</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">Dowiedz się jak zainstalować LumiSU i jak korzystać z modułów.</string>
@@ -74,11 +72,9 @@
     <string name="force_stop_app">Wymuś zatrzymanie</string>
     <string name="restart_app">Restartuj</string>
     <string name="failed_to_update_sepolicy">Nie udało się zaktualizować reguł SELinux dla %s</string>
-    <string name="home_lkm_update_available">Dostępna jest nowsza wersja wbudowanego LKM. Kliknij, aby zaktualizować.</string>
     <string name="home_lkm_custom">Własny</string>
     <string name="require_manager_version">Wymagana jest aktualizacja menedżera.</string>
     <string name="require_kernel_version">Wymagana jest aktualizacja jądra. Kliknij, aby zainstalować.</string>
-    <string name="require_kernel_version_gki">Wymagana jest aktualizacja jądra.</string>
     <string name="module_changelog">Dziennik zmian</string>
     <string name="enable_web_debugging">Debugowanie WebView</string>
     <string name="enable_web_debugging_summary">Może być użyte do debugowania WebUI. Włącz tylko w razie potrzeby.</string>
@@ -129,7 +125,6 @@
     <string name="flashing">Flashowanie</string>
     <string name="flash_success">Flashowanie ukończone pomyślnie</string>
     <string name="flash_failed">Flashowanie nieudane</string>
-    <string name="selected_lkm">Wybrano LKM: %s</string>
     <string name="save_log">Zapisz dzienniki</string>
     <string name="action">Akcja</string>
     <string name="log_saved">Dzienniki zapisane</string>

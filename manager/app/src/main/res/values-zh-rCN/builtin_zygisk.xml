@@ -10,32 +10,12 @@
     <string name="builtin_zygisk_detail_root">root 实现</string>
     <string name="builtin_zygisk_detail_abi">设备 ABI</string>
     <string name="builtin_zygisk_module_companion">伴生</string>
-    <string name="builtin_zygisk_summary">内置于 LumiSU，无需额外应用或模块。</string>
-    <string name="builtin_zygisk_source_version">内置 Zygisk v2.5 · 64 位</string>
     <string name="builtin_zygisk_compatibility">使用 LSPlt</string>
     <string name="builtin_zygisk_compatibility_summary">为兼容的 Zygisk Next 扩展使用 LSPlt 而不是 ByteHook，正常重启后生效。</string>
-    <string name="builtin_zygisk_loading">正在读取启动配置…</string>
-    <string name="builtin_zygisk_saving">正在保存…</string>
-    <string name="builtin_zygisk_unavailable">需要匹配的 LumiSU 内核和用户空间，并正常启动设备。</string>
-    <string name="builtin_zygisk_conflict">检测到其他 Zygisk 实现或 Root 环境。</string>
     <string name="builtin_zygisk_conflict_detail">已安装 Zygisk Next 或其他提供者模块，内置引擎按设计保持关闭。想用内置引擎，请先停用该模块并重启；否则继续使用该提供者即可。</string>
-    <string name="builtin_zygisk_skipped">安全模式或临时加载模式下不启动。</string>
-    <string name="builtin_zygisk_reboot">设置已保存，正常重启后生效。</string>
-    <string name="builtin_zygisk_failed_start">已设为开启，但本次启动的监控进程未就绪。</string>
-    <string name="builtin_zygisk_monitor_ready">监控进程已就绪，尚未收到加载器状态。</string>
-    <string name="builtin_zygisk_loader_reported">64 位 Zygote 加载器已报告就绪。</string>
     <string name="builtin_zygisk_save_failed">保存失败，请检查当前启动环境。</string>
 
-    <string name="builtin_zygisk_details">内置 Zygisk 详情</string>
-    <string name="builtin_zygisk_details_summary">查看引擎、请求状态、运行状态与守护进程连接</string>
-    <string name="builtin_zygisk_detail_engine">引擎</string>
-    <string name="builtin_zygisk_detail_requested">请求状态</string>
-    <string name="builtin_zygisk_detail_runtime">运行状态</string>
-    <string name="builtin_zygisk_detail_daemon">配置服务</string>
-    <string name="builtin_zygisk_detail_on">已开启</string>
-    <string name="builtin_zygisk_detail_off">已关闭</string>
     <string name="builtin_zygisk_detail_unknown">未知</string>
-    <string name="builtin_zygisk_detail_reachable">可连接</string>
 
     <string name="builtin_zygisk_runtime_off">未运行</string>
     <string name="builtin_zygisk_runtime_pending">等待下次正常重启</string>
@@ -63,7 +43,6 @@
     <string name="builtin_zygisk_section_boot">本次开机</string>
     <string name="builtin_zygisk_section_idle">已安装但未加载</string>
     <string name="builtin_zygisk_idle_hint">这些模块带有 Zygisk 载荷，但引擎没有把它们列出来。要么本机没有它们要注入的目标进程，要么它们自己的配置是关的。</string>
-    <string name="builtin_zygisk_idle_empty">所有已安装的 Zygisk 模块都已加载。</string>
     <string name="builtin_zygisk_env_providers">抢占的提供者模块</string>
     <string name="builtin_zygisk_env_magisk">存在 Magisk</string>
     <string name="builtin_zygisk_env_kernel">内核版本</string>
@@ -79,6 +58,5 @@
     <string name="builtin_zygisk_value_yes">是</string>
     <string name="builtin_zygisk_value_no">否</string>
     <string name="builtin_zygisk_value_none">无</string>
-    <string name="builtin_zygisk_value_unknown">未报告</string>
     <string name="builtin_zygisk_value_stale">这个守护进程还不认识这份报告；重新打开应用即可更新 csud。</string>
 </resources>

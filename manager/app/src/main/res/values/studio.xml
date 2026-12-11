@@ -1,9 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="studio_interface">Interface architecture</string>
-    <string name="studio_interface_hint">Workspace: top tabs and reading cards. Studio: command dock, console dashboard and compact panels. Palettes are independent.</string>
-    <string name="studio_runtime_title">CURRENT SESSION</string>
-    <string name="studio_shortcuts">Quick commands</string>
 
     <!-- The console readout that replaces two sentences about the payload. -->
     <string name="studio_payload_ahead">payload ahead of the running module</string>

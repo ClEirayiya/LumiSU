@@ -19,7 +19,6 @@
     <string name="superuser">Superusuario</string>
     <string name="module_failed_to_enable">Error al activar el módulo: %s</string>
     <string name="module_failed_to_disable">Error al desactivar el módulo: %s</string>
-    <string name="module_empty">Ningún módulo instalado</string>
     <string name="module">Módulo</string>
     <string name="uninstall">Desinstalar</string>
     <string name="module_install">Instalar</string>
@@ -41,7 +40,6 @@
     <string name="send_log">Enviar registros</string>
     <string name="safe_mode">Modo seguro</string>
     <string name="reboot_to_apply">Reinicia para aplicar cambios</string>
-    <string name="module_magisk_conflict">¡Los módulos no están disponibles debido a un conflicto con Magisk!</string>
     <string name="home_learn_claudsu">Aprende LumiSU</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">Aprende a instalar LumiSU y a utilizar módulos</string>
@@ -75,11 +73,9 @@
     <string name="force_stop_app">Forzar detención</string>
     <string name="restart_app">Reiniciar</string>
     <string name="failed_to_update_sepolicy">Error al actualizar las reglas SELinux para: %s</string>
-    <string name="home_lkm_update_available">Hay disponible una versión más reciente del LKM incluido. Toca para actualizar.</string>
     <string name="home_lkm_custom">Personalizado</string>
     <string name="require_manager_version">Se requiere actualizar el gestor.</string>
     <string name="require_kernel_version">Se requiere actualizar el kernel. Toca para instalar.</string>
-    <string name="require_kernel_version_gki">Se requiere actualizar el kernel.</string>
     <string name="module_changelog">Registro de cambios</string>
     <string name="app_profile_template_import_success">Importado con éxito</string>
     <string name="app_profile_export_to_clipboard">Exportar al portapapeles</string>
@@ -110,7 +106,6 @@
     <string name="settings_uninstall">Desinstalar</string>
     <string name="settings_restore_stock_image">Restaurar imagen de archivo</string>
     <string name="settings_uninstall_temporary_message">Desinstalar temporalmente LumiSU, restaurar al estado original tras el siguiente reinicio.</string>
-    <string name="selected_lkm">LKM seleccionado: %s</string>
     <string name="flash_failed">Flash falló</string>
     <string name="flash_success">Éxito de Flash</string>
     <string name="grant_root_failed">¡No se ha podido conceder el acceso root!</string>

@@ -14,7 +14,6 @@
     <string name="home_unsupported_reason">Sinusuportahan lamang ng LumiSU ang mga GKI na kernel.</string>
     <string name="module_failed_to_enable">Nabigong paganahin ang module: %s</string>
     <string name="module_failed_to_disable">Nabigong i-disable ang module: %s</string>
-    <string name="module_empty">Walang naka-install na modyul</string>
     <string name="module">Modyul</string>
     <string name="module_install">I-install</string>
     <string name="install">I-install</string>
@@ -30,7 +29,6 @@
     <string name="show_system_apps">Ipakita ang mga application ng system</string>
     <string name="send_log">Ipadala ang mga log</string>
     <string name="reboot_to_apply">I-reboot para umepekto</string>
-    <string name="module_magisk_conflict">Hindi magagamit ang mga module dahil sa isang salungatan sa Magisk!</string>
     <string name="home_learn_claudsu">Alamin ang LumiSU</string>
     <string name="home_click_to_learn_claudsu">Matuto kung paano i-install ang LumiSU at gumamit ng mga module</string>
     <string name="home_support_title">Suportahan Kami</string>
@@ -43,11 +41,9 @@
     <string name="profile_selinux_context">Konteksto ng SELinux</string>
     <string name="profile_umount_modules">I-unmount ang mga module</string>
     <string name="failed_to_update_app_profile">Nabigong i-update ang App Profile para sa %s</string>
-    <string name="home_lkm_update_available">May available na mas bagong naka-bundle na LKM. I-tap para mag-update.</string>
     <string name="home_lkm_custom">Pasadya</string>
     <string name="require_manager_version">Kailangang i-update ang manager.</string>
     <string name="require_kernel_version">Kailangang i-update ang kernel. I-tap para i-install.</string>
-    <string name="require_kernel_version_gki">Kailangang i-update ang kernel.</string>
     <string name="profile_umount_modules_summary">Ang pag-enable sa opsyong ito ay magbibigay-daan sa LumiSU na ibalik ang anumang binagong file ng mga module para sa app na ito.</string>
     <string name="profile_selinux_rules">Mga Tuntunin</string>
     <string name="module_downloading">Nagda-download ng modyul: %s</string>
@@ -133,7 +129,6 @@
     <string name="flashing">Nagfa-flash</string>
     <string name="flash_success">Matagumpay ang pag-flash</string>
     <string name="flash_failed">Nabigo ang pag-flash</string>
-    <string name="selected_lkm">Piniling LKM: %s</string>
     <string name="log_saved">Nai-save ang mga log</string>
     <string name="settings_sucompat">Klasikong su command</string>
     <string name="settings_sucompat_summary">Payagan ang root access gamit ang /system/bin/su, sa mga bagong proseso.</string>

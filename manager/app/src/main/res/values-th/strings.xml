@@ -20,7 +20,6 @@
     <string name="superuser">สิทธิ์ผู้ใช้ขั้นสูง</string>
     <string name="module_failed_to_enable">ล้มเหลวในการเปิดใช้งานโมดูล %s</string>
     <string name="module_failed_to_disable">ล้มเหลวในการปิดใช้งานโมดูล: %s</string>
-    <string name="module_empty">ไม่มีโมดูลที่ติดตั้ง</string>
     <string name="module">โมดูล</string>
     <string name="uninstall">ถอนการติดตั้ง</string>
     <string name="settings">ตั้งค่า</string>
@@ -40,7 +39,6 @@
     <string name="send_log">ส่ง logs</string>
     <string name="safe_mode">โหมดปลอดภัย</string>
     <string name="reboot_to_apply">รีบูตเพื่อให้มีผล</string>
-    <string name="module_magisk_conflict">โมดูลไม่สามารถใช้งานได้ เนื่องจากขัดแย้งกับ Magisk!</string>
     <string name="home_learn_claudsu">เรียนรู้เกี่ยวกับ LumiSU</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">เรียนรู้วิธีการติดตั้ง LumiSU และวิธีใช้งานโมดูลต่าง ๆ</string>
@@ -73,11 +71,9 @@
     <string name="settings_umount_modules_default_summary">หากเปิดใช้งานค่าเริ่มต้นโดยทั่วไปสำหรับ \"Umount โมดูล\" ในโปรไฟล์แอป จะเป็นการลบการแก้ไขโมดูลทั้งหมดในระบบสำหรับแอปพลิเคชันที่ไม่มีการตั้งค่าโปรไฟล์</string>
     <string name="launch_app">เปิด</string>
     <string name="failed_to_update_sepolicy">ไม่สามารถอัปเดตกฎ SElinux สำหรับ %s</string>
-    <string name="home_lkm_update_available">มี LKM ในตัวเวอร์ชันใหม่กว่า แตะเพื่ออัปเดต</string>
     <string name="home_lkm_custom">กำหนดเอง</string>
     <string name="require_manager_version">จำเป็นต้องอัปเดตตัวจัดการ</string>
     <string name="require_kernel_version">จำเป็นต้องอัปเดตเคอร์เนล แตะเพื่อติดตั้ง</string>
-    <string name="require_kernel_version_gki">จำเป็นต้องอัปเดตเคอร์เนล</string>
     <string name="module_changelog">บันทึกการเปลี่ยนแปลง</string>
     <string name="app_profile_template_import_success">นำเข้าเสร็จสิ้น</string>
     <string name="app_profile_export_to_clipboard">ส่งออกไปยังคลิปบอร์ด</string>
@@ -124,7 +120,6 @@
     <string name="flashing">กำลังแฟลช</string>
     <string name="flash_success">แฟลชสำเร็จ</string>
     <string name="flash_failed">แฟลชล้มเหลว</string>
-    <string name="selected_lkm">เลือก LKM: %s</string>
     <string name="settings_uninstall">ถอนการติดตั้ง</string>
     <string name="settings_uninstall_temporary">ถอนการติดตั้งชั่วคราว</string>
     <string name="settings_uninstall_permanent_message">การถอนการติดตั้ง LumiSU (การรูทและโมดูลทั้งหมด) อย่างสมบูรณ์</string>

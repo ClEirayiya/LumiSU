@@ -24,7 +24,6 @@
     <string name="selinux_status_unknown">Nezināms</string>
     <string name="superuser">Superlietotājs</string>
     <string name="module_failed_to_disable">Neizdevās atspējot moduli: %s</string>
-    <string name="module_empty">Nav uzstādīts neviens modulis</string>
     <string name="module">Moduļi</string>
     <string name="uninstall">Noņemt</string>
     <string name="install">Uzstādīšana</string>
@@ -88,15 +87,12 @@
     <string name="module_uninstall_confirm">Vai tiešām vēlaties noņemt %s moduli?</string>
     <string name="module_version">Versija</string>
     <string name="safe_mode">Drošais režīms</string>
-    <string name="module_magisk_conflict">Moduļi nav pieejami dēļ konflikta ar Magisk!</string>
     <string name="home_support_content">LumiSU ir un vienmēr būs bezmaksas un atvērtā koda. Tomēr jūs varat parādīt mums, ka jums rūp, veicot ziedojumu.</string>
     <string name="profile_groups">Grupas</string>
     <string name="profile_namespace_global">Globāli</string>
-    <string name="home_lkm_update_available">Pieejama jaunāka iebūvētā LKM versija. Pieskarieties, lai atjauninātu.</string>
     <string name="home_lkm_custom">Pielāgots</string>
     <string name="require_manager_version">Nepieciešams pārvaldnieka atjauninājums.</string>
     <string name="require_kernel_version">Nepieciešams kodola atjauninājums. Pieskarieties, lai instalētu.</string>
-    <string name="require_kernel_version_gki">Nepieciešams kodola atjauninājums.</string>
     <string name="enable_web_debugging">Iespējot WebView atkļūdošanu</string>
     <string name="select_file_tip">Ieteicams %1$s nodalījuma attēls</string>
     <string name="install_next">Nākamais</string>
@@ -118,7 +114,6 @@
     <string name="settings_uninstall_temporary_message">Īslaicīgi atinstalēt LumiSU, pēc nākamās restartēšanas atjaunot sākotnējo stāvokli.</string>
     <string name="settings_uninstall_permanent_message">LumiSU (saknes un visu moduļu) pilnīga atinstalēšana.</string>
     <string name="settings_restore_stock_image_message">Atjaunojot rūpnīcas attēlu (ja ir dublējums), ko parasti izmanto pirms OTA; ja nepieciešams atinstalēt LumiSU, lūdzu, izmantojiet \"Neatgriezeniski atinstalēt\".</string>
-    <string name="selected_lkm">Izvēlētais lkm: %s</string>
     <string name="grant_root_failed">Neizdevās piešķirt sakni!</string>
     <string name="open">Atvērt</string>
     <string name="settings_check_update">Pārbaudīt atjauninājumus</string>

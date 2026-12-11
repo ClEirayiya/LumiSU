@@ -11,7 +11,6 @@
     <string name="ws_payload_newer">The kernel module bundled with this app is newer than the one running. The LKM needs updating: re-patch the image and flash it.</string>
     <string name="ws_review">Review</string>
     <string name="ws_runtime">Runtime</string>
-    <string name="ws_separate_versions">Manager ≠ kernel</string>
     <string name="ws_running_kernel">Running kernel module</string>
     <string name="ws_embedded_payload">Embedded kernel payload</string>
     <string name="ws_update_available">New payload available</string>

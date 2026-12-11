@@ -18,7 +18,6 @@
     <string name="superuser">SuperUsuário</string>
     <string name="module_failed_to_enable">Não foi possível ativar o módulo %s</string>
     <string name="module_failed_to_disable">Não foi possível desativar o módulo %s</string>
-    <string name="module_empty">Nenhum módulo instalado</string>
     <string name="module">Módulo</string>
     <string name="uninstall">Desinstalar</string>
     <string name="module_install">Instalar</string>
@@ -40,7 +39,6 @@
     <string name="send_log">Reportar registros</string>
     <string name="safe_mode">Modo de segurança</string>
     <string name="reboot_to_apply">Reinicie para entrar em vigor</string>
-    <string name="module_magisk_conflict">Os módulos estão indisponíveis devido a um conflito com Magisk!</string>
     <string name="home_learn_claudsu">Saiba mais sobre o LumiSU</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/pt_BR/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">Saiba como instalar o LumiSU e usar os módulos</string>
@@ -74,11 +72,9 @@
     <string name="force_stop_app">Forçar parada</string>
     <string name="restart_app">Reiniciar</string>
     <string name="failed_to_update_sepolicy">Falha ao atualizar as regras do SELinux para %s</string>
-    <string name="home_lkm_update_available">Uma versão mais recente do LKM integrado está disponível. Toque para atualizar.</string>
     <string name="home_lkm_custom">Personalizado</string>
     <string name="require_manager_version">É necessário atualizar o gerenciador.</string>
     <string name="require_kernel_version">É necessário atualizar o kernel. Toque para instalar.</string>
-    <string name="require_kernel_version_gki">É necessário atualizar o kernel.</string>
     <string name="module_changelog">Registro de alterações</string>
     <string name="app_profile_template_import_success">Importado com sucesso</string>
     <string name="app_profile_export_to_clipboard">Exportar para a área de transferência</string>
@@ -126,7 +122,6 @@
     <string name="settings_restore_stock_image_message">Restaure a imagem de fábrica (se existir um backup), geralmente usada antes do OTA. Se você precisar desinstalar o LumiSU, use \"Desinstalar permanentemente\".</string>
     <string name="settings_uninstall_temporary_message">Desinstale temporariamente o LumiSU e restaure ao estado original após a próxima reinicialização.</string>
     <string name="settings_uninstall_permanent_message">Desinstale o LumiSU (root e todos os módulos) completamente e permanentemente.</string>
-    <string name="selected_lkm">LKM selecionado: %s</string>
     <string name="flash_failed">Flash falhou</string>
     <string name="flashing">Flashando</string>
     <string name="flash_success">Flash bem-sucedido</string>

@@ -11,7 +11,6 @@
     <string name="superuser">Superbruger</string>
     <string name="selinux_status_enforcing">Håndhævende</string>
     <string name="module_failed_to_disable">Deaktivering af modul fejlede: %s</string>
-    <string name="module_empty">Intet modul installeret</string>
     <string name="uninstall">Afinstaller</string>
     <string name="module_install">Installer</string>
     <string name="install">Installer</string>
@@ -62,7 +61,6 @@
     <string name="reboot_bootloader">Genstart til Bootloader</string>
     <string name="module_version">Version</string>
     <string name="show_system_apps">Vis system-apps</string>
-    <string name="module_magisk_conflict">Moduler er utilgængelige på grund af en konflikt med Magisk!</string>
     <string name="home_support_title">Støt Os</string>
     <string name="home_support_content">LumiSU er, og vil altid være, gratis og åben kildekode. Du kan dog vise os, at du holder af os, ved at give en donation.</string>
     <string name="profile_custom">Brugerdefineret</string>
@@ -73,11 +71,9 @@
     <string name="profile_selinux_domain">Domæne</string>
     <string name="profile_selinux_rules">Regler</string>
     <string name="restart_app">Genstart</string>
-    <string name="home_lkm_update_available">En nyere version af den medfølgende LKM er tilgængelig. Tryk for at opdatere.</string>
     <string name="home_lkm_custom">Brugerdefineret</string>
     <string name="require_manager_version">Manageropdatering påkrævet.</string>
     <string name="require_kernel_version">Kernelopdatering påkrævet. Tryk for at installere.</string>
-    <string name="require_kernel_version_gki">Kernelopdatering påkrævet.</string>
     <string name="save_log">Gem logs</string>
     <string name="module_install_prompt_with_name">Følgende moduler installeres: %1$s</string>
     <string name="module_sort_action_first">Sorter (Handling først)</string>
@@ -133,7 +129,6 @@
     <string name="flashing">Flashing</string>
     <string name="flash_success">Flash-succes</string>
     <string name="flash_failed">Flash mislykkedes</string>
-    <string name="selected_lkm">Valgt LKM: %s</string>
     <string name="log_saved">Logs gemt</string>
     <string name="settings_module_check_update">Søg efter modulopdateringer</string>
     <string name="install_upload_lkm_file">Brug lokal KLM-fil</string>

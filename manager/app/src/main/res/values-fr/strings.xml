@@ -11,7 +11,6 @@
     <string name="selinux_status_permissive">Permissif (permissive)</string>
     <string name="selinux_status_unknown">Inconnu</string>
     <string name="superuser">Super-utilisateur</string>
-    <string name="module_empty">Aucun module installé</string>
     <string name="home">Accueil</string>
     <string name="home_click_to_install">Appuyez pour installer</string>
     <string name="home_unsupported">Non pris en charge</string>
@@ -41,7 +40,6 @@
     <string name="safe_mode">Mode sans échec</string>
     <string name="send_log">Envoyer les journaux</string>
     <string name="reboot_to_apply">Redémarrez pour appliquer les modifications</string>
-    <string name="module_magisk_conflict">Les modules sont indisponibles en raison d\'un conflit avec Magisk !</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_support_title">Soutenez-nous</string>
     <string name="home_click_to_learn_claudsu">Découvrez comment installer LumiSU et utiliser les modules.</string>
@@ -73,11 +71,9 @@
     <string name="force_stop_app">Forcer l\'arrêt</string>
     <string name="restart_app">Relancer l\'application</string>
     <string name="failed_to_update_sepolicy">Échec de la mise à jour des règles SELinux pour %s</string>
-    <string name="home_lkm_update_available">Une version plus récente du LKM intégré est disponible. Appuyez pour mettre à jour.</string>
     <string name="home_lkm_custom">Personnalisé</string>
     <string name="require_manager_version">Mise à jour du gestionnaire requise.</string>
     <string name="require_kernel_version">Mise à jour du noyau requise. Appuyez pour installer.</string>
-    <string name="require_kernel_version_gki">Mise à jour du noyau requise.</string>
     <string name="app_profile_template_import_success">Importation réussie</string>
     <string name="app_profile_export_to_clipboard">Exporter vers le presse-papiers</string>
     <string name="app_profile_template_export_empty">Impossible de trouver un modèle local à exporter !</string>
@@ -124,7 +120,6 @@
     <string name="flashing">Flash en cours</string>
     <string name="flash_success">Flash réussi</string>
     <string name="flash_failed">Échec du flash</string>
-    <string name="selected_lkm">LKM sélectionné : %s</string>
     <string name="settings_uninstall_permanent_message">Désinstallation complète et permanente de LumiSU (root et tous les modules).</string>
     <string name="settings_uninstall_temporary_message">Désinstaller temporairement LumiSU, et rétablir l\'état original au redémarrage suivant.</string>
     <string name="save_log">Enregistrer les journaux</string>
@@ -209,8 +204,6 @@
     <string name="color_amber">Ambre</string>
     <string name="reboot_soft">Redémarrage logiciel</string>
     <string name="jailbreak_mode">Mode Jailbreak</string>
-    <string name="home_jailbreak">Jailbreak</string>
-    <string name="jailbreak_timeout">Le jailbreak a peut-être échoué, consultez les journaux</string>
     <string name="settings_enable_predictive_back">Geste de retour prédictif</string>
     <string name="settings_enable_predictive_back_summary">Activez la prise en charge du geste de retour prédictif.</string>
     <string name="home_pr_build_warning">Ceci est une version de débogage issue d\'une PR. Ne l\'utilisez PAS en production !</string>
@@ -231,8 +224,6 @@
     <string name="settings_enable_glass">Liquid Glass</string>
     <string name="settings_enable_glass_summary">Activez l\'effet Liquid Glass pour la barre inférieure flottante</string>
     <string name="show_only_primary_user_apps">Afficher seulement les applis de l\'utilisateur principal</string>
-    <string name="settings_auto_jailbreak">Jailbreak automatique</string>
-    <string name="settings_auto_jailbreak_summary">Utilisez automatiquement Magica pour l\'élévation de privilèges lorsque SELinux permissif est détecté au démarrage de l\'appareil. L\'autorisation de démarrage automatique devra être accordé à cette application.</string>
     <string name="allow_shell">Toujours accorder l\'accès root à Shell</string>
     <string name="allow_shell_summary">Autorisez toujours adb shell à appeler su. N\'activez cette option qu\'en cas de nécessité absolue.</string>
     <string name="enable_adb">Forcer l\'activation d\'adb au boot</string>

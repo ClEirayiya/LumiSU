@@ -18,7 +18,6 @@
     <string name="superuser">Суперкористувач</string>
     <string name="module_failed_to_enable">Не вдалося ввімкнути модуль: %s</string>
     <string name="module_failed_to_disable">Не вдалося вимкнути модуль: %s</string>
-    <string name="module_empty">Модуль не встановлено</string>
     <string name="module">Модулі</string>
     <string name="uninstall">Видалити</string>
     <string name="module_install">Встановити</string>
@@ -40,7 +39,6 @@
     <string name="send_log">Надіслати журнали</string>
     <string name="safe_mode">Безпечний режим</string>
     <string name="reboot_to_apply">Перезавантажте, щоб застосувати</string>
-    <string name="module_magisk_conflict">Модулі недоступні через конфлікт з Magisk!</string>
     <string name="home_learn_claudsu">Дізнайтеся про LumiSU</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">Дізнайтеся, як інсталювати LumiSU і використовувати модулі.</string>
@@ -75,11 +73,9 @@
     <string name="new_version_available">Доступна нова версія %s, натисніть, щоб оновити!</string>
     <string name="failed_to_update_sepolicy">Не вдалося оновити правила SELinux для %s</string>
     <string name="module_changelog">Журнал змін</string>
-    <string name="home_lkm_update_available">Доступна новіша версія вбудованого LKM. Натисніть, щоб оновити.</string>
     <string name="home_lkm_custom">Власний</string>
     <string name="require_manager_version">Потрібно оновити менеджер.</string>
     <string name="require_kernel_version">Потрібно оновити ядро. Натисніть, щоб установити.</string>
-    <string name="require_kernel_version_gki">Потрібно оновити ядро.</string>
     <string name="app_profile_template_import_success">Успішно імпортовано</string>
     <string name="app_profile_export_to_clipboard">Експортувати в буфер обміну</string>
     <string name="app_profile_template_export_empty">Не вдається знайти локальний шаблон для експорту!</string>
@@ -127,7 +123,6 @@
     <string name="flashing">Прошивка</string>
     <string name="flash_success">Прошивку виконано</string>
     <string name="flash_failed">Прошивка не виконана</string>
-    <string name="selected_lkm">Вибраний ЛКМ: %s</string>
     <string name="settings_uninstall_permanent_message">Повне та остаточне видалення LumiSU (root та всіх модулів).</string>
     <string name="settings_restore_stock_image_message">Відновити стоковий заводський образ (якщо є резервна копія), зазвичай використовується перед OTA; якщо вам потрібно видалити LumiSU, використовуйте \"Назавжди видалити\".</string>
     <string name="save_log">Зберегти Журнали</string>

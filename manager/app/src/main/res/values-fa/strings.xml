@@ -18,7 +18,6 @@
     <string name="superuser">دسترسی روت</string>
     <string name="module_failed_to_enable">فعال کردن ماژول ناموفق بود: %s</string>
     <string name="module_failed_to_disable">غیرفعال کردن ماژول ناموفق بود: %s</string>
-    <string name="module_empty">هیچ ماژولی نصب نشده است</string>
     <string name="module">ماژول</string>
     <string name="uninstall">لغو نصب</string>
     <string name="module_install">نصب</string>
@@ -40,7 +39,6 @@
     <string name="send_log">ارسال وقایع</string>
     <string name="safe_mode">حالت امن</string>
     <string name="reboot_to_apply">راه‌اندازی مجدد برای تاثیرگذاری</string>
-    <string name="module_magisk_conflict">مازول به دلیل تعارض با مجیسک غیرفعال شده اند\'s!</string>
     <string name="home_learn_claudsu">یادگیری کرنل اس یو</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">یاد بگیرید چگونه از کرنل اس یو و ماژول ها استفاده کنید</string>
@@ -67,9 +65,7 @@
     <string name="profile_flags_desc_no_new_privs">از افزایش بیشتر سطح دسترسی از طریق LumiSU در چارچوب این پروفایل روت جلوگیری می‌کند.</string>
     <string name="install_force_backup">به عنوان ایمیج اصلی پشتیبان بگیر</string>
     <string name="install_force_backup_summary">لطفاً مطمئن شوید ایمیج بوتی که انتخاب کرده‌اید همان ایمیج اصلی است</string>
-    <string name="home_lkm_update_available">نسخه جدیدتری از LKM داخلی موجود است. برای به‌روزرسانی ضربه بزنید.</string>
     <string name="home_lkm_custom">شخصی‌سازی‌شده</string>
     <string name="require_manager_version">به‌روزرسانی مدیر لازم است.</string>
     <string name="require_kernel_version">به‌روزرسانی هسته لازم است. برای نصب ضربه بزنید.</string>
-    <string name="require_kernel_version_gki">به‌روزرسانی هسته لازم است.</string>
 </resources>

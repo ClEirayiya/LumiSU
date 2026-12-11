@@ -18,7 +18,6 @@
     <string name="superuser">Superuser</string>
     <string name="module_failed_to_enable">モジュールの有効化に失敗しました: %s</string>
     <string name="module_failed_to_disable">モジュールの無効化に失敗しました: %s</string>
-    <string name="module_empty">モジュールがインストールされていません</string>
     <string name="module">モジュール</string>
     <string name="uninstall">アンインストール</string>
     <string name="module_install">インストール</string>
@@ -40,7 +39,6 @@
     <string name="send_log">ログを送信</string>
     <string name="safe_mode">セーフモード</string>
     <string name="reboot_to_apply">再起動すると有効化されます</string>
-    <string name="module_magisk_conflict">モジュールが Magisk との競合により利用できません!</string>
     <string name="home_learn_claudsu">LumiSU について</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/ja_JP/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">LumiSU のインストール方法やモジュールの使い方はこちら</string>
@@ -74,11 +72,9 @@
     <string name="profile_umount_modules_summary">このオプションを有効にすると、LumiSU はこのアプリのモジュールによって変更されたファイルを復元できるようになります。</string>
     <string name="settings_umount_modules_default">デフォルトでモジュールをアンマウントする</string>
     <string name="settings_umount_modules_default_summary">アプリプロファイルの「モジュールのアンマウント」の共通のデフォルト値です。 有効にすると、プロファイルセットを持たないアプリのシステムに対するすべてのモジュールの変更が削除されます。</string>
-    <string name="home_lkm_update_available">内蔵 LKM の新しいバージョンが利用可能です。タップして更新します。</string>
     <string name="home_lkm_custom">カスタム</string>
     <string name="require_manager_version">マネージャーの更新が必要です。</string>
     <string name="require_kernel_version">カーネルの更新が必要です。タップしてインストールします。</string>
-    <string name="require_kernel_version_gki">カーネルの更新が必要です。</string>
     <string name="module_changelog">変更履歴</string>
     <string name="app_profile_template_import_success">インポート成功</string>
     <string name="app_profile_export_to_clipboard">クリップボードからエクスポート</string>
@@ -127,7 +123,6 @@
     <string name="flashing">フラッシュ</string>
     <string name="flash_success">フラッシュ成功</string>
     <string name="flash_failed">フラッシュ失敗</string>
-    <string name="selected_lkm">選択された LKM: %s</string>
     <string name="save_log">ログを保存</string>
     <string name="action">アクション</string>
     <string name="log_saved">保存されたログ</string>

@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ws_temp_mark_clear">清除殘留標記</string>
-    <string name="ws_temp_mark_cleared">上次臨時 root 未成功（LumiSU 未載入），殘留標記已自動清理，可以重新執行一次。</string>
     <string name="security_audit_title">驅動載入 / 電源操作</string>
     <string name="security_audit_mode_observe">僅觀察：決定寫入審計，不攔截任何操作。</string>
     <string name="security_audit_mode_enforce">攔截模式：不在白名單內的一律拒絕並寫入審計。</string>

@@ -32,7 +32,6 @@
     <string name="kernel_center_status_unknown">No answer</string>
     <string name="kernel_center_debug_summary">Hides the Developer options entry, before system_server starts and again through the provider once boot completes.</string>
     <string name="kernel_center_hide_developer_summary">Keep the Developer options screen hidden after every boot.</string>
-    <string name="kernel_center_hide_adb_summary">Legacy flag. USB debugging itself is never turned off.</string>
     <string name="kernel_center_debug_notice">USB debugging keeps working: turning it off would leave the phone unreachable after a reboot, and the way back is a re-flash.</string>
     <string name="kernel_center_nomount">NoMount</string>
     <string name="kernel_center_nomount_loaded">Running %1$s</string>

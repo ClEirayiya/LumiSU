@@ -18,7 +18,6 @@
     <string name="superuser">সুপার ইউজার</string>
     <string name="module_failed_to_enable">মডিউল সক্ষম করতে ব্যর্থ হয়েছে: %s</string>
     <string name="module_failed_to_disable">মডিউল নিষ্ক্রিয় করতে ব্যর্থ হয়েছে: %s</string>
-    <string name="module_empty">কোন মডিউল ইনস্টল করা নেই</string>
     <string name="module">মডিউল</string>
     <string name="uninstall">আনইন্সটল</string>
     <string name="module_install">মডিউল ইনস্টল</string>
@@ -40,7 +39,6 @@
     <string name="send_log">সেন্ড লগ</string>
     <string name="safe_mode">সেইফ মোড</string>
     <string name="reboot_to_apply">রিবুট এপ্লাই</string>
-    <string name="module_magisk_conflict">মডিউলগুলি অক্ষম কারণ তারা ম্যাজিস্কের সাথে বিরোধিতা করে!</string>
     <string name="home_learn_claudsu">লার্ন কার্নেলএসইউ</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">কিভাবে কার্নেলএসইউ ইনস্টল করতে হয় এবং মডিউল ব্যবহার করতে হয় তা শিখুন।</string>
@@ -58,11 +56,9 @@
     <string name="profile_namespace_global">গ্লোবাল</string>
     <string name="profile_namespace_individual">আলাদাভাবে</string>
     <string name="profile_umount_modules">আনমাউন্ট মোডিউল</string>
-    <string name="home_lkm_update_available">একটি নতুন বিল্ট-ইন LKM উপলভ্য। আপডেট করতে চাপুন।</string>
     <string name="home_lkm_custom">কাস্টম</string>
     <string name="require_manager_version">ম্যানেজার আপডেট করা প্রয়োজন।</string>
     <string name="require_kernel_version">কার্নেল আপডেট করা প্রয়োজন। ইনস্টল করতে চাপুন।</string>
-    <string name="require_kernel_version_gki">কার্নেল আপডেট করা প্রয়োজন।</string>
     <string name="save_log">লগ সংরক্ষণ করুন</string>
     <string name="module_install_prompt_with_name">এই মডিউলগুলো ইনস্টল করা হবেঃ %1$s</string>
     <string name="module_sort_enabled_first">চালুগুলো আগে</string>

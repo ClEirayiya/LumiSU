@@ -32,7 +32,6 @@
     <string name="kernel_center_status_unknown">沒有回應</string>
     <string name="kernel_center_debug_summary">隱藏開發人員選項入口：system_server 啟動前改一次，開機完成後再透過 provider 修正一次。</string>
     <string name="kernel_center_hide_developer_summary">每次開機後都讓開發人員選項畫面保持隱藏。</string>
-    <string name="kernel_center_hide_adb_summary">舊標誌位。USB 偵錯本身不會再被關掉。</string>
     <string name="kernel_center_debug_notice">USB 偵錯保持可用：關掉它會讓手機重新開機後連不上電腦，只能重新刷機才救得回來。</string>
     <string name="kernel_center_nomount">NoMount</string>
     <string name="kernel_center_nomount_loaded">執行中 %1$s</string>

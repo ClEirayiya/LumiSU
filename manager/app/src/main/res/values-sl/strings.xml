@@ -11,7 +11,6 @@
     <string name="selinux_status_disabled">Onemogočeno</string>
     <string name="selinux_status_unknown">Neznano</string>
     <string name="module_failed_to_disable">Napaka pri onemogočanju modula: %s</string>
-    <string name="module_empty">Ni nameščenih modulov</string>
     <string name="module">Modul</string>
     <string name="uninstall">Odmesti</string>
     <string name="module_install">Namesti</string>
@@ -57,7 +56,6 @@
     <string name="safe_mode">Varni način</string>
     <string name="reboot_to_apply">Za uveljavitev je potreben ponovni zagon</string>
     <string name="show_system_apps">Prikaz sistemskih aplikacij</string>
-    <string name="module_magisk_conflict">Moduli so onemogočeni, ker so v konfliktu z Magiskovimi!</string>
     <string name="home_support_title">Podprite nas</string>
     <string name="profile_custom">Po meri</string>
     <string name="profile_name">Ime profila</string>
@@ -65,11 +63,9 @@
     <string name="profile_selinux_context">SELinux kontekst</string>
     <string name="home_support_content">LumiSU je, in bo vedno brezplačen in odprtokoden. Kljub temu, nam lahko z donacijo pokažete, da vam je mar.</string>
     <string name="failed_to_update_app_profile">Napaka pri posodobitvi aplikacijskega profila za %s</string>
-    <string name="home_lkm_update_available">Na voljo je novejša različica vgrajenega LKM. Tapnite za posodobitev.</string>
     <string name="home_lkm_custom">Po meri</string>
     <string name="require_manager_version">Potrebna je posodobitev upravitelja.</string>
     <string name="require_kernel_version">Potrebna je posodobitev jedra. Tapnite za namestitev.</string>
-    <string name="require_kernel_version_gki">Potrebna je posodobitev jedra.</string>
     <string name="settings_umount_modules_default_summary">Globalno privzeta vrednost za \"Izvrzi module\" v aplikacijskih profilih. Če je omogočena, bo to odstranilo vse sistemske modifikacije modulov za aplikacije, ki nimajo nastavljenega profila.</string>
     <string name="profile_umount_modules_summary">Omogočanje te opcije bo dovolilo LumiSU, da obnovi vse zaradi modulov spremenjene datoteke za to aplikacijo.</string>
     <string name="force_stop_app">Prisilna ustavitev</string>

@@ -23,7 +23,6 @@
     <string name="superuser">Superkorisnik</string>
     <string name="module_failed_to_enable">Neuspješno uključivanje module: %s</string>
     <string name="module_failed_to_disable">Neuspješno isključivanje module: %s</string>
-    <string name="module_empty">Nema instaliranih modula</string>
     <string name="module">Br. modula</string>
     <string name="uninstall">Deinstalirajte</string>
     <string name="module_install">Instalirajte</string>
@@ -41,7 +40,6 @@
     <string name="module_uninstall_failed">Neuspješna deinstalacija: %s</string>
     <string name="module_version">Verzija</string>
     <string name="module_author">Autor</string>
-    <string name="module_magisk_conflict">Module su isključene jer je u sukobu sa Magisk-om!</string>
     <string name="home_learn_claudsu">Naučite LumiSU</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">Naučite kako da instalirate LumiSU i da koristite module.</string>
@@ -61,11 +59,9 @@
     <string name="profile_groups">Grupe</string>
     <string name="profile_capabilities">Sposobnosti</string>
     <string name="profile_selinux_context">SELinux kontekst</string>
-    <string name="home_lkm_update_available">Dostupna je novija verzija ugrađenog LKM-a. Dodirnite za ažuriranje.</string>
     <string name="home_lkm_custom">Prilagođeno</string>
     <string name="require_manager_version">Potrebno je ažurirati upravitelja.</string>
     <string name="require_kernel_version">Potrebno je ažurirati kernel. Dodirnite za instalaciju.</string>
-    <string name="require_kernel_version_gki">Potrebno je ažurirati kernel.</string>
     <string name="settings_umount_modules_default">Umontiraj module prema zadanim postavkama</string>
     <string name="settings_umount_modules_default_summary">Globalna zadana vrijednost za \"Umontiraj module\" u profilu aplikacije. Ako je omogućeno, uklonit će sve modifikacije modula sustava za aplikacije koje nemaju postavljen profil.</string>
     <string name="profile_selinux_domain">Domena</string>
@@ -133,7 +129,6 @@
     <string name="flashing">Flešanje</string>
     <string name="flash_success">Uspješno flešano</string>
     <string name="flash_failed">Neuspješno flešanje</string>
-    <string name="selected_lkm">Odabrani LKM: %s</string>
     <string name="log_saved">Zapisi spremljeni</string>
     <string name="processing">Obrada…</string>
     <string name="refresh_pulling">Povuci dolje za osvježiti</string>

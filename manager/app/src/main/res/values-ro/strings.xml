@@ -18,7 +18,6 @@
     <string name="superuser">Super-Utilizator</string>
     <string name="module_failed_to_enable">Activarea modulului %s a eșuat</string>
     <string name="module_failed_to_disable">Dezactivarea modulului %s a eșuat</string>
-    <string name="module_empty">Niciun modul instalat</string>
     <string name="module">Module</string>
     <string name="uninstall">Dezinstalează</string>
     <string name="module_install">Instalează</string>
@@ -40,7 +39,6 @@
     <string name="send_log">Raportează jurnal</string>
     <string name="safe_mode">Mod sigur</string>
     <string name="reboot_to_apply">Repornește pentru ca modificările să intre în vigoare</string>
-    <string name="module_magisk_conflict">Modulele sunt dezactivate deoarece sunt în conflict cu cele ale Magisk-ului!</string>
     <string name="home_learn_claudsu">Află mai multe despre LumiSU</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">Află cum să instalezi LumiSU și să utilizezi module</string>
@@ -73,11 +71,9 @@
     <string name="launch_app">Lansare</string>
     <string name="force_stop_app">Oprire forțată</string>
     <string name="restart_app">Repornește</string>
-    <string name="home_lkm_update_available">Este disponibilă o versiune mai nouă a LKM-ului integrat. Atingeți pentru actualizare.</string>
     <string name="home_lkm_custom">Personalizat</string>
     <string name="require_manager_version">Este necesară actualizarea managerului.</string>
     <string name="require_kernel_version">Este necesară actualizarea kernelului. Atingeți pentru instalare.</string>
-    <string name="require_kernel_version_gki">Este necesară actualizarea kernelului.</string>
     <string name="module_changelog">Jurnalul modificărilor</string>
     <string name="app_profile_template_import_success">Importat cu succes</string>
     <string name="app_profile_export_to_clipboard">Export în clipboard</string>
@@ -121,7 +117,6 @@
     <string name="settings_uninstall">Dezinstalează</string>
     <string name="settings_restore_stock_image">Restaurare imagine stoc</string>
     <string name="settings_uninstall_temporary_message">Dezinstalează temporar LumiSU, se revine la starea inițială după următoarea repornire.</string>
-    <string name="selected_lkm">Lkm selectat: %s</string>
     <string name="settings_uninstall_temporary">Dezinstalează temporar</string>
     <string name="settings_uninstall_permanent">Dezinstalează definitiv</string>
     <string name="settings_uninstall_permanent_message">Dezinstalare LumiSU (Root și toate modulele) complet și permanent.</string>

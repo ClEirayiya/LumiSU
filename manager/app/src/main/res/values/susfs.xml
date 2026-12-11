@@ -32,7 +32,6 @@
 
     <string name="susfs_add">Add</string>
     <string name="susfs_remove">Remove</string>
-    <string name="susfs_table_missing">This kernel does not expose this list.</string>
 
     <string name="susfs_section_switches">Runtime switches</string>
     <string name="susfs_logging">Kernel log</string>

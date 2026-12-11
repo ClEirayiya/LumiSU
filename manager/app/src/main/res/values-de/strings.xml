@@ -14,7 +14,6 @@
     <string name="reboot_edl">In den EDL-Modus neustarten</string>
     <string name="module_author">Autor</string>
     <string name="about">Über LumiSU</string>
-    <string name="module_magisk_conflict">Module sind aufgrund eines Konfliktes mit Magisk nicht verfügbar!</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">Erfahre, wie LumiSU installiert wird und wie Module verwendet werden.</string>
     <string name="home_support_title">Unterstütze uns</string>
@@ -44,7 +43,6 @@
     <string name="selinux_status_disabled">Deaktiviert</string>
     <string name="module_failed_to_enable">Modulaktivierung fehlgeschlagen: %s</string>
     <string name="module_failed_to_disable">Moduldeaktivierung fehlgeschlagen: %s</string>
-    <string name="module_empty">Keine Modul installiert</string>
     <string name="module">Modul</string>
     <string name="uninstall">Deinstallieren</string>
     <string name="install">Installieren</string>
@@ -73,11 +71,9 @@
     <string name="reboot_userspace">Soft Reboot</string>
     <string name="module_uninstall_confirm">Möchtest du wirklich Modul %s deinstallieren?</string>
     <string name="module_uninstall_failed">Deinstallation fehlgeschlagen: %s</string>
-    <string name="home_lkm_update_available">Eine neuere Version des mitgelieferten LKM ist verfügbar. Zum Aktualisieren tippen.</string>
     <string name="home_lkm_custom">Benutzerdefiniert</string>
     <string name="require_manager_version">Manager-Update erforderlich.</string>
     <string name="require_kernel_version">Kernel-Update erforderlich. Zum Installieren tippen.</string>
-    <string name="require_kernel_version_gki">Kernel-Update erforderlich.</string>
     <string name="module_changelog">Änderungsprotokoll</string>
     <string name="app_profile_template_import_success">Erfolgreich importiert</string>
     <string name="app_profile_export_to_clipboard">In Zwischenablage exportieren</string>
@@ -129,7 +125,6 @@
     <string name="flashing">Schreibt</string>
     <string name="flash_success">Schreiben erfolgreich</string>
     <string name="flash_failed">Schreiben fehlgeschlagen</string>
-    <string name="selected_lkm">Wähle LKM: %s</string>
     <string name="action">Aktion</string>
     <string name="log_saved">Protokolle gespeichert</string>
     <string name="module_install_prompt_with_name">Folgende Module werden installiert: %1$s</string>

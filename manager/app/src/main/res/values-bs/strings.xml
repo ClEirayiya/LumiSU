@@ -9,11 +9,9 @@
     <string name="profile_selinux_context">SELinux kontekst</string>
     <string name="profile_umount_modules">Umount module</string>
     <string name="failed_to_update_app_profile">Ažuriranje Profila Aplikacije za %s nije uspjelo</string>
-    <string name="home_lkm_update_available">Dostupna je novija verzija ugrađenog LKM-a. Dodirnite za ažuriranje.</string>
     <string name="home_lkm_custom">Prilagođeno</string>
     <string name="require_manager_version">Potrebno je ažurirati upravitelj.</string>
     <string name="require_kernel_version">Potrebno je ažurirati kernel. Dodirnite za instaliranje.</string>
-    <string name="require_kernel_version_gki">Potrebno je ažurirati kernel.</string>
     <string name="settings_umount_modules_default">Umount module po zadanom</string>
     <string name="settings_umount_modules_default_summary">Globalna zadana vrijednost za \"Umount module\" u Profilima Aplikacije. Ako je omogućeno, uklonit će sve izmjene modula na sistemu za aplikacije koje nemaju postavljen Profil.</string>
     <string name="profile_umount_modules_summary">Uključivanjem ove opcije omogućit će LumiSU-u da vrati sve izmjenute datoteke od strane modula za ovu aplikaciju.</string>
@@ -42,7 +40,6 @@
     <string name="show_system_apps">Prikažite sistemske aplikacije</string>
     <string name="safe_mode">Sigurnosni mod</string>
     <string name="reboot_to_apply">Ponovo pokrenite da bi proradilo</string>
-    <string name="module_magisk_conflict">"Moduli su nedostupni  jer su u sukobu sa Magisk-om!"</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">Naučite kako da instalirate LumiSU i da koristite module</string>
     <string name="home_support_title">Podržite Nas</string>
@@ -58,7 +55,6 @@
     <string name="selinux_status_permissive">Permisivno</string>
     <string name="uninstall">Deinstalirajte</string>
     <string name="selinux_status_unknown">Nepoznato</string>
-    <string name="module_empty">Nema instaliranih modula</string>
     <string name="superuser">Superkorisnik</string>
     <string name="module">Modula</string>
     <string name="reboot_bootloader">Ponovo pokrenite u Pogonski Učitavatelj</string>

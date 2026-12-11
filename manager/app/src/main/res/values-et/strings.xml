@@ -7,7 +7,6 @@
     <string name="home_fingerprint">Sõrmejälg</string>
     <string name="selinux_status_permissive">Lubav</string>
     <string name="module_failed_to_enable">Mooduli lubamine ebaõnnestus: %s</string>
-    <string name="module_empty">Mooduleid pole paigaldatud</string>
     <string name="reboot">Taaskäivita</string>
     <string name="reboot_recovery">Taaskäivita taastusesse</string>
     <string name="module_uninstall_confirm">Kas soovid kindlasti eemaldada mooduli %s?</string>
@@ -54,7 +53,6 @@
     <string name="module_uninstall_failed">Eemaldamine ebaõnnestus: %s</string>
     <string name="module_version">Versioon</string>
     <string name="show_system_apps">Kuva süsteemirakendused</string>
-    <string name="module_magisk_conflict">Moodulid pole saadaval Magiski konflikti tõttu!</string>
     <string name="home_click_to_learn_claudsu">Õpi LumiSUd paigaldama ja mooduleid kasutama</string>
     <string name="home_support_title">Toeta meid</string>
     <string name="profile_groups">Grupid</string>
@@ -70,11 +68,9 @@ Liitu meie %2$si kanaliga</string>
     <string name="profile_capabilities">Võimekused</string>
     <string name="app_profile_template_id_invalid">Sobimatu malli ID</string>
     <string name="profile_selinux_context">SELinux kontekst</string>
-    <string name="home_lkm_update_available">Saadaval on kaasasoleva LKM-i uuem versioon. Puuduta värskendamiseks.</string>
     <string name="home_lkm_custom">Kohandatud</string>
     <string name="require_manager_version">Halduri värskendamine on vajalik.</string>
     <string name="require_kernel_version">Kerneli värskendamine on vajalik. Puuduta installimiseks.</string>
-    <string name="require_kernel_version_gki">Kerneli värskendamine on vajalik.</string>
     <string name="profile_selinux_domain">Domeen</string>
     <string name="launch_app">Käivita</string>
     <string name="force_stop_app">Sundpeata</string>
@@ -117,7 +113,6 @@ Liitu meie %2$si kanaliga</string>
     <string name="flashing">Välgutamine</string>
     <string name="flash_success">Välgutamine õnnestus</string>
     <string name="flash_failed">Välgutamine ebaõnnestus</string>
-    <string name="selected_lkm">Valitud LKM: %s</string>
     <string name="direct_install">Otsene paigaldus (soovitatud)</string>
     <string name="select_file">Vali ja paika fail</string>
     <string name="download_file">Laadi alla ja paika fail</string>

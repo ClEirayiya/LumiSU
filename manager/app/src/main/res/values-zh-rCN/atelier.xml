@@ -18,17 +18,12 @@
     <string name="atelier_background_reset">恢复默认</string>
     <string name="atelier_background_error">图片导入失败。请选择不超过 12 MiB、3200 万像素的 JPEG、PNG 或 WebP 图片。</string>
     <string name="atelier_control_room">你的设备 · 你的掌控</string>
-    <string name="atelier_system">设备档案</string>
-    <string name="atelier_security">安全状态</string>
-    <string name="atelier_resources">探索与支持</string>
     <string name="atelier_preferences">偏好与外观</string>
     <string name="atelier_access">权限与隔离</string>
     <string name="atelier_tools">维护工具</string>
-    <string name="atelier_modules_hint">模块也可以有自己的风格。在卡片中单独设置背景，不影响模块功能。</string>
     <string name="atelier_amoled">纯黑</string>
     <string name="atelier_custom_controls">自定义强调色</string>
     <string name="atelier_wallpaper">跟随壁纸</string>
     <string name="atelier_layout">布局与质感</string>
     <string name="atelier_gestures">导航与手势</string>
-    <string name="atelier_dock_blur">悬浮导航模糊</string>
 </resources>

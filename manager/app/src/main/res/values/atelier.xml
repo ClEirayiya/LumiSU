@@ -18,17 +18,12 @@
     <string name="atelier_background_reset">Reset image</string>
     <string name="atelier_background_error">Unable to import image. Choose a JPEG, PNG or WebP up to 12 MiB and 32 megapixels.</string>
     <string name="atelier_control_room">YOUR CONTROL ROOM</string>
-    <string name="atelier_system">System details</string>
-    <string name="atelier_security">Security state</string>
-    <string name="atelier_resources">Resources</string>
     <string name="atelier_preferences">Preferences</string>
     <string name="atelier_access">Access &amp; isolation</string>
     <string name="atelier_tools">Maintenance</string>
-    <string name="atelier_modules_hint">Your modules, your workspace. Set a background on any module card.</string>
     <string name="atelier_amoled">AMOLED</string>
     <string name="atelier_custom_controls">Custom accent</string>
     <string name="atelier_wallpaper">Wallpaper</string>
     <string name="atelier_layout">Layout &amp; surfaces</string>
     <string name="atelier_gestures">Navigation &amp; gestures</string>
-    <string name="atelier_dock_blur">Floating dock blur</string>
 </resources>

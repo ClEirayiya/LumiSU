@@ -11,7 +11,6 @@
     <string name="ws_payload_newer">APK 内嵌的内核模块比正在运行的更新。LKM 需要更新：重新修补镜像并刷入。</string>
     <string name="ws_review">查看</string>
     <string name="ws_runtime">运行环境</string>
-    <string name="ws_separate_versions">管理器与内核独立版本</string>
     <string name="ws_running_kernel">当前运行模块</string>
     <string name="ws_embedded_payload">APK 内嵌载荷</string>
     <string name="ws_update_available">有新载荷</string>

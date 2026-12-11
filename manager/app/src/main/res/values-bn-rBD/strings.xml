@@ -29,7 +29,6 @@
     <string name="home_not_installed">ইন্সটল হয়নী</string>
     <string name="selinux_status_permissive">পারমিসিভ</string>
     <string name="module_failed_to_disable">মোডিউল ডিসেবল করা যায়নি: %s</string>
-    <string name="module_empty">কোনো মোডিউল ইন্সটল করা নেই</string>
     <string name="home_working_version">সংস্করণ: %s</string>
     <string name="profile_namespace">নেইম স্পেস মাউন্ট</string>
     <string name="profile_namespace_inherited">ইনহেরিটেড</string>
@@ -54,9 +53,7 @@
     <string name="profile_flags_desc_no_new_privs">এই রুট প্রোফাইলের প্রেক্ষাপটে LumiSU-এর মাধ্যমে আরও বিশেষাধিকার বৃদ্ধি প্রতিরোধ করে।</string>
     <string name="install_force_backup">স্টক ইমেজ হিসেবে ব্যাকআপ করুন</string>
     <string name="install_force_backup_summary">অনুগ্রহ করে নিশ্চিত করুন যে আপনি যে boot ইমেজটি বেছে নিয়েছেন সেটি স্টক ইমেজ</string>
-    <string name="home_lkm_update_available">একটি নতুন বিল্ট-ইন LKM উপলভ্য। আপডেট করতে চাপুন।</string>
     <string name="home_lkm_custom">কাস্টম</string>
     <string name="require_manager_version">ম্যানেজার আপডেট করা প্রয়োজন।</string>
     <string name="require_kernel_version">কার্নেল আপডেট করা প্রয়োজন। ইনস্টল করতে চাপুন।</string>
-    <string name="require_kernel_version_gki">কার্নেল আপডেট করা প্রয়োজন।</string>
 </resources>

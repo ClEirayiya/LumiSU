@@ -19,7 +19,6 @@
     <string name="home_support_title">Ủng hộ chúng tôi</string>
     <string name="home_support_content">LumiSU sẽ luôn là miễn phí và mã nguồn mở. Tuy nhiên, bạn có thể cho chúng tôi thấy rằng bạn quan tâm bằng cách quyên góp!</string>
     <string name="about_source_code"><![CDATA[Xem mã nguồn tại %1$s<br/>Tham gia kênh %2$s của chúng tôi]]></string>
-    <string name="module_magisk_conflict">Các module bị vô hiệu hoá do xung đột với Magisk!</string>
     <string name="module_uninstall_confirm">Bạn có THẬT SỰ muốn gỡ cài đặt module %s không?</string>
     <string name="send_log">Gửi nhật ký</string>
     <string name="home">Trang chủ</string>
@@ -47,7 +46,6 @@
     <string name="superuser">Superuser</string>
     <string name="module_failed_to_enable">Kích hoạt module %s thất bại!</string>
     <string name="module_failed_to_disable">Vô hiệu hoá module %s thất bại!</string>
-    <string name="module_empty">Chưa có module nào được cài đặt</string>
     <string name="module">Module</string>
     <string name="uninstall">Gỡ cài đặt</string>
     <string name="module_install">Cài đặt</string>
@@ -70,7 +68,6 @@
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="profile_selinux_domain">Tên miền</string>
     <string name="profile_selinux_rules">Quy tắc</string>
-    <string name="recently_installed">Mới vừa cài đặt</string>
     <string name="launch_app">Khởi chạy</string>
     <string name="restart_app">Khởi động lại</string>
     <string name="profile_namespace">Không gian tên</string>
@@ -83,11 +80,9 @@
     <string name="profile_namespace_individual">Riêng biệt</string>
     <string name="profile_selinux_context">Ngữ cảnh SELinux</string>
     <string name="profile_umount_modules">Umount modules</string>
-    <string name="home_lkm_update_available">Hiện có phiên bản LKM tích hợp mới hơn. Nhấn để cập nhật.</string>
     <string name="home_lkm_custom">Tuỳ chỉnh</string>
     <string name="require_manager_version">Cần cập nhật Trình quản lý.</string>
     <string name="require_kernel_version">Cần cập nhật Kernel. Nhấn để cài đặt.</string>
-    <string name="require_kernel_version_gki">Cần cập nhật Kernel.</string>
     <string name="app_profile_template_import_success">Đã nhập thành công</string>
     <string name="app_profile_export_to_clipboard">Xuất vào bộ nhớ tạm</string>
     <string name="app_profile_template_export_empty">Không tìm thấy mẫu cục bộ để xuất!</string>
@@ -136,7 +131,6 @@
     <string name="flashing">Đang Flash...</string>
     <string name="flash_success">Flash thành công</string>
     <string name="flash_failed">Flash thất bại!</string>
-    <string name="selected_lkm">LKM đã chọn: %s</string>
     <string name="select_file_tip">Phân vùng image %1$s được khuyến nghị</string>
     <string name="save_log">Lưu nhật ký</string>
     <string name="module_sort_action_first">Khởi chạy trước</string>
@@ -226,9 +220,6 @@
     <string name="color_sakura">Hoa anh đào</string>
     <string name="reboot_soft">Khởi động lại mềm</string>
     <string name="jailbreak_mode">Chế độ Jailbreak</string>
-    <string name="home_jailbreak">Jailbreak</string>
-    <string name="jailbreak_timeout">Jailbreak thất bại! Vui lòng kiểm tra nhật ký!</string>
-    <string name="jailbreak_reboot_warning">Bạn đang ở chế độ Jailbreak. Khởi động lại sẽ làm mất quyền truy cập root, và bạn sẽ phải jailbreak lại sau khi thiết bị khởi động. Bạn có muốn khởi động lại không?</string>
     <string name="settings_enable_predictive_back">Cử chỉ quay lại dự đoán</string>
     <string name="settings_enable_predictive_back_summary">Kích hoạt tính năng hỗ trợ cử chỉ quay lại dự đoán.</string>
     <string name="home_pr_build_warning">Đây là bản dựng gỡ lỗi cho yêu cầu kéo (PR). KHÔNG sử dụng nó trong môi trường sản xuất!</string>
@@ -249,8 +240,6 @@
     <string name="settings_enable_glass">Liquid Glass</string>
     <string name="settings_enable_glass_summary">Kích hoạt hiệu ứng Liquid Glass cho thanh điều hướng nổi.</string>
     <string name="show_only_primary_user_apps">Không hiển thị các ứng dụng nhân bản</string>
-    <string name="settings_auto_jailbreak">Tự động Jailbreak</string>
-    <string name="settings_auto_jailbreak_summary">Tự động sử dụng Magica để nâng cao quyền hạn khi phát hiện SELinux ở chế độ Permissive lúc khởi động. Yêu cầu cấp quyền tự khởi động cho ứng dụng này.</string>
     <string name="settings_soft_reboot">Khởi động lại mềm thay vì khởi động lại toàn bộ</string>
     <string name="settings_soft_reboot_summary">Sử dụng khởi động lại mềm thay vì khởi động lại toàn bộ khi cài đặt, cập nhật hoặc bật/tắt các module.</string>
     <string name="allow_shell">Luôn cấp quyền Root cho Shell</string>
@@ -284,11 +273,6 @@
     <string name="settings_adb_root">ADB Root</string>
     <string name="settings_adb_root_summary">Chạy tiến trình nền adbd với quyền Root.</string>
     <string name="menu_sort">Sắp xếp</string>
-    <string name="sort_by_name">Tên ứng dụng</string>
-    <string name="sort_by_package_name">Tên gói</string>
-    <string name="sort_by_install_time">Thời gian cài đặt</string>
-    <string name="sort_by_update_time">Thời gian cập nhật</string>
-    <string name="sort_reverse">Đảo ngược</string>
     <string name="profile_flags_desc_no_new_privs">Ngăn chặn việc leo thang đặc quyền thông qua LumiSU từ bên trong phạm vi Hồ sơ người dùng Root này.</string>
     <string name="module_shortcut_copy_scheme">Sao chép URL Scheme</string>
     <string name="module_shortcut_scheme_copied">Đã sao chép URL Scheme</string>

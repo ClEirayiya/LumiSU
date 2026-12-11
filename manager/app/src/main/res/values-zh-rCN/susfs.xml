@@ -32,7 +32,6 @@
 
     <string name="susfs_add">添加</string>
     <string name="susfs_remove">移除</string>
-    <string name="susfs_table_missing">当前内核没有提供这张表。</string>
 
     <string name="susfs_section_switches">运行期开关</string>
     <string name="susfs_logging">内核日志</string>

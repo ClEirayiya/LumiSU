@@ -5,7 +5,6 @@
     <string name="home_click_to_install">点击安装</string>
     <string name="home_working">工作中</string>
     <string name="home_working_version">版本：%s</string>
-    <string name="home_lkm_update_available">内嵌 LKM 有可用更新，点击更新</string>
     <string name="home_lkm_custom">自定义</string>
     <string name="home_unsupported">不支持</string>
     <string name="home_unsupported_reason">LumiSU 现在只支持 GKI 内核，但是你可以为 GKI 设备补丁镜像</string>
@@ -27,7 +26,6 @@
     <string name="superuser">超级用户</string>
     <string name="module_failed_to_enable">无法启用模块：%s</string>
     <string name="module_failed_to_disable">无法禁用模块：%s</string>
-    <string name="module_empty">没有安装模块</string>
     <string name="module_list_failed">无法读取模块列表：%s</string>
     <string name="module">模块</string>
     <string name="module_sort_action_first">可执行优先</string>
@@ -92,12 +90,8 @@
     <string name="send_log">发送日志</string>
     <string name="safe_mode">安全模式</string>
     <string name="jailbreak_mode">越狱模式</string>
-    <string name="home_jailbreak">越狱</string>
-    <string name="jailbreak_timeout">越狱可能失败，请检查日志</string>
-    <string name="jailbreak_reboot_warning">当前处于越狱模式，重启后将失去 Root 权限，开机后需要重新越狱。确定要重启吗？</string>
     <string name="safe_mode_module_disabled">处于安全模式下，禁止安装模块</string>
     <string name="reboot_to_apply">重启生效</string>
-    <string name="module_magisk_conflict">因与 Magisk 有冲突，所有模块不可用！</string>
     <string name="home_learn_claudsu">了解 LumiSU</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/zh_CN/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">了解如何安装 LumiSU 以及如何开发模块</string>
@@ -121,13 +115,11 @@
     <string name="failed_to_update_app_profile">为 %s 更新 App Profile 失败！</string>
     <string name="require_manager_version">需要更新管理器</string>
     <string name="require_kernel_version">需要更新内核，点击此处安装</string>
-    <string name="require_kernel_version_gki">需要更新内核</string>
     <string name="settings_umount_modules_default">默认卸载模块</string>
     <string name="settings_umount_modules_default_summary">App Profile 中「卸载模块」的全局默认值，如果启用，会将未自定义 Profile 的应用移除所有模块针对系统的修改</string>
     <string name="profile_umount_modules_summary">启用该选项后将允许 LumiSU 为本应用还原被模块修改过的文件</string>
     <string name="profile_selinux_domain">域</string>
     <string name="profile_selinux_rules">规则</string>
-    <string name="recently_installed">最近安装</string>
     <string name="module_update">更新</string>
     <string name="module_downloading">正在下载模块：%s</string>
     <string name="module_start_downloading">开始下载：%s</string>
@@ -205,7 +197,6 @@
     <string name="flashing">刷写中</string>
     <string name="flash_success">刷写完成</string>
     <string name="flash_failed">刷写失败</string>
-    <string name="selected_lkm">已选择的 LKM：%s</string>
     <string name="save_log">保存日志</string>
     <string name="log_saved">日志已保存</string>
     <string name="settings_mode_enable_by_default">启用（默认）</string>
@@ -287,8 +278,6 @@
     <string name="feature_status_managed_summary">此功能由一个模块管理</string>
     <string name="feature_status_forced_summary">已被启动配置强制指定。运行期无法关闭，要改必须重新修补镜像并再次刷入。</string>
     <string name="feature_status_unknown_summary">LumiSU 没有回应。请确认它以 root 运行，然后刷新。</string>
-    <string name="feature_state_on">开</string>
-    <string name="feature_state_off">关</string>
     <string name="module_shortcut_title">创建快捷方式</string>
     <string name="module_shortcut_name_label">快捷方式名称</string>
     <string name="module_shortcut_icon_pick">选择自定义图标</string>
@@ -312,8 +301,6 @@
     <string name="settings_enable_glass">液态玻璃</string>
     <string name="settings_enable_glass_summary">启用悬浮底栏的液态玻璃效果</string>
     <string name="show_only_primary_user_apps">只显示主用户应用</string>
-    <string name="settings_auto_jailbreak">自动越狱</string>
-    <string name="settings_auto_jailbreak_summary">开机检测到 Permissive SELinux 时自动使用 Magica 提权。需要授予本应用自启动权限！</string>
     <string name="settings_soft_reboot">使用软重启代替重启</string>
     <string name="settings_soft_reboot_summary">安装、更新或开关模块时使用软重启代替完整重启</string>
     <string name="allow_shell">总是给 shell 授予 Root 权限</string>
@@ -357,34 +344,17 @@
     <string name="install_spoof_ack">已确认：本版本未纳入的属性保持可见。</string>
     <string name="install_custom_kernel_warning">本管理器与它的防护只为随包内核定制。刷入内核侧并非由这份源码重建的镜像，或换成别的 root 实现，会让大约 80% 的防护无法动作——开关照样显示、照样像已经生效。</string>
 
-    <string name="install_lsm_title">内核钩子探测</string>
-    <string name="install_lsm_detail">以 root 读取 /proc/kallsyms，写入之前完成。</string>
     <string name="install_lsm_renamed">该内核把本版本要打补丁的钩子中的 %1$d 个注册成了本版本从未适配过的名字：%2$s。其余钩子仍可打补丁，这几个不会打，它们承载的防护保持关闭。请选择是否继续修补。</string>
     <string name="install_lsm_absent">该内核完全没有 %1$s。没有可适配的对象，打补丁也不会加上；需要它的那部分防护在这台设备上保持关闭。</string>
     <string name="install_lsm_complete">本版本要打补丁的钩子，内核都在原处注册着。</string>
     <string name="install_lsm_confirm">按已有钩子修补</string>
     <string name="install_lsm_accepted">已确认：本版本未适配的钩子保持未打补丁。</string>
-    <string name="install_lsm_unprobed">钩子探测未能运行（还没有 root shell），因此无法提供这个选择。</string>
     <string name="install_boot_risk_warning">改写引导状态可能让部分设备无法启动：刷入前请保留一份未经改动的原始镜像。</string>
 
     <string name="settings_boot_state_spoof">隐藏引导状态</string>
-    <string name="settings_boot_state_spoof_summary">对外报告为已上锁且验证链完整的引导状态，隐藏解锁状态、保修熔断位与 dm-verity 校验失败。内核会在 init 读取命令行之前改写它；晚加载模式下改为直接改写属性。刷入镜像时设定。</string>
     <string name="settings_hide_adb">隐藏 USB 调试</string>
-    <string name="settings_susfs">SUSFS</string>
-    <string name="settings_susfs_summary">开机时是否加载 SUSFS 内核模块。这项在修补镜像时就定下了，只能重新刷入才能改；这里显示的是内核实际拿到的值。</string>
-    <string name="settings_susfs_open">隐藏的模块、挂载与路径</string>
-    <string name="settings_susfs_open_summary">编辑模块在内核里维护的这几张表。改动立即生效，重启后清空。</string>
-    <string name="settings_susfs_how">到安装中心更改</string>
-    <string name="settings_susfs_how_summary">修补镜像时勾选 SUSFS，这个选择会被写进内核命令行，在用户态启动之前就被读走。</string>
-    <string name="settings_hide_adb_summary">在设置数据库中把 adb_enabled 报告为关闭，使应用看不到调试桥。下次开机后 USB 调试会真的关闭，直到再次关闭本开关</string>
     <string name="settings_hide_developer_options">隐藏开发者选项</string>
-    <string name="settings_hide_developer_options_summary">在设置数据库中把 development_settings_enabled 报告为关闭，使应用不再把本机当作开发版。下次开机生效</string>
     <string name="menu_sort">排序</string>
-    <string name="sort_by_name">应用名</string>
-    <string name="sort_by_package_name">包名</string>
-    <string name="sort_by_install_time">安装时间</string>
-    <string name="sort_by_update_time">更新时间</string>
-    <string name="sort_reverse">倒序</string>
     <string name="profile_flags_desc_no_new_privs">禁止从此 Root Profile 的上下文中通过 LumiSU 进一步提升权限</string>
     <string name="module_shortcut_copy_scheme">复制 URL Scheme</string>
     <string name="module_shortcut_scheme_copied">已复制 URL Scheme</string>
@@ -453,18 +423,12 @@
     <string name="block_guard_mode_block_summary">不弹卡、也没有同意的入口：任何写块设备的操作都失败，包括本应用自己的。</string>
     <string name="block_guard_mode_off_summary">完全不管。只在你随时能重新刷机的设备上这么做。</string>
     <string name="block_guard_mode_summary">询问会弹出卡片；全部拒绝从不执行；终止会连进程一起结束并隔离程序；关闭则完全放行。</string>
-    <string name="block_guard_summary">任何写分区的命令都会先停下、先问你。</string>
     <string name="block_guard_mode_kill">终止并隔离</string>
     <string name="block_guard_mode_kill_summary">命令不会执行：它背后的进程会被终止，程序被移入隔离区。放在 /sdcard 或 /data/local/tmp 的脚本会被移走。</string>
     <string name="security_title">安全中心</string>
-    <string name="security_summary">门已经拦下的写入，以及被移走的程序。</string>
-    <string name="security_events">事件：%1$d</string>
-    <string name="security_quarantine">隔离区：%1$d</string>
-    <string name="security_empty">还没有拦下过任何写入。</string>
     <string name="security_note">终止模式会记在这里。被移走的文件是保留而非删除，判断错了还能找回，日志里有位置。</string>
     <string name="security_clear">清空记录与隔离区</string>
     <string name="partitions_title">分区校验值</string>
-    <string name="partitions_summary">我们自己的基线：本应用安装自己时记录一次，之后每次由它自己写入分区都会刷新。刷进去的引导镜像就是正常状态，不算篡改。</string>
     <string name="partitions_ok">所有分区都与基线一致。</string>
     <string name="partitions_none">还没有基线，下次安装会自动记录。</string>
     <string name="partitions_mismatch">有 %1$d 个分区与基线不一致。</string>
@@ -525,10 +489,6 @@
     <string name="root_probe_userspace_versions">管理器：%1$s；已安装的 csud：%2$s。两者版本不同，实测内核已满足协议要求。</string>
     <string name="root_status_action_patch">内置驱动：用这个版本重新打补丁并刷入 boot / init_boot。</string>
     <string name="root_status_action_lkm">LKM：替换对应 KMI 的 .ko 后重新加载。</string>
-    <string name="root_status_settings_title">二进制</string>
-    <string name="root_status_rollback">回退到上一个可用版本</string>
-    <string name="root_status_rollback_done">已恢复 %1$s</string>
-    <string name="root_status_rollback_failed">没有可回退的副本：%1$s</string>
     <string name="install_target_unverified">尚未核实目标槽上的启动分区，暂不能直接安装。</string>
     <string name="install_direct_warning">直接安装会写入所选槽上的启动分区。分区布局以设备实际结果为准，不按 Android 版本推测。预检失败会在写分区前停止；写入或同步失败不等于已回滚。若写入出错或 OTA 切槽未核实，请勿重启。</string>
     <string name="install_known_issue_title">已知问题（1.0.23）</string>
@@ -549,5 +509,4 @@
     <string name="block_guard_spoof_summary">内核隐藏启动状态时，可以改写哪些属性。0x3f 是本版本认识的每一项；清掉某一位就把那一项留着不藏。</string>
     <string name="block_guard_spoof_mask">掩码</string>
 
-    <string name="kernel_center_spoof_mask">允许内核改写的启动状态属性</string>
 </resources>

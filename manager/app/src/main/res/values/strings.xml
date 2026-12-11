@@ -5,7 +5,6 @@
     <string name="home_click_to_install">Tap to install</string>
     <string name="home_working">Working</string>
     <string name="home_working_version">Version: %s</string>
-    <string name="home_lkm_update_available">A newer bundled LKM is available. Tap to update.</string>
     <string name="home_lkm_custom">Custom</string>
     <string name="home_unsupported">Unsupported</string>
     <string name="home_unsupported_reason">LumiSU only supports GKI kernels now, but you can patch the image for GKI devices.</string>
@@ -38,7 +37,6 @@
     <string name="sulog_filter_daemon_restart">Daemon restart</string>
     <string name="module_failed_to_enable">Failed to enable module: %s</string>
     <string name="module_failed_to_disable">Failed to disable module: %s</string>
-    <string name="module_empty">No module installed</string>
     <string name="module_list_failed">Could not read the module list: %s</string>
     <string name="module">Module</string>
     <string name="module_install_prompt_with_name">The following modules will be installed: %1$s</string>
@@ -105,12 +103,8 @@
     <string name="send_log">Send logs</string>
     <string name="safe_mode">Safe mode</string>
     <string name="jailbreak_mode">Jailbreak mode</string>
-    <string name="home_jailbreak">Jailbreak</string>
-    <string name="jailbreak_timeout">Jailbreak may have failed, please check logs</string>
-    <string name="jailbreak_reboot_warning">You are in Jailbreak mode. Rebooting will lose root access, and you will have to jailbreak again after the device starts up. Reboot anyway?</string>
     <string name="safe_mode_module_disabled">Module installation is disabled in safe mode</string>
     <string name="reboot_to_apply">Reboot to take effect</string>
-    <string name="module_magisk_conflict">Modules are unavailable due to a conflict with Magisk!</string>
     <string name="home_learn_claudsu">Learn LumiSU</string>
     <string name="home_learn_claudsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_click_to_learn_claudsu">Learn how to install LumiSU and use modules.</string>
@@ -135,13 +129,11 @@
     <string name="failed_to_update_app_profile">Failed to update App Profile for %s</string>
     <string name="require_manager_version">Manager update required</string>
     <string name="require_kernel_version">Kernel update required. Tap to install.</string>
-    <string name="require_kernel_version_gki">Kernel update required</string>
     <string name="settings_umount_modules_default">Umount modules by default</string>
     <string name="settings_umount_modules_default_summary">The global default value for \"Umount modules\" in App Profile. If enabled, it will remove all module modifications to the system for apps that don\'t have a profile set.</string>
     <string name="profile_umount_modules_summary">Enabling this option will allow LumiSU to restore any modified files by the modules for this app.</string>
     <string name="profile_selinux_domain">Domain</string>
     <string name="profile_selinux_rules">Rules</string>
-    <string name="recently_installed">Recently installed</string>
     <string name="module_update">Update</string>
     <string name="module_downloading">Downloading module: %s</string>
     <string name="module_start_downloading">Start downloading: %s</string>
@@ -222,7 +214,6 @@
     <string name="flashing">Flashing</string>
     <string name="flash_success">Flash success</string>
     <string name="flash_failed">Flash failed</string>
-    <string name="selected_lkm">Selected LKM: %s</string>
     <string name="save_log">Save logs</string>
     <string name="log_saved">Logs saved</string>
     <string name="settings_sucompat">Classic SU command</string>
@@ -240,8 +231,6 @@
     <string name="feature_status_managed_summary">This feature is managed by a module</string>
     <string name="feature_status_forced_summary">Forced by the boot config. This cannot be switched off at runtime: re-patch the image without it and flash again.</string>
     <string name="feature_status_unknown_summary">LumiSU did not answer. Check that it is running as root, then refresh.</string>
-    <string name="feature_state_on">on</string>
-    <string name="feature_state_off">off</string>
     <string name="settings_mode_enable_by_default">Enable (Default)</string>
     <string name="settings_mode_disable_until_reboot">Disable until Reboot</string>
     <string name="settings_mode_disable_always">Always disable</string>
@@ -333,8 +322,6 @@
     <string name="settings_enable_glass">Liquid glass</string>
     <string name="settings_enable_glass_summary">Enable liquid glass effect for floating bottom bar.</string>
     <string name="show_only_primary_user_apps">Show only primary user apps</string>
-    <string name="settings_auto_jailbreak">Auto jailbreak</string>
-    <string name="settings_auto_jailbreak_summary">Automatically use Magica to escalate privileges when Permissive SELinux is detected at boot. Requires granting autostart permission to this app.</string>
     <string name="settings_soft_reboot">Soft restart instead of reboot</string>
     <string name="settings_soft_reboot_summary">Use soft restart instead of a full reboot when installing, updating, or toggling modules.</string>
     <string name="allow_shell">Always grant Root to Shell</string>
@@ -374,34 +361,17 @@
     <string name="install_spoof_ack">Acknowledged: the names this build does not handle stay visible.</string>
     <string name="install_custom_kernel_warning">This manager and its protection are built for the bundled kernel only. Flashing an image whose kernel half was not rebuilt from this exact source, or switching to another root implementation, leaves roughly 80% of the protection unable to act — the switches will still render, and they will still look armed.</string>
 
-    <string name="install_lsm_title">Kernel hook probe</string>
-    <string name="install_lsm_detail">Read /proc/kallsyms as root, before anything is written.</string>
     <string name="install_lsm_renamed">This kernel registers %1$d of the hooks this build patches in under a name this build has never adapted: %2$s. The rest can still be patched in — these will not be, and the protection they carry stays off. Choose whether to patch anyway.</string>
     <string name="install_lsm_absent">This kernel has no %1$s at all. Nothing to adapt and no patch will add it; the protection that needs it stays off on this device.</string>
     <string name="install_lsm_complete">Every hook this build patches in is where the kernel keeps it.</string>
     <string name="install_lsm_confirm">Patch with the hooks we have</string>
     <string name="install_lsm_accepted">Acknowledged: the hooks this build never adapted stay unpatched.</string>
-    <string name="install_lsm_unprobed">The hook probe could not run (no root shell yet), so the choice cannot be offered.</string>
     <string name="install_boot_risk_warning">Rewriting the boot state can leave some devices unable to boot: keep an untouched copy of the original image before this one is flashed.</string>
 
     <string name="settings_boot_state_spoof">Hide bootloader state</string>
-    <string name="settings_boot_state_spoof_summary">Report a locked bootloader with a verified boot chain, hiding the unlock state, the warranty bit and dm-verity failures. The kernel rewrites the command line before init reads it; on late load, the properties are rewritten instead. Set when the boot image is patched.</string>
     <string name="settings_hide_adb">Hide USB debugging</string>
-    <string name="settings_susfs">SUSFS</string>
-    <string name="settings_susfs_summary">Whether the SUSFS kernel module is loaded at boot. This is decided when the image is patched, so it can only be changed by re-flashing; the value shown here is what the kernel was told.</string>
-    <string name="settings_susfs_open">Hidden modules, mounts and paths</string>
-    <string name="settings_susfs_open_summary">Edit the lists the loaded module keeps in the kernel. They apply immediately and are lost on reboot.</string>
-    <string name="settings_susfs_how">Change it in the install centre</string>
-    <string name="settings_susfs_how_summary">Patching an image with the SUSFS option writes the choice into the kernel command line, where it is read before userspace starts.</string>
-    <string name="settings_hide_adb_summary">Report adb_enabled as off in the settings database so apps stop seeing a debug bridge. USB debugging really does turn off on the next boot until this is disabled again</string>
     <string name="settings_hide_developer_options">Hide developer options</string>
-    <string name="settings_hide_developer_options_summary">Report development_settings_enabled as off in the settings database so apps stop treating the device as a development build. Takes effect on the next boot</string>
     <string name="menu_sort">Sort</string>
-    <string name="sort_by_name">Application name</string>
-    <string name="sort_by_package_name">Package name</string>
-    <string name="sort_by_install_time">Install time</string>
-    <string name="sort_by_update_time">Update time</string>
-    <string name="sort_reverse">Reverse</string>
     <string name="profile_flags_desc_no_new_privs">Prevent further privilege escalation via LumiSU from within the context of this root profile</string>
     <string name="module_shortcut_copy_scheme">Copy URL scheme</string>
     <string name="module_shortcut_scheme_copied">URL scheme copied</string>
@@ -462,18 +432,12 @@
     <string name="block_guard_mode_block_summary">No card and no way to say yes: every write to a block device fails, including the ones this app would make.</string>
     <string name="block_guard_mode_off_summary">Nothing is intercepted. Only use this on a device you can re-flash.</string>
     <string name="block_guard_mode_summary">Ask shows the card. Refuse never runs the command. Terminate also kills the processes and quarantines the program. Off stands aside.</string>
-    <string name="block_guard_summary">Any command that writes a partition stops and asks first.</string>
     <string name="block_guard_mode_kill">Terminate</string>
     <string name="block_guard_mode_kill_summary">The command never runs: the processes behind it are killed and the program is moved to quarantine. A script under /sdcard or /data/local/tmp is taken away.</string>
     <string name="security_title">Security center</string>
-    <string name="security_summary">What the gate has already stopped, and the programs it moved out of the way.</string>
-    <string name="security_events">Events: %1$d</string>
-    <string name="security_quarantine">Quarantined: %1$d</string>
-    <string name="security_empty">Nothing has been stopped yet.</string>
     <string name="security_note">Kill mode logs here. The file it moved is kept, not deleted, so a wrong call is recoverable and the log says where it went.</string>
     <string name="security_clear">Clear the log and the quarantine</string>
     <string name="partitions_title">Partition fingerprints</string>
-    <string name="partitions_summary">Our own baseline, recorded when this app installs itself and again after every write it makes. A boot image we flashed is the normal state, not tampering.</string>
     <string name="partitions_ok">Every partition matches the baseline.</string>
     <string name="partitions_none">No baseline yet. The next install records one.</string>
     <string name="partitions_mismatch">%1$d partition(s) no longer match the baseline.</string>
@@ -532,10 +496,6 @@
     <string name="root_probe_userspace_versions">Manager: %1$s; installed csud: %2$s. Their versions differ. The measured kernel meets the protocol requirement.</string>
     <string name="root_status_action_patch">Built-in driver: patch boot / init_boot with this build and flash it.</string>
     <string name="root_status_action_lkm">LKM: replace the .ko for this KMI, then reload it.</string>
-    <string name="root_status_settings_title">Binaries</string>
-    <string name="root_status_rollback">Roll back to the previous binaries</string>
-    <string name="root_status_rollback_done">Restored %1$s</string>
-    <string name="root_status_rollback_failed">Nothing to roll back: %1$s</string>
     <string name="install_target_unverified">The boot partitions on the selected slot have not been verified. Direct install is unavailable.</string>
     <string name="install_direct_warning">Direct install writes the selected boot partition on the displayed slot. Its layout is read from the device, not guessed from the Android version. A failed preflight stops before the partition write; a write or sync error is not a rollback. Do not reboot after a write error or an unverified OTA slot change.</string>
     <string name="install_known_issue_title">Known issue (1.0.23)</string>
@@ -556,5 +516,4 @@
     <string name="block_guard_spoof_summary">Which of the properties the kernel may rewrite when it hides the boot state. 0x3f is every property this build knows; clear a bit to leave that one visible.</string>
     <string name="block_guard_spoof_mask">Mask</string>
 
-    <string name="kernel_center_spoof_mask">Which boot-state properties the kernel may rewrite</string>
 </resources>
