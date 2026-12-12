@@ -117,22 +117,26 @@ pub use android::*;
 #[cfg(all(target_arch = "x86_64", target_os = "android"))]
 #[derive(RustEmbed)]
 #[folder = "bin/x86_64"]
+#[compression = "zstd"]
 struct Asset;
 
 #[cfg(all(target_arch = "aarch64", target_os = "android"))]
 #[derive(RustEmbed)]
 #[folder = "bin/aarch64"]
+#[compression = "zstd"]
 struct Asset;
 
 #[cfg(all(target_arch = "riscv64", target_os = "android"))]
 #[derive(RustEmbed)]
 #[folder = "bin/riscv64"]
+#[compression = "zstd"]
 struct Asset;
 
 // If not Android, ie. macos, linux, windows, include all architectures.
 #[cfg(not(target_os = "android"))]
 #[derive(RustEmbed)]
 #[folder = "bin"]
+#[compression = "zstd"]
 struct Asset;
 
 #[allow(unused)]

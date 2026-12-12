@@ -18,6 +18,7 @@ anyhow = "1"
 log = "0.4"
 
 [patch.crates-io]
+include-flate-compress = { path = "third_party/include-flate-compress" }
 libc = { git = "https://github.com/rust-lang/libc", rev = "1a661633f11a261ff9c00b40875ef72f1cbec818" }
 
 [profile.release]
