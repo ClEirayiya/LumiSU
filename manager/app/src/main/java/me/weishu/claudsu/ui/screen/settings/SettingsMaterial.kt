@@ -32,9 +32,6 @@ import androidx.compose.material.icons.filled.VerifiedUser
 import me.weishu.claudsu.ui.component.material.ExpressiveIcon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +56,8 @@ import me.weishu.claudsu.ui.component.material.SegmentedSwitchItem
 import me.weishu.claudsu.ui.component.material.SendLogBottomSheet
 import me.weishu.claudsu.ui.component.material.SnackBarHost
 import me.weishu.claudsu.ui.component.uninstalldialog.UninstallDialog
+import me.weishu.claudsu.ui.component.material.PageScrollBehavior
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 /**
  * @author weishu
@@ -70,7 +69,7 @@ fun SettingPagerMaterial(
     actions: SettingsScreenActions,
     bottomInnerPadding: Dp,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
     val snackBarHost = remember { SnackbarHostState() }
     val showUninstallDialog = rememberSaveable { mutableStateOf(false) }
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -410,7 +409,7 @@ stringResource(id = R.string.settings_ui_mode_glass),
 
 @Composable
 private fun TopBar(
-    scrollBehavior: TopAppBarScrollBehavior? = null
+    scrollBehavior: PageScrollBehavior? = null
 ) {
     PageTopBar(
         title = stringResource(R.string.settings),

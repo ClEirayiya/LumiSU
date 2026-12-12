@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -54,6 +55,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.basic.Text as CouiText
 import me.weishu.claudsu.ui.component.material.ExpressiveIcon
 import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 @Composable
 fun FlashScreenMaterial(
@@ -68,6 +70,7 @@ fun FlashScreenMaterial(
         return
     }
     val scrollState = rememberScrollState()
+    val scrollBehavior = rememberPageScrollBehavior()
     if (state.showJailbreakWarning) {
         JailbreakFlashWarningDialog(
             onConfirm = actions.onConfirmJailbreakWarning,
@@ -92,6 +95,7 @@ fun FlashScreenMaterial(
                         }
                     ),
                     onBack = actions.onBack,
+                    scrollBehavior = scrollBehavior,
                     actions = {
                         ExpressiveIconButton(onClick = actions.onSaveLog) {
                             ExpressiveIcon(Icons.Filled.Save, stringResource(R.string.save_log))
@@ -129,6 +133,7 @@ fun FlashScreenMaterial(
                     start = innerPadding.calculateStartPadding(layoutDirection),
                     end = innerPadding.calculateEndPadding(layoutDirection),
                 )
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(scrollState)
                 .then(probe("flash.page"))
         ) {
@@ -172,6 +177,7 @@ private fun FlashScreenCoui(
     snackBarHost: SnackbarHostState,
 ) {
     val scrollState = rememberScrollState()
+    val scrollBehavior = rememberPageScrollBehavior()
     if (state.showJailbreakWarning) {
         JailbreakFlashWarningDialog(
             onConfirm = actions.onConfirmJailbreakWarning,
@@ -196,6 +202,7 @@ private fun FlashScreenCoui(
                             }
                     ),
                     onBack = actions.onBack,
+                    scrollBehavior = scrollBehavior,
                     actions = {
                         // COUI's IconButton has no container disc, so the glyph sits on the bar
                         // rather than in a white circle (UI-DEFECTS D-06).
@@ -237,6 +244,7 @@ private fun FlashScreenCoui(
                     start = innerPadding.calculateStartPadding(layoutDirection),
                     end = innerPadding.calculateEndPadding(layoutDirection),
                 )
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(scrollState)
                 .then(probe("flash.page"))
         ) {

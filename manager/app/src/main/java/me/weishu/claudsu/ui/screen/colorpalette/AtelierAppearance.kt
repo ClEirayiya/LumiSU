@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import me.weishu.claudsu.ui.component.material.SegmentedColumn
 import me.weishu.claudsu.ui.component.material.SegmentedDropdownItem
 import me.weishu.claudsu.ui.component.material.SegmentedSwitchItem
 import me.weishu.claudsu.ui.component.material.TonalCard
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 import me.weishu.claudsu.ui.theme.ColorMode
 import me.weishu.claudsu.ui.theme.keyColorOptions
 import kotlin.math.roundToInt
@@ -58,18 +60,22 @@ import kotlin.math.roundToInt
 @Composable
 fun AtelierAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenActions) {
     val settings = state.uiState
+    val scrollBehavior = rememberPageScrollBehavior()
     ExpressiveScaffold(
         topBar = {
             PageTopBar(
                 title = stringResource(R.string.settings_theme),
                 onBack = actions.onBack,
+                scrollBehavior = scrollBehavior,
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
             )
         },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { insets ->
         LazyColumn(
-            modifier = Modifier.padding(insets),
+            modifier = Modifier
+                .padding(insets)
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

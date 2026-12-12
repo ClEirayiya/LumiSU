@@ -55,11 +55,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -121,6 +118,8 @@ import java.text.NumberFormat
 import me.weishu.claudsu.ui.component.material.ExpressiveButton
 import me.weishu.claudsu.ui.component.material.ExpressiveTonalButton
 import me.weishu.claudsu.ui.component.material.ExpressiveDivider
+import me.weishu.claudsu.ui.component.material.PageScrollBehavior
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @Composable
@@ -137,7 +136,7 @@ fun ModuleRepoScreenMaterial(
     val refreshTick = remember { mutableIntStateOf(0) }
     val pullToRefreshState = rememberPullToRefreshState()
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
 
     ExpressiveScaffold(
@@ -477,7 +476,7 @@ fun ModuleRepoDetailScreenMaterial(
     var pendingDownload by remember { mutableStateOf<(() -> Unit)?>(null) }
     val confirmDialog = rememberConfirmDialog(onConfirm = { pendingDownload?.invoke() })
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
 
     ExpressiveScaffold(
         topBar = {
@@ -628,7 +627,7 @@ private fun ReadmePage(
     state: ModuleRepoDetailUiState,
     onRetry: () -> Unit,
     innerPadding: PaddingValues,
-    scrollBehavior: TopAppBarScrollBehavior
+    scrollBehavior: PageScrollBehavior
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val isReady = rememberContentReady()
@@ -715,7 +714,7 @@ fun ReleasesPage(
     state: ModuleRepoDetailUiState,
     onRetry: () -> Unit,
     innerPadding: PaddingValues,
-    scrollBehavior: TopAppBarScrollBehavior,
+    scrollBehavior: PageScrollBehavior,
     confirmTitle: String,
     confirmDialog: ConfirmDialogHandle,
     scope: CoroutineScope,
@@ -985,7 +984,7 @@ private fun InfoLinkItem(
 fun InfoPage(
     state: ModuleRepoDetailUiState,
     innerPadding: PaddingValues,
-    scrollBehavior: TopAppBarScrollBehavior,
+    scrollBehavior: PageScrollBehavior,
     uriHandler: UriHandler,
 ) {
     val layoutDirection = LocalLayoutDirection.current

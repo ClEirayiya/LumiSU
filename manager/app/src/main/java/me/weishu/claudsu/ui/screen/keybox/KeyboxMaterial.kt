@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -37,6 +35,7 @@ import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.workspace.probe
 import io.github.suqi8.coui.kmp.basic.Text as CouiText
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 @Composable
 internal fun KeyboxScreenMaterial(state: KeyboxUiState, actions: KeyboxActions) {
@@ -49,7 +48,7 @@ internal fun KeyboxScreenMaterial(state: KeyboxUiState, actions: KeyboxActions) 
 
 @Composable
 private fun KeyboxBodyMaterial(state: KeyboxUiState, actions: KeyboxActions) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
 
     ExpressiveScaffold(
         topBar = {
@@ -216,7 +215,7 @@ private fun KeyboxBodyMaterial(state: KeyboxUiState, actions: KeyboxActions) {
  */
 @Composable
 private fun KeyboxBodyCoui(state: KeyboxUiState, actions: KeyboxActions) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
     val scheme = COUITheme.colorScheme
 
     ExpressiveScaffold(

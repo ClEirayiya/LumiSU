@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,6 +19,7 @@ import me.weishu.claudsu.ui.UiSkin
 import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 /**
  * The page owns its own `Scaffold` so it gets an opaque background and a real top bar.
@@ -33,7 +32,7 @@ internal fun KernelCenterMaterial(
     onBack: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
     // The glass skin paints the wash behind this scaffold, so the scaffold itself has to stop
     // painting over it. Everything else stays identical: same bar, same list, same numbers.
     val glass = LocalUiSkin.current == UiSkin.Glass

@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -59,6 +60,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 import me.weishu.claudsu.ui.component.material.ExpressiveIcon
 import me.weishu.claudsu.ui.component.material.ExpressiveSurface
 import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @Composable
@@ -68,6 +70,7 @@ fun ExecuteModuleActionScreenMaterial(
     snackBarHost: SnackbarHostState,
 ) {
     val scrollState = rememberScrollState()
+    val scrollBehavior = rememberPageScrollBehavior()
     val threshold = with(LocalDensity.current) { 100.dp.toPx() }
     val fabExpanded by remember {
         var previousScroll = 0
@@ -105,6 +108,7 @@ fun ExecuteModuleActionScreenMaterial(
                 PageTopBar(
                     title = state.title ?: stringResource(R.string.action),
                     onBack = actions.onBack,
+                    scrollBehavior = scrollBehavior,
                     actions = {
                         val saveLabel = stringResource(R.string.save_log)
                         // COUI's IconButton carries no container colour, so the glyph sits on the
@@ -151,6 +155,7 @@ fun ExecuteModuleActionScreenMaterial(
                     start = innerPadding.calculateStartPadding(layoutDirection),
                     end = innerPadding.calculateEndPadding(layoutDirection),
                 )
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(scrollState)
                 .then(probe("exec.page"))
         ) {

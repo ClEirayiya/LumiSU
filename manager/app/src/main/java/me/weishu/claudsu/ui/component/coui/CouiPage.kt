@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
+import io.github.suqi8.coui.kmp.basic.ScrollBehavior
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
 import io.github.suqi8.coui.kmp.basic.TopAppBar
 import io.github.suqi8.coui.kmp.theme.COUITheme
@@ -47,6 +48,7 @@ fun CouiTopBar(
     actions: @Composable RowScope.() -> Unit = {},
     navigationIcon: (@Composable () -> Unit)? = null,
     containerColor: Color = COUITheme.colorScheme.backgroundWithCard,
+    scrollBehavior: ScrollBehavior? = null,
 ) {
     TopAppBar(
         title = title,
@@ -55,6 +57,7 @@ fun CouiTopBar(
         subtitle = subtitle ?: "",
         navigationIcon = { if (navigationIcon != null) navigationIcon() else if (onBack != null) CouiBackButton(onBack) },
         actions = actions,
+        scrollBehavior = scrollBehavior,
     )
 }
 
@@ -67,6 +70,7 @@ fun CouiSmallTopBar(
     actions: @Composable RowScope.() -> Unit = {},
     navigationIcon: (@Composable () -> Unit)? = null,
     containerColor: Color = COUITheme.colorScheme.backgroundWithCard,
+    scrollBehavior: ScrollBehavior? = null,
 ) {
     SmallTopAppBar(
         title = title,
@@ -75,5 +79,6 @@ fun CouiSmallTopBar(
         subtitle = subtitle ?: "",
         navigationIcon = { if (navigationIcon != null) navigationIcon() else if (onBack != null) CouiBackButton(onBack) },
         actions = actions,
+        scrollBehavior = scrollBehavior,
     )
 }

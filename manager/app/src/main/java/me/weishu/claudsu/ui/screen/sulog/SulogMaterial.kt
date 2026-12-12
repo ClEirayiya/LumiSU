@@ -44,11 +44,8 @@ import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -90,13 +87,15 @@ import me.weishu.claudsu.ui.component.statustag.StatusTag
 import me.weishu.claudsu.ui.util.SulogEntry
 import me.weishu.claudsu.ui.util.SulogEventFilter
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.PageScrollBehavior
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 @Composable
 fun SulogScreenMaterial(
     state: SulogScreenState,
     actions: SulogActions,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
     val pullToRefreshState = rememberPullToRefreshState()
     val listState = rememberLazyListState()
     val haptic = LocalHapticFeedback.current
@@ -411,7 +410,7 @@ private fun SulogTopBar(
     onBack: () -> Unit,
     onClean: () -> Unit,
     filterMenu: @Composable () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior,
+    scrollBehavior: PageScrollBehavior,
 ) {
     ExpressiveSurface(color = colorScheme.surfaceContainer, contentColor = colorScheme.onSurface) {
         Column(modifier = Modifier.fillMaxWidth()) {

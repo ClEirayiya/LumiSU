@@ -29,9 +29,6 @@ import me.weishu.claudsu.ui.component.material.ExpressiveButton
 import me.weishu.claudsu.ui.component.material.ExpressiveSecondaryButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,13 +59,15 @@ import me.weishu.claudsu.ui.util.ShellHighlightColors
 import me.weishu.claudsu.ui.util.rememberShellHighlight
 import me.weishu.claudsu.ui.component.material.ExpressiveLoadingIndicator
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.PageScrollBehavior
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 @Composable
 internal fun ScriptRunScreenMaterial(
     state: ScriptRunUiState,
     actions: ScriptRunActions,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
 
     ExpressiveScaffold(
         topBar = {
@@ -318,7 +317,7 @@ private fun SourceSection(prepared: PreparedScript) {
 @Composable
 private fun TopBar(
     onBack: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior,
+    scrollBehavior: PageScrollBehavior,
     modifier: Modifier = Modifier,
 ) {
     PageTopBar(

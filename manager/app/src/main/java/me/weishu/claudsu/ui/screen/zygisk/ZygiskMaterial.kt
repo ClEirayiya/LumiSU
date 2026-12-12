@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +30,7 @@ import me.weishu.claudsu.ui.component.material.ExpressiveScaffold
 import me.weishu.claudsu.ui.component.material.ExpressiveSwitch
 import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 /**
  * Nodes are named through the shared [probe] seam (`WorkspaceMetrics.kt`), so the geometry
@@ -46,7 +45,7 @@ internal fun ZygiskScreenMaterial(
     state: ZygiskUiState,
     actions: ZygiskScreenActions,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
 
     ExpressiveScaffold(
         topBar = {

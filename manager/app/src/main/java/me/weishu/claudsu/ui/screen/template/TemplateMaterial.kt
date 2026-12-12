@@ -27,11 +27,8 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -63,6 +60,8 @@ import me.weishu.claudsu.ui.component.material.ExpressiveButton
 import me.weishu.claudsu.ui.component.material.ExpressiveExtendedFab
 import me.weishu.claudsu.ui.component.material.ExpressiveDropdownMenu
 import me.weishu.claudsu.ui.component.material.ExpressiveMenuItem
+import me.weishu.claudsu.ui.component.material.PageScrollBehavior
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 /**
  * @author weishu
@@ -76,7 +75,7 @@ fun AppProfileTemplateScreenMaterial(
     snackBarHost: SnackbarHostState,
 ) {
     val haptic = LocalHapticFeedback.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
     val pullToRefreshState = rememberPullToRefreshState()
     val listState = rememberLazyListState()
     val threshold = with(LocalDensity.current) { 100.dp.toPx() }
@@ -271,7 +270,7 @@ private fun TopBar(
     onBack: () -> Unit,
     onImport: () -> Unit = {},
     onExport: () -> Unit = {},
-    scrollBehavior: TopAppBarScrollBehavior? = null
+    scrollBehavior: PageScrollBehavior? = null
 ) {
     val haptic = LocalHapticFeedback.current
     PageTopBar(

@@ -8,8 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import me.weishu.claudsu.ui.LocalUiSkin
@@ -38,12 +38,16 @@ fun PageTopBar(
     onBack: (() -> Unit)? = null,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
-    scrollBehavior: TopAppBarScrollBehavior? = null,
+    scrollBehavior: PageScrollBehavior? = null,
     containerColor: Color? = null,
     windowInsets: WindowInsets? = null,
     small: Boolean = false,
     large: Boolean = false,
 ) {
+    DisposableEffect(scrollBehavior) {
+        scrollBehavior?.attachBar()
+        onDispose { scrollBehavior?.detachBar() }
+    }
     if (LocalUiSkin.current == UiSkin.Coui) {
         val barColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainer
         if (small) {
@@ -55,6 +59,7 @@ fun PageTopBar(
                 navigationIcon = navigationIcon,
                 actions = actions,
                 containerColor = barColor,
+                scrollBehavior = scrollBehavior?.coui,
             )
         } else {
             CouiTopBar(
@@ -65,6 +70,7 @@ fun PageTopBar(
                 navigationIcon = navigationIcon,
                 actions = actions,
                 containerColor = barColor,
+                scrollBehavior = scrollBehavior?.coui,
             )
         }
         return
@@ -89,7 +95,7 @@ fun PageTopBar(
             navigationIcon = navSlot,
             actions = actions,
             colors = barColors,
-            scrollBehavior = scrollBehavior,
+            scrollBehavior = scrollBehavior?.material,
             windowInsets = barInsets,
         )
         return
@@ -100,7 +106,7 @@ fun PageTopBar(
         navigationIcon = navSlot,
         actions = actions,
         colors = barColors,
-        scrollBehavior = scrollBehavior,
+        scrollBehavior = scrollBehavior?.material,
         windowInsets = barInsets,
     )
 }

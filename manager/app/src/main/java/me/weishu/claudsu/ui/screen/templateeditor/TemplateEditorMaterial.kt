@@ -18,9 +18,6 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -35,13 +32,15 @@ import me.weishu.claudsu.ui.component.profile.RootProfileConfig
 import me.weishu.claudsu.ui.component.material.ExpressiveIcon
 import me.weishu.claudsu.ui.component.material.ExpressiveIconButton
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.PageScrollBehavior
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 @Composable
 fun TemplateEditorScreenMaterial(
     state: TemplateEditorUiState,
     actions: TemplateEditorActions,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
 
     ExpressiveScaffold(
         topBar = {
@@ -182,7 +181,7 @@ private fun TopBar(
     onBack: () -> Unit,
     onDelete: () -> Unit = {},
     onSave: () -> Unit = {},
-    scrollBehavior: TopAppBarScrollBehavior? = null
+    scrollBehavior: PageScrollBehavior? = null
 ) {
     PageTopBar(
         title = title,

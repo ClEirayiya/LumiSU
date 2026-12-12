@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +35,7 @@ import me.weishu.claudsu.ui.component.material.ExpressiveSwitch
 import me.weishu.claudsu.ui.component.material.PageTopBar
 import me.weishu.claudsu.ui.workspace.WorkspaceNotice
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 /**
  * The SUSFS console.
@@ -48,7 +47,7 @@ import me.weishu.claudsu.ui.workspace.probe
  */
 @Composable
 internal fun SusfsScreenMaterial(state: SusfsUiState, actions: SusfsActions) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
 
     ExpressiveScaffold(
         topBar = {

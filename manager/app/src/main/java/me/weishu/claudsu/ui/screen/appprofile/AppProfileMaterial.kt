@@ -30,9 +30,6 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +68,8 @@ import me.weishu.claudsu.ui.viewmodel.SuperUserViewModel
 import me.weishu.claudsu.ui.component.material.ExpressiveDropdownMenu
 import me.weishu.claudsu.ui.component.material.ExpressiveMenuItem
 import me.weishu.claudsu.ui.workspace.probe
+import me.weishu.claudsu.ui.component.material.PageScrollBehavior
+import me.weishu.claudsu.ui.component.material.rememberPageScrollBehavior
 
 /**
  * @author weishu
@@ -82,7 +81,7 @@ fun AppProfileScreenMaterial(
     actions: AppProfileActions,
     snackBarHost: SnackbarHostState,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberPageScrollBehavior()
 
     ExpressiveScaffold(
         topBar = {
@@ -341,7 +340,7 @@ private fun AppProfileInner(
 private fun TopBar(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior? = null,
+    scrollBehavior: PageScrollBehavior? = null,
     isUidGroup: Boolean = false,
     showActions: Boolean = true,
     packageName: String = "",
