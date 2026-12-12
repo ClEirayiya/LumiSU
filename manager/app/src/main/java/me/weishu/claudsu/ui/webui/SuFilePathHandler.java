@@ -10,6 +10,7 @@ import androidx.annotation.WorkerThread;
 import androidx.webkit.WebViewAssetLoader;
 
 import com.topjohnwu.superuser.Shell;
+import com.topjohnwu.superuser.ShellUtils;
 import com.topjohnwu.superuser.io.SuFile;
 import com.topjohnwu.superuser.io.SuFileInputStream;
 
@@ -17,6 +18,8 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.GZIPInputStream;
 
@@ -58,7 +61,8 @@ public final class SuFilePathHandler implements WebViewAssetLoader.PathHandler {
     @NonNull
     private final File mDirectory;
 
-    private final Shell mShell;
+    private final RootFileAccess mRootFileAccess;
+    private volatile File mRootRealDirectory;
     private final InsetsSupplier mInsetsSupplier;
     private final OnInsetsRequestedListener mOnInsetsRequestedListener;
     private final Context mContext;
@@ -98,11 +102,76 @@ public final class SuFilePathHandler implements WebViewAssetLoader.PathHandler {
                 throw new IllegalArgumentException("The given directory \"" + directory
                         + "\" doesn't exist under an allowed app internal storage directory");
             }
-            mShell = rootShell;
+            mRootFileAccess = new LibSuRootFileAccess(rootShell);
         } catch (IOException e) {
             throw new IllegalArgumentException(
                     "Failed to resolve the canonical path for the given directory: "
                             + directory.getPath(), e);
+        }
+    }
+
+    /** Asset IO boundary: production uses libsu; tests model a root-only module directory. */
+    interface RootFileAccess {
+        @NonNull File resolveDirectory(@NonNull File directory) throws IOException;
+        @NonNull File resolveRegularFile(@NonNull File file) throws IOException;
+        @NonNull InputStream open(@NonNull File file) throws IOException;
+    }
+
+    SuFilePathHandler(@NonNull Context context, @NonNull File directory,
+                      @NonNull RootFileAccess rootFileAccess,
+                      @NonNull InsetsSupplier insetsSupplier,
+                      OnInsetsRequestedListener onInsetsRequestedListener) {
+        try {
+            mContext = context;
+            mInsetsSupplier = insetsSupplier;
+            mOnInsetsRequestedListener = onInsetsRequestedListener;
+            mDirectory = new File(getCanonicalDirPath(directory));
+            if (!isAllowedInternalStorageDir(context)) {
+                throw new IllegalArgumentException("The given directory \"" + directory
+                        + "\" doesn't exist under an allowed app internal storage directory");
+            }
+            mRootFileAccess = rootFileAccess;
+        } catch (IOException e) {
+            throw new IllegalArgumentException(
+                    "Failed to resolve the canonical path for the given directory: "
+                            + directory.getPath(), e);
+        }
+    }
+
+    private static final class LibSuRootFileAccess implements RootFileAccess {
+        private final Shell shell;
+
+        LibSuRootFileAccess(Shell shell) {
+            this.shell = shell;
+        }
+
+        @NonNull
+        private File resolve(@NonNull File file, char type) throws IOException {
+            // libsu runs this on the root shell. The app UID never has to traverse /data/adb.
+            // Validate the resolved target as well: toybox readlink -f may print a missing path
+            // with status zero, which must remain a 404 instead of reaching the FIFO reader.
+            String escaped = ShellUtils.escapedString(file.getAbsolutePath());
+            String command = "resolved=$(readlink -f -- " + escaped + ") && [ -" + type
+                    + " \"$resolved\" ] && printf '%s\\n' \"$resolved\"";
+            List<String> out = new ArrayList<>();
+            List<String> err = new ArrayList<>();
+            Shell.Result result = shell.newJob().add(command).to(out, err).exec();
+            if (!result.isSuccess() || out.size() != 1 || !out.get(0).startsWith("/")) {
+                throw new IOException("Unable to resolve module asset: " + file.getPath());
+            }
+            return new File(out.get(0));
+        }
+
+        @NonNull @Override public File resolveDirectory(@NonNull File directory) throws IOException {
+            return resolve(directory, 'd');
+        }
+
+        @NonNull @Override public File resolveRegularFile(@NonNull File file) throws IOException {
+            return resolve(file, 'f');
+        }
+
+        @NonNull @Override public InputStream open(@NonNull File file) throws IOException {
+            return openFile(file, shell);
         }
     }
 
@@ -118,22 +187,33 @@ public final class SuFilePathHandler implements WebViewAssetLoader.PathHandler {
 
     public static File getCanonicalFileIfChild(@NonNull File parent, @NonNull String child)
             throws IOException {
-        String parentCanonicalPath = getCanonicalDirPath(parent.getCanonicalFile().toPath().toRealPath().toFile());
-        // getCanonicalPath does not resolve reparse points on Windows, so a symbolic link that
-        // escaped the directory still matched the parent prefix there. toRealPath resolves links
-        // and junctions on every platform; a missing file falls back to the canonical path, which
-        // is what the asset loader wants for a plain 404.
-        File candidate = new File(parent, child);
-        String childCanonicalPath;
-        try {
-            childCanonicalPath = candidate.toPath().toRealPath().toString();
-        } catch (java.nio.file.NoSuchFileException e) {
-            childCanonicalPath = candidate.getCanonicalPath();
-        }
+        // This check is deliberately lexical. Module webroot parents are root-only and the
+        // manager UID cannot call toRealPath on them. Symlinks are checked below with libsu.
+        String parentCanonicalPath = getCanonicalDirPath(parent);
+        String childCanonicalPath = new File(parent, child).getCanonicalPath();
         if (childCanonicalPath.startsWith(parentCanonicalPath)) {
             return new File(childCanonicalPath);
         }
         return null;
+    }
+
+    private static boolean isInside(@NonNull File directory, @NonNull File file) throws IOException {
+        return file.getPath().startsWith(getCanonicalDirPath(directory));
+    }
+
+    @NonNull
+    private File getRootRealDirectory() throws IOException {
+        File directory = mRootRealDirectory;
+        if (directory == null) {
+            synchronized (this) {
+                directory = mRootRealDirectory;
+                if (directory == null) {
+                    directory = mRootFileAccess.resolveDirectory(mDirectory);
+                    mRootRealDirectory = directory;
+                }
+            }
+        }
+        return directory;
     }
 
     @NonNull
@@ -218,7 +298,12 @@ public final class SuFilePathHandler implements WebViewAssetLoader.PathHandler {
         try {
             File file = getCanonicalFileIfChild(mDirectory, path);
             if (file != null) {
-                InputStream is = openFile(file, mShell);
+                File realFile = mRootFileAccess.resolveRegularFile(file);
+                if (!isInside(getRootRealDirectory(), realFile)) {
+                    Log.e(TAG, "Resolved module asset escaped webroot: " + path);
+                    return notFound();
+                }
+                InputStream is = mRootFileAccess.open(realFile);
                 String mimeType = guessMimeType(path);
                 return new WebResourceResponse(mimeType, null, is);
             } else {
@@ -229,6 +314,11 @@ public final class SuFilePathHandler implements WebViewAssetLoader.PathHandler {
         } catch (IOException e) {
             Log.e(TAG, "Error opening the requested path: " + path, e);
         }
+        return notFound();
+    }
+
+    @NonNull
+    private static WebResourceResponse notFound() {
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
                 java.util.Collections.emptyMap(), new ByteArrayInputStream("Module asset not found".getBytes(StandardCharsets.UTF_8)));
     }

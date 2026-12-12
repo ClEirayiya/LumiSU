@@ -38,7 +38,7 @@ class WebUiCompatibilityTest {
         val policy = WebUiOrigin.framePolicy()
         assertTrue(policy.contains("frame-src 'self'")); assertTrue(policy.contains("object-src 'none'")); assertFalse(policy.contains("*"))
     }
-    @Test fun assetTraversalAndSymlinksCannotLeaveRoot() {
+    @Test fun assetTraversalCannotLeaveRootWithoutTouchingTheFileSystem() {
         val directory = Files.createTempDirectory("webui-root").toFile()
         try {
             val root = directory.resolve("webroot").apply { mkdirs() }
@@ -46,8 +46,9 @@ class WebUiCompatibilityTest {
             root.resolve("index.html").writeText("ok")
             assertEquals(root.resolve("index.html").canonicalFile, SuFilePathHandler.getCanonicalFileIfChild(root, "index.html"))
             assertNull(SuFilePathHandler.getCanonicalFileIfChild(root, "../private"))
-            Files.createSymbolicLink(root.resolve("escape").toPath(), directory.resolve("private").toPath())
-            assertNull(SuFilePathHandler.getCanonicalFileIfChild(root, "escape"))
+            // Symlink resolution belongs to the root IO layer. Doing it here would reopen the
+            // /data/adb Permission denied path that made every module WebUI return 404.
+            // Symlinks and existence checks happen later in the root-only handler test.
         } finally { directory.deleteRecursively() }
     }
     @Test fun fullSurfaceThemesReallyChangeTheBackground() {
