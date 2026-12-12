@@ -46,7 +46,7 @@ The following checks pass in this workstation:
 BUILD SUCCESSFUL
 
 ./manager/gradlew :app:testDebugUnitTest --offline --console=plain
-BUILD SUCCESSFUL (68 suites, 439 tests, 0 failures)
+BUILD SUCCESSFUL (70 suites, 446 tests, 0 failures)
 
 ./manager/gradlew :app:assembleDebug --offline --console=plain
 BUILD SUCCESSFUL

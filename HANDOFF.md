@@ -20,7 +20,7 @@ COUI 是完整皮肤，各页的 Material 实现内部按 `LocalUiSkin` 分支�
 - 内核模块：`userspace/csud/bin/<arch>/` 下按 KMI 分目录，源与 `claudsu-build.json` 的 `kmis` 一一对应。
   每个 `.ko` 的 `.modinfo` 带 `claudsu_source_hash`，必须等于 `scripts/verify_lkm_provenance.py --print-hash` 的当前值。
 - 本机已有用户自己的 ace5u 上游 `kernelsu`；ClaudSU 自己的模块名是 `claudsu`，应用只统计 `^claudsu `。
-- 管理器单元测试：`:app:testDebugUnitTest` 共 68 个 suite / 439 个用例（含 Paparazzi 几何审计与 Robolectric 交互测试）。
+- 管理器单元测试：`:app:testDebugUnitTest` 共 70 个 suite / 446 个用例（含 Paparazzi 几何审计与 Robolectric 交互测试）。
 
 ## 3. 快速构建
 
@@ -36,7 +36,7 @@ cd manager        # settings.gradle.kts 在 manager/，不在上一级
 
 `-PcsuSkipProvenance` 跳过 `verifyClaudSuLkm`（内嵌 `libcsud.so` 未做 provenance 校验，不影响功能）。
 产物目录：`manager/app/build/outputs/apk/debug/`，文件名由 `base { archivesName }` 决定，
-格式 `<name>_<versionName>_<managerVersionCode>-debug.apk`（当前 `LumiSU_1.0.31-test_1000031-debug.apk`）。
+格式 `<name>_<versionName>_<managerVersionCode>-debug.apk`（当前 `LumiSU_1.0.32-test_1000032-debug.apk`）。
 Release 出包：本机没有 Windows Rust 工具链，`E:\ClaudSU\build-apk.ps1` 的 `cargo` 路径不存在；实际可用的路线是
 在 WSL（Ubuntu-24.04，NDK `/root/build/android-ndk-r27c`）里用 `E:\ClaudSU\tools\_wsl_build_csuinit*.sh` /
 `_wsl_build_csud*.sh` 编出 **csuinit → 16 个 LKM → libcsud.so**（顺序不能反，`csud/build.rs` 会拒绝陈旧 csuinit），
