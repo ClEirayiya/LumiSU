@@ -1,6 +1,6 @@
 # ClaudSU 交接说明（开发者入口）
 
-最后更新：2026-12-11。本包是源码 + 完整文档，供另一位开发者接手。
+最后更新：2026-12-12。本包是源码 + 完整文档，供另一位开发者接手。
 **先读这一份，再按文档地图深入。**
 
 ## 1. 这是什么
@@ -43,6 +43,10 @@ Release 出包：本机没有 Windows Rust 工具链，`E:\ClaudSU\build-apk.ps1
 再把 .so 写回 `manager/app/src/main/jniLibs/<arch>/libcsud.so` 并更新 sidecar，最后在 Windows 侧执行
 `gradlew.bat :app:assembleRelease -PKEYSTORE_FILE=... -PcsuSourceHash=<指纹>`。注意 PATH 必须含 `C:\msys64\mingw64\bin`。
 WSL 构建脚本里的 `RUSTFLAGS` 必须带 `-C link-arg=-Wl,-z,max-page-size=16384`（NDK r27c 默认 4 KB，16 KB 页设备会拒绝加载）。
+
+`userspace/csud/bin` 的资源由 `rust-embed` 以 zstd 嵌入（`assets.rs` 的四个 `RustEmbed` 都写了 `#[compression = "zstd"]`）。
+压缩级别来自 `third_party/include-flate-compress`（vendored 的 0.3.4，只把 level 0 改成 19，经工作区 `[patch.crates-io]` 接入）——
+不要删除这个目录，否则 Cargo 会退回 crates.io 版本，`libcsud.so` 会重新变大。
 
 ## 4. 文档地图
 

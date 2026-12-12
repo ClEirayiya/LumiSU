@@ -26,7 +26,11 @@ The upstream snapshot used for this work is:
    alongside Material and Miuix. `LumiSUTheme` installs `LocalUiSkin` itself, so
    every page, preview and render test resolves the skin it was given; page bodies
    branch on `LocalUiSkin.current` and share one `Expressive*` bridge.
-6. Kept upstream license and attribution files intact. External upstream URLs are
+6. Vendored `include-flate-compress` 0.3.4 under `third_party/` with one edit: the
+   zstd encoder now runs at level 19 instead of level 0. `rust-embed` embeds the
+   `userspace/csud/bin` payload with `#[compression = "zstd"]`, which shrinks the
+   packaged `libcsud.so` by roughly 1.5 MB per architecture.
+7. Kept upstream license and attribution files intact. External upstream URLs are
    retained where they are required as actual service/repository endpoints.
 
 ## Verification
