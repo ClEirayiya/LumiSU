@@ -24,7 +24,6 @@ appiconloader = "1.5.0"
 protobuf = "4.36.1"
 commons-compress = "1.28.0"
 xz = "1.12"
-shizuku = "13.1.5"
 kyant-backdrop = "2.0.0-alpha03"
 kyant-shapes = "1.2.0"
 coui = "2.1.0"
@@ -71,11 +70,6 @@ com-github-topjohnwu-libsu-service = { group = "com.github.topjohnwu.libsu", nam
 com-github-topjohnwu-libsu-io = { group = "com.github.topjohnwu.libsu", name = "io", version.ref = "libsu" }
 
 dev-rikka-rikkax-parcelablelist = { module = "dev.rikka.rikkax.parcelablelist:parcelablelist", version.ref = "parcelablelist" }
-
-# Temporary-root page talks to Shizuku for a shell-uid (2000) process: kernel
-# race exploits cannot run inside the app's own untrusted_app + seccomp domain.
-dev-rikka-shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
-dev-rikka-shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }

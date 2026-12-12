@@ -212,7 +212,13 @@ android {
 
 androidComponents {
     onVariants(selector().withBuildType("release")) {
-        it.packaging.resources.excludes.addAll(listOf("META-INF/**", "kotlin/**", "**.bin"))
+        // protobuf-javalite ships every .proto as a Java resource twice (google/ and src/google/);
+        // nothing reads them at runtime, the generated classes live in the dex.
+        // commons-codec is a transitive dependency of commons-compress, but every class it
+        // contributes is pruned by R8 and only its Metaphone rule tables (.txt) were packaged.
+        it.packaging.resources.excludes.addAll(
+            listOf("META-INF/**", "kotlin/**", "**.bin", "**/*.proto", "org/apache/commons/codec/**")
+        )
     }
 }
 
@@ -255,11 +261,6 @@ dependencies {
     implementation(libs.com.github.topjohnwu.libsu.io)
 
     implementation(libs.dev.rikka.rikkax.parcelablelist)
-
-    // Temporary-root page: the exploit engine has to run as shell uid (2000);
-    // the app's own untrusted_app domain + seccomp blocks kernel-race payloads.
-    implementation(libs.dev.rikka.shizuku.api)
-    implementation(libs.dev.rikka.shizuku.provider)
 
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)

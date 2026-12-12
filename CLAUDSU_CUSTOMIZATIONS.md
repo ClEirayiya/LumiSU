@@ -30,7 +30,11 @@ The upstream snapshot used for this work is:
    zstd encoder now runs at level 19 instead of level 0. `rust-embed` embeds the
    `userspace/csud/bin` payload with `#[compression = "zstd"]`, which shrinks the
    packaged `libcsud.so` by roughly 1.5 MB per architecture.
-7. Kept upstream license and attribution files intact. External upstream URLs are
+7. Removed the temporary-root leftovers: the `rikka.shizuku` provider entry in
+   `AndroidManifest.xml`, both Shizuku dependencies, and the resource tables of two
+   dead transitive jars (the duplicate `.proto` copies from protobuf-javalite and the
+   Metaphone tables from commons-codec) are excluded from packaging.
+8. Kept upstream license and attribution files intact. External upstream URLs are
    retained where they are required as actual service/repository endpoints.
 
 ## Verification
