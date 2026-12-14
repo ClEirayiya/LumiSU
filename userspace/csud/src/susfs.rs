@@ -18,7 +18,7 @@
 //! reach that decision point, which is why [set_enabled] refuses instead of
 //! pretending to work.
 
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{Context, Result, bail, ensure};
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
@@ -44,8 +44,7 @@ const LOADER_ASSET: &str = "susfs/susfs_insmod";
 /// `/proc/susfs_avc_spoof` refuses to be switched on with "both contexts must
 /// resolve against this device's policy". `avc_priv_app_ctx` is left alone: the
 /// default `u:r:priv_app:s0:c512,c768` does resolve here.
-const PARAMS: &str =
-    "expose_proc=1 avc_su_ctx=u:r:csu:s0 su_ctx=u:r:csu:s0 or_su_ctx=u:r:csu:s0";
+const PARAMS: &str = "expose_proc=1 avc_su_ctx=u:r:csu:s0 su_ctx=u:r:csu:s0 or_su_ctx=u:r:csu:s0";
 /// The rule table we replay on every boot.
 ///
 /// The module keeps its rules in RAM: `rmmod` drops them and so does a reboot.
@@ -104,7 +103,7 @@ pub fn kmi() -> Result<&'static str> {
     kmi_from_release(&release)
 }
 
-fn kmi_from_release(release: &str) -> Result<&'static str> {
+pub(crate) fn kmi_from_release(release: &str) -> Result<&'static str> {
     let release = release.trim();
     let mut parts = release.split('.');
     let major: u32 = parts
@@ -135,6 +134,53 @@ fn kmi_from_release(release: &str) -> Result<&'static str> {
 
 fn asset_name(kmi: &str) -> String {
     format!("susfs/susfs_guard_lkm-{kmi}.ko")
+}
+
+/// Read-only packaging capability, independent of root and the running kernel.
+/// A release label alone is not support: both the loader and module must exist.
+pub fn supported_kmis() -> Vec<String> {
+    kmis_with_assets(|name| crate::assets::get_foreign_asset_data(name).is_ok())
+}
+
+fn kmis_with_assets(mut has_asset: impl FnMut(&str) -> bool) -> Vec<String> {
+    if !has_asset(LOADER_ASSET) {
+        return Vec::new();
+    }
+    let mut kmis: Vec<String> = KNOWN_KMIS
+        .iter()
+        .filter(|kmi| has_asset(&asset_name(kmi)))
+        .map(|kmi| (*kmi).to_owned())
+        .collect();
+    kmis.sort();
+    kmis.dedup();
+    kmis
+}
+
+/// Check the target payload, never the running kernel's enabled/legacy state.
+pub fn require_patch_support(kmi: &str, machine: u16) -> Result<()> {
+    ensure!(
+        machine == 183,
+        "[preflight/susfs] SUSFS assets require an arm64 target; nothing written"
+    );
+    ensure!(
+        supported_kmis().iter().any(|supported| supported == kmi),
+        "[preflight/susfs] no bundled SUSFS loader/module for target KMI {kmi:?}; nothing written"
+    );
+    Ok(())
+}
+
+/// Used after config migration too, so inherited and numeric forced values are checked.
+pub fn requested_in_config(config: &[String]) -> bool {
+    config
+        .iter()
+        .filter_map(|line| line.strip_prefix("force_feature="))
+        .any(|list| {
+            list.split(',')
+                .filter_map(|entry| entry.split_once(':'))
+                .any(|(name, value)| {
+                    matches!(name, "susfs" | "8") && value.parse::<u64>().is_ok_and(|v| v != 0)
+                })
+        })
 }
 
 pub fn loaded() -> bool {
@@ -204,12 +250,15 @@ pub fn status() -> String {
 
 /// Whether this device carries the pre-feature toggle, as one word for the CLI.
 ///
-/// [enabled] only reports it on a kernel that does not know the feature. The
-/// manager needs the raw fact even on a kernel that does: it is the only
-/// evidence this device ever ran with SUSFS on, and that is what decides
-/// whether the switch may be offered again after a re-flash.
+/// [enabled] only reports it on a kernel that does not know the feature. Keep
+/// the raw historical fact for diagnostics, not as a prerequisite for enabling
+/// SUSFS in a newly patched image.
 pub fn legacy_state() -> &'static str {
-    if legacy_enabled() { "enabled" } else { "disabled" }
+    if legacy_enabled() {
+        "enabled"
+    } else {
+        "disabled"
+    }
 }
 
 /// The first line of the last boot-time failure, if one was recorded.
@@ -240,8 +289,8 @@ pub fn decision_source() -> &'static str {
 fn write_atomic(path: &Path, bytes: &[u8], mode: u32) -> Result<()> {
     let staged = path.with_extension("staged");
     {
-        let mut file = fs::File::create(&staged)
-            .with_context(|| format!("create {}", staged.display()))?;
+        let mut file =
+            fs::File::create(&staged).with_context(|| format!("create {}", staged.display()))?;
         file.write_all(bytes)?;
         file.sync_all()?;
         fs::set_permissions(&staged, fs::Permissions::from_mode(mode))?;
@@ -335,7 +384,10 @@ fn proc_node(name: &str) -> String {
 /// Refuse early with something the UI can show, instead of an ENOENT from
 /// `/proc` that reads like a broken install.
 fn ensure_loaded() -> Result<()> {
-    ensure!(loaded(), "the SUSFS module is not loaded; patch the image with `csud boot-patch --susfs` and reboot");
+    ensure!(
+        loaded(),
+        "the SUSFS module is not loaded; patch the image with `csud boot-patch --susfs` and reboot"
+    );
     Ok(())
 }
 
@@ -382,14 +434,16 @@ fn rules_text() -> String {
 
 /// How many rules the next boot will replay.
 pub fn rule_count() -> usize {
-    rules_text().lines().filter(|line| parse_rule(line).is_some()).count()
+    rules_text()
+        .lines()
+        .filter(|line| parse_rule(line).is_some())
+        .count()
 }
 
 fn store_rules(lines: Vec<String>) -> Result<()> {
     let mut body = lines.join("\n");
     body.push('\n');
-    write_atomic(Path::new(RULES), body.as_bytes(), 0o600)
-        .context("write the SUSFS rule file")
+    write_atomic(Path::new(RULES), body.as_bytes(), 0o600).context("write the SUSFS rule file")
 }
 
 /// Add (`present`) or drop one exact `kind value` pair, keeping everything else.
@@ -566,7 +620,10 @@ pub fn state() -> Result<String> {
     let kmi = kmi().unwrap_or_default();
     lines.push(format!("kmi={kmi}"));
     lines.push(format!("loaded={}", u8::from(loaded())));
-    lines.push(format!("boot={}", if enabled() { "enabled" } else { "disabled" }));
+    lines.push(format!(
+        "boot={}",
+        if enabled() { "enabled" } else { "disabled" }
+    ));
     lines.push(format!("source={}", decision_source()));
     if !kmi.is_empty() {
         lines.push(format!("module={}", module_version(kmi)));
@@ -616,13 +673,19 @@ pub fn state() -> Result<String> {
     lines.push(format!("avc={}", u8::from(on)));
     lines.push(format!("avc_detail={detail}"));
 
-    lines.push(format!("hooks={}", parse_hooks(&read_node("open_redirect")?)));
+    lines.push(format!(
+        "hooks={}",
+        parse_hooks(&read_node("open_redirect")?)
+    ));
     Ok(lines.join("\n"))
 }
 
 pub fn add_module(name: &str) -> Result<()> {
     ensure_loaded()?;
-    ensure!(!name.is_empty() && !name.contains(char::is_whitespace), "a module name has no spaces");
+    ensure!(
+        !name.is_empty() && !name.contains(char::is_whitespace),
+        "a module name has no spaces"
+    );
     write_node("hide_modules", &format!("add {name}"))?;
     remember("module", name, true)
 }
@@ -650,8 +713,14 @@ pub fn clear_modules() -> Result<()> {
 
 pub fn add_mount(prefix: &str) -> Result<()> {
     ensure_loaded()?;
-    ensure!(prefix.starts_with('/'), "a mount prefix is an absolute path");
-    ensure!(!prefix.contains(char::is_whitespace), "a mount prefix has no spaces");
+    ensure!(
+        prefix.starts_with('/'),
+        "a mount prefix is an absolute path"
+    );
+    ensure!(
+        !prefix.contains(char::is_whitespace),
+        "a mount prefix has no spaces"
+    );
     write_node("hide_mounts", &format!("add {prefix}"))?;
     remember("mount", prefix, true)
 }
@@ -665,10 +734,16 @@ pub fn del_mount(prefix: &str) -> Result<()> {
 pub fn add_path(path: &str) -> Result<()> {
     ensure_loaded()?;
     ensure!(path.starts_with('/'), "a hidden path is absolute");
-    ensure!(!path.contains(char::is_whitespace), "a hidden path has no spaces");
+    ensure!(
+        !path.contains(char::is_whitespace),
+        "a hidden path has no spaces"
+    );
     // The module resolves the path the moment it is added and refuses anything
     // it cannot see, so a typo would surface as a silent no-op later.
-    ensure!(Path::new(path).exists(), "{path} does not exist on this device");
+    ensure!(
+        Path::new(path).exists(),
+        "{path} does not exist on this device"
+    );
     write_node("path", &format!("add {path}"))?;
     remember("path", path, true)
 }
@@ -727,6 +802,55 @@ mod tests {
     use super::*;
 
     #[test]
+    fn patch_capability_requires_the_loader_and_matching_assets() {
+        let no_loader = kmis_with_assets(|name| name != LOADER_ASSET);
+        assert!(no_loader.is_empty());
+        let one =
+            kmis_with_assets(|name| name == LOADER_ASSET || name == asset_name("android15-6.6"));
+        assert_eq!(one, ["android15-6.6"]);
+        let none = kmis_with_assets(|name| name == LOADER_ASSET);
+        assert!(none.is_empty());
+        let all = kmis_with_assets(|_| true);
+        assert_eq!(all.len(), KNOWN_KMIS.len());
+        assert!(all.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn forced_susfs_check_handles_migration_and_numeric_ids() {
+        for value in [
+            "force_feature=susfs:1",
+            "force_feature=su_compat:0,susfs:1",
+            "force_feature=8:2",
+        ] {
+            assert!(requested_in_config(&[value.to_owned()]), "{value}");
+        }
+        for value in [
+            "force_feature=susfs:0",
+            "force_feature=18:1",
+            "force_feature=susfs:bad",
+            "force_feature=susfs",
+            "force_feature=su_compat:1",
+            "bundled=1",
+        ] {
+            assert!(!requested_in_config(&[value.to_owned()]), "{value}");
+        }
+        assert!(!requested_in_config(&[]));
+    }
+
+    #[test]
+    fn unsupported_target_architecture_and_kmi_stop_patching() {
+        let arch = require_patch_support("android15-6.6", 62)
+            .unwrap_err()
+            .to_string();
+        assert!(arch.contains("arm64"), "{arch}");
+        let missing = require_patch_support("android99-9.9", 183)
+            .unwrap_err()
+            .to_string();
+        assert!(missing.contains("android99-9.9"), "{missing}");
+        assert!(missing.contains("nothing written"), "{missing}");
+    }
+
+    #[test]
     fn maps_the_release_strings_we_ship_for() {
         assert_eq!(
             kmi_from_release("6.6.118-android15-8-g9bc34d5b0c79-abogki537459655-4k\n").unwrap(),
@@ -767,7 +891,10 @@ mod tests {
 
     #[test]
     fn rule_lines_need_a_kind_and_a_value() {
-        assert_eq!(parse_rule("mount /data/adb/"), Some(("mount", "/data/adb/")));
+        assert_eq!(
+            parse_rule("mount /data/adb/"),
+            Some(("mount", "/data/adb/"))
+        );
         assert_eq!(
             parse_rule("  module susfs_guard_lkm  "),
             Some(("module", "susfs_guard_lkm"))

@@ -7,9 +7,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,11 +29,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -44,6 +47,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.rebootlistpopup.RebootListPopup
+import me.weishu.claudsu.ui.component.bottombar.SideNavigationLayout
+import me.weishu.claudsu.ui.component.bottombar.resolvedNavigationPosition
 import me.weishu.claudsu.ui.LocalUiSkin
 import me.weishu.claudsu.ui.UiSkin
 import me.weishu.claudsu.ui.navigation3.LocalNavigator
@@ -202,8 +207,6 @@ private fun CouiShell(initialPage: Int, onPageChanged: (Int) -> Unit) {
         )
     }
 
-    val clearance = CouiBarClearance
-
     // Hoisted out of `transitionSpec`: that lambda is not a composable, so reading
     // `LocalClaudMotion.current` inside it does not compile. Reading it once here also means
     // both halves of the cross-fade agree on one duration.
@@ -228,30 +231,20 @@ private fun CouiShell(initialPage: Int, onPageChanged: (Int) -> Unit) {
                     .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
                     .imePadding(),
             ) {
-                val wide = maxWidth >= 840.dp
-                Row(Modifier.fillMaxSize()) {
-                        if (wide) {
-                            Column(
-                                Modifier.width(104.dp).fillMaxHeight().padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Image(
-                                    painterResource(R.drawable.lumisu_icon),
-                                    null,
-                                    Modifier.padding(12.dp).size(32.dp),
-                                )
-                                WorkspaceDestination.entries.forEach { destination ->
-                                    CouiRailTab(
-                                        destination = destination,
-                                        selected = destination.ordinal == page,
-                                        ready = ready,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        onClick = { page = destination.ordinal },
-                                    )
-                                }
-                            }
-                        }
-                        Column(Modifier.weight(1f)) {
+                val position = resolvedNavigationPosition(maxWidth)
+                val wide = position.isRail
+                val clearance = if (wide) 12.dp else CouiBarClearance
+                val railWidth = navigationRailWidth(maxWidth, studio = false)
+                SideNavigationLayout(
+                    position = position,
+                    modifier = Modifier.fillMaxSize(),
+                    rail = {
+                        WorkspaceNavigationRail(page, ready, false,
+                            if (showBadge) mapOf(1 to accessCount, 2 to moduleCount) else emptyMap(),
+                            railWidth, onSelected = { page = it })
+                    },
+                ) {
+                        Column(Modifier.fillMaxSize()) {
                             Row(
                                 Modifier.fillMaxWidth().padding(start = 22.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -349,34 +342,36 @@ private val CouiBarClearance = 96.dp
  */
 private val CouiBarScrim = 120.dp
 
-/**
- * The rail variant, for a wide window where a capsule at the bottom would be far from the
- * thumb. It uses COUI's `ArrowPreference` as the rail row: COUI has no rail component, and a
- * preference row is the closest thing it ships with a start icon, a label and a press layer.
- */
+/** A compact rail widens with the font but never consumes more than a third of the page. */
 @Composable
-private fun CouiRailTab(
-    destination: WorkspaceDestination,
-    selected: Boolean,
+internal fun navigationRailWidth(availableWidth: Dp, studio: Boolean): Dp =
+    ((if (studio) 192.dp else 104.dp) * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))
+        .coerceAtMost(availableWidth / 3f)
+
+/** Shared by every skin; scroll keeps every destination reachable in short/zoomed windows. */
+@Composable
+internal fun WorkspaceNavigationRail(
+    selectedIndex: Int,
     ready: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit,
+    studio: Boolean,
+    badges: Map<Int, Int>,
+    width: Dp,
+    modifier: Modifier = Modifier,
+    onSelected: (Int) -> Unit,
 ) {
-    val enabled = workspaceTabEnabled(destination, ready)
-    io.github.suqi8.coui.kmp.preference.ArrowPreference(
-        title = stringResource(destination.label),
-        modifier = modifier,
-        startAction = {
-            ExpressiveIcon(
-                CouiTabIcons[destination.ordinal],
-                contentDescription = null,
-                modifier = Modifier.padding(end = 8.dp).size(20.dp),
-            )
-        },
-        onClick = if (enabled) onClick else null,
-        enabled = enabled,
-        selected = selected,
-    )
+    Column(
+        modifier.width(width).fillMaxHeight().verticalScroll(rememberScrollState())
+            .padding(12.dp).selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Image(painterResource(R.drawable.lumisu_icon), null, Modifier.padding(12.dp).size(32.dp))
+        WorkspaceDestination.entries.forEach { destination ->
+            ShellTab(destination, destination.ordinal == selectedIndex, ready, studio,
+                badges[destination.ordinal] ?: 0,
+                Modifier.fillMaxWidth().testTag("navigation.tab.${destination.ordinal}"),
+                onClick = { onSelected(destination.ordinal) })
+        }
+    }
 }
 
 /** Both shells share navigation state and policy, not the arrangement of controls. */
@@ -437,17 +432,15 @@ internal fun InterfaceShell(initialPage: Int, studio: Boolean, onPageChanged: (I
 // it - ends up underneath. imePadding is zero while the keyboard is closed, so
 // nothing moves in the normal case.
                 BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)).imePadding()) {
-                    val wide = maxWidth >= 840.dp
-                    Row(Modifier.fillMaxSize()) {
-                        if (wide && !glass) Column(Modifier.width(if (studio) 192.dp else 104.dp).fillMaxHeight().padding(12.dp).selectableGroup(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Image(painterResource(R.drawable.lumisu_icon), null, Modifier.padding(12.dp).size(32.dp))
-                            WorkspaceDestination.entries.forEach { destination ->
-                                ShellTab(destination, destination.ordinal == page, ready, studio, badges[destination.ordinal] ?: 0,
-                                    Modifier.fillMaxWidth(), onClick = { page = destination.ordinal })
-                            }
-                        }
-                        Column(Modifier.weight(1f)) {
+                    val position = resolvedNavigationPosition(maxWidth)
+                    val wide = position.isRail
+                    val railWidth = navigationRailWidth(maxWidth, studio)
+                    SideNavigationLayout(
+                        position = position,
+                        modifier = Modifier.fillMaxSize(),
+                        rail = { WorkspaceNavigationRail(page, ready, studio, badges, railWidth, onSelected = { page = it }) },
+                    ) {
+                        Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (!wide) Image(painterResource(R.drawable.lumisu_icon), null, Modifier.size(28.dp))
                                 Spacer(Modifier.width(if (wide) 0.dp else 10.dp))
@@ -456,18 +449,11 @@ internal fun InterfaceShell(initialPage: Int, studio: Boolean, onPageChanged: (I
                                 Spacer(Modifier.weight(1f))
                                 RebootListPopup()
                             }
-                            if (studio && !wide) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                WorkspaceDestination.entries.forEach { destination ->
-                                    ShellTab(destination, destination.ordinal == page, ready, true, badges[destination.ordinal] ?: 0,
-                                        Modifier.widthIn(min = 82.dp), onClick = { page = destination.ordinal })
-                                }
-                            }
                             if (studio) ExpressiveDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             // The liquid bar floats over the page instead of occupying its own row: it
                             // blurs and refracts whatever sits behind it, so it has to overlap content.
                             // That also means each page needs extra bottom room to scroll clear of it.
-                            val liquidBar = !studio && (glass || !wide)
+                            val liquidBar = !wide
                             val pageBottom = if (liquidBar) LiquidBarClearance else 12.dp
                             val backdrop = rememberLayerBackdrop()
                             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -533,19 +519,26 @@ private fun ShellTab(destination: WorkspaceDestination, selected: Boolean, ready
                      modifier: Modifier, onClick: () -> Unit) {
     val enabled = workspaceTabEnabled(destination, ready)
     val colors = MaterialTheme.colorScheme
-    val icons = WorkspaceTabIcons
+    val coui = LocalUiSkin.current == UiSkin.Coui
+    val couiColors = if (coui) io.github.suqi8.coui.kmp.theme.COUITheme.colorScheme else null
+    val icons = if (coui) CouiTabIcons else WorkspaceTabIcons
+    val foreground = couiColors?.labelPrimary ?: if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+    val accent = couiColors?.primary ?: colors.primary
+    val container = if (couiColors != null) {
+        if (selected) couiColors.container8 else couiColors.card
+    } else if (selected) colors.primaryContainer else colors.surfaceContainerLow
     ExpressiveSurface(modifier = modifier.selectable(selected, enabled = enabled, role = Role.Tab, onClick = onClick),
-        color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
+        color = container,
         shape = RoundedCornerShape(if (studio) 10.dp else 22.dp)) {
         Column(Modifier.heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             BadgedBox(badge = { if (badge > 0) Badge { Text(if (badge > 99) "99+" else badge.toString()) } }) {
-                if (studio) Text(destination.indexLabel, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
-                    color = colors.primary.copy(alpha = if (enabled) 1f else .45f))
-                else ExpressiveIcon(icons[destination.ordinal], null, Modifier.size(21.dp), tint = (if (selected) colors.primary else colors.onSurfaceVariant).copy(alpha = if (enabled) 1f else .45f))
+                if (studio && !coui) Text(destination.indexLabel, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
+                    color = accent.copy(alpha = if (enabled) 1f else .45f))
+                else ExpressiveIcon(icons[destination.ordinal], null, Modifier.size(21.dp), tint = (if (selected) accent else foreground).copy(alpha = if (enabled) 1f else .45f))
             }
             Text(stringResource(destination.label), style = MaterialTheme.typography.labelMedium,
-                color = (if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant).copy(alpha = if (enabled) 1f else .45f))
+                color = foreground.copy(alpha = if (enabled) 1f else .45f))
         }
     }
 }

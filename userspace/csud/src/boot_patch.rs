@@ -223,12 +223,19 @@ mod android {
             .truncate(false)
             .create(false)
             .open(partition)
-            .with_context(|| format!("[pre-write/open] {partition}: could not open target; no image bytes written"))?;
+            .with_context(|| {
+                format!(
+                    "[pre-write/open] {partition}: could not open target; no image bytes written"
+                )
+            })?;
         unsafe {
             const BLKROSET: i32 = libc::_IO(0x12, 93);
             let mut val: libc::c_int = 0;
             if libc::ioctl(blk.as_raw_fd(), BLKROSET, &raw mut val) != 0 {
-                bail!("[pre-write/writable] {partition}: target not writable; no image bytes written: {}", std::io::Error::last_os_error());
+                bail!(
+                    "[pre-write/writable] {partition}: target not writable; no image bytes written: {}",
+                    std::io::Error::last_os_error()
+                );
             }
         }
         super::write_and_sync_target(partition, &mut blk, data, File::sync_all)?;
@@ -257,16 +264,28 @@ mod android {
             let path = PathBuf::from(format!("/dev/block/by-name/{name}{slot}"));
             match std::fs::symlink_metadata(&path) {
                 Ok(_) => {
-                    let meta = std::fs::metadata(&path)
-                        .with_context(|| format!("[preflight/layout] cannot resolve {}", path.display()))?;
-                    ensure!(meta.file_type().is_block_device(), "[preflight/layout] {} is not a block device", path.display());
+                    let meta = std::fs::metadata(&path).with_context(|| {
+                        format!("[preflight/layout] cannot resolve {}", path.display())
+                    })?;
+                    ensure!(
+                        meta.file_type().is_block_device(),
+                        "[preflight/layout] {} is not a block device",
+                        path.display()
+                    );
                     parts.push(name);
                 }
                 Err(e) if e.kind() == ErrorKind::NotFound => (),
-                Err(e) => return Err(e).with_context(|| format!("[preflight/layout] cannot inspect {}", path.display())),
+                Err(e) => {
+                    return Err(e).with_context(|| {
+                        format!("[preflight/layout] cannot inspect {}", path.display())
+                    });
+                }
             }
         }
-        ensure!(!parts.is_empty(), "[preflight/layout] no verified boot partitions on slot {slot:?}");
+        ensure!(
+            !parts.is_empty(),
+            "[preflight/layout] no verified boot partitions on slot {slot:?}"
+        );
         Ok((slot, parts))
     }
 
@@ -287,10 +306,16 @@ mod android {
     }
 
     pub(super) fn checked_bootctl(args: &[&str]) -> Result<String> {
-        let out = Command::new(crate::assets::BOOTCTL_PATH).args(args).output()
+        let out = Command::new(crate::assets::BOOTCTL_PATH)
+            .args(args)
+            .output()
             .with_context(|| format!("could not start bootctl {args:?}"))?;
-        ensure!(out.status.success(), "bootctl {args:?}: {}: {}", out.status,
-            String::from_utf8_lossy(&out.stderr).trim());
+        ensure!(
+            out.status.success(),
+            "bootctl {args:?}: {}: {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
         String::from_utf8(out.stdout).context("bootctl returned invalid UTF-8")
     }
 
@@ -432,23 +457,34 @@ fn write_and_sync_target<W: std::io::Write>(
 // destination used by the writer; after an uncertain setter result never retry it here.
 #[cfg(any(target_os = "android", test))]
 #[derive(Clone, Copy, Debug)]
-struct OtaPlan { target: u8 }
+struct OtaPlan {
+    target: u8,
+}
 
 #[cfg(any(target_os = "android", test))]
 impl OtaPlan {
     fn slot(text: &str) -> Result<u8> {
         match text.trim() {
-            "0" => Ok(0), "1" => Ok(1),
+            "0" => Ok(0),
+            "1" => Ok(1),
             other => bail!("bootctl returned an invalid A/B slot: {other:?}"),
         }
     }
 
-    fn preflight(target_suffix: &str, run: &mut impl FnMut(&[&str]) -> Result<String>) -> Result<Self> {
+    fn preflight(
+        target_suffix: &str,
+        run: &mut impl FnMut(&[&str]) -> Result<String>,
+    ) -> Result<Self> {
         let target = match target_suffix {
-            "_a" => 0, "_b" => 1, other => bail!("unverified OTA destination {other:?}"),
+            "_a" => 0,
+            "_b" => 1,
+            other => bail!("unverified OTA destination {other:?}"),
         };
         run(&["hal-info"])?;
-        ensure!(run(&["get-number-slots"])?.trim() == "2", "expected exactly two boot slots");
+        ensure!(
+            run(&["get-number-slots"])?.trim() == "2",
+            "expected exactly two boot slots"
+        );
         let plan = Self { target };
         plan.check_current(run)?;
         // Prove this HAL supports an active-slot read before modifying the image.
@@ -458,48 +494,82 @@ impl OtaPlan {
 
     fn check_current(self, run: &mut impl FnMut(&[&str]) -> Result<String>) -> Result<()> {
         let current = Self::slot(&run(&["get-current-slot"])?)?;
-        ensure!(current != self.target, "bootctl current slot {current} is the proposed OTA target");
+        ensure!(
+            current != self.target,
+            "bootctl current slot {current} is the proposed OTA target"
+        );
         Ok(())
     }
 
     fn activate(self, run: &mut impl FnMut(&[&str]) -> Result<String>) -> Result<()> {
         self.check_current(run)?;
-        run(&["set-active-boot-slot", if self.target == 0 { "0" } else { "1" }])?;
+        run(&[
+            "set-active-boot-slot",
+            if self.target == 0 { "0" } else { "1" },
+        ])?;
         let actual = Self::slot(&run(&["get-active-boot-slot"])?)?;
-        ensure!(actual == self.target, "next active slot readback {actual}, expected {}", self.target);
+        ensure!(
+            actual == self.target,
+            "next active slot readback {actual}, expected {}",
+            self.target
+        );
         Ok(())
     }
 }
 
 /// Choose from measured block devices; a release string is not a partition table.
 #[cfg(any(target_os = "android", test))]
-pub(crate) fn select_layout_partition<'a>(parts: &[&'a str], replace_kernel: bool, requested: Option<&str>) -> Result<&'a str> {
+pub(crate) fn select_layout_partition<'a>(
+    parts: &[&'a str],
+    replace_kernel: bool,
+    requested: Option<&str>,
+) -> Result<&'a str> {
     validate_direct_partition_override(requested)?;
     let wanted = requested.unwrap_or_else(|| {
-        if !replace_kernel && parts.contains(&"init_boot") { "init_boot" } else { "boot" }
+        if !replace_kernel && parts.contains(&"init_boot") {
+            "init_boot"
+        } else {
+            "boot"
+        }
     });
-    ensure!(!replace_kernel || wanted == "boot", "[preflight/layout] kernel replacement requires boot");
-    parts.iter().copied().find(|p| *p == wanted)
-        .with_context(|| format!("[preflight/layout] {wanted} absent on target slot (observed {parts:?})"))
+    ensure!(
+        !replace_kernel || wanted == "boot",
+        "[preflight/layout] kernel replacement requires boot"
+    );
+    parts
+        .iter()
+        .copied()
+        .find(|p| *p == wanted)
+        .with_context(|| {
+            format!("[preflight/layout] {wanted} absent on target slot (observed {parts:?})")
+        })
 }
 
 #[cfg(any(target_os = "android", test))]
 fn validate_direct_partition_override(partition: Option<&str>) -> Result<()> {
     match partition {
         None | Some("boot" | "init_boot" | "vendor_boot") => Ok(()),
-        Some(value) => bail!("[preflight/partition] unknown partition {value:?}; refusing to substitute boot; nothing flashed"),
+        Some(value) => bail!(
+            "[preflight/partition] unknown partition {value:?}; refusing to substitute boot; nothing flashed"
+        ),
     }
 }
 
 // Only known slot suffixes are accepted. An empty property is not evidence of a
 // single-slot device: the caller must also verify its actual partition layout.
 #[cfg(any(target_os = "android", test))]
-fn verified_flash_slot(active: &str, inactive: bool, single_slot_layout: bool) -> Result<&'static str> {
+fn verified_flash_slot(
+    active: &str,
+    inactive: bool,
+    single_slot_layout: bool,
+) -> Result<&'static str> {
     match (active, inactive) {
         ("_a", false) | ("_b", true) => Ok("_a"),
         ("_b", false) | ("_a", true) => Ok("_b"),
         ("", false) if single_slot_layout => Ok(""),
-        _ => bail!("[preflight/slot] active={active:?}, inactive_requested={inactive}: target slot not verified; nothing flashed"),
+        _ => bail!(
+            "[preflight/slot] active={active:?}, inactive_requested={inactive}: target slot not verified; nothing flashed"
+        ),
     }
 }
 
@@ -507,17 +577,30 @@ fn verified_flash_slot(active: &str, inactive: bool, single_slot_layout: bool) -
 fn verified_single_slot_layout() -> Result<bool> {
     use std::os::unix::fs::FileTypeExt;
     let dir = Path::new("/dev/block/by-name");
-    if !matches!(crate::utils::getprop("ro.build.ab_update").as_deref(), None | Some("") | Some("false")) {
+    if !matches!(
+        crate::utils::getprop("ro.build.ab_update").as_deref(),
+        None | Some("") | Some("false")
+    ) {
         return Ok(false);
     }
-    for name in ["boot_a", "boot_b", "init_boot_a", "init_boot_b", "vendor_boot_a", "vendor_boot_b"] {
+    for name in [
+        "boot_a",
+        "boot_b",
+        "init_boot_a",
+        "init_boot_b",
+        "vendor_boot_a",
+        "vendor_boot_b",
+    ] {
         match std::fs::symlink_metadata(dir.join(name)) {
             Ok(_) => return Ok(false), // Even a dangling suffixed alias contradicts a clean single-slot layout.
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
             Err(e) => return Err(e).context("[preflight/slot] partition layout unreadable"),
         }
     }
-    Ok(std::fs::metadata(dir.join("boot")).context("[preflight/slot] unsuffixed boot not verified")?.file_type().is_block_device())
+    Ok(std::fs::metadata(dir.join("boot"))
+        .context("[preflight/slot] unsuffixed boot not verified")?
+        .file_type()
+        .is_block_device())
 }
 
 // A KMI label is not a complete kernel release, and a vendor UTS release embeds a git
@@ -532,7 +615,8 @@ fn release_kmi(release: &str) -> Option<String> {
     let mut parts = token.split('.');
     let major = parts.next()?;
     let minor = parts.next()?;
-    if major.is_empty() || minor.is_empty()
+    if major.is_empty()
+        || minor.is_empty()
         || !major.bytes().all(|b| b.is_ascii_digit())
         || !minor.bytes().all(|b| b.is_ascii_digit())
     {
@@ -543,13 +627,24 @@ fn release_kmi(release: &str) -> Option<String> {
 
 #[cfg(any(target_os = "android", test))]
 fn require_module_kmi(magic: &str, target: &str) -> Result<()> {
-    let module = magic.split_ascii_whitespace().next().context("[preflight/vermagic] missing module release")?;
-    ensure!(!target.is_empty() && target.split_ascii_whitespace().eq(std::iter::once(target)),
-        "[preflight/vermagic] unknown target release; nothing flashed");
-    let module_kmi = release_kmi(module).with_context(|| format!("[preflight/vermagic] unparsable module release {module:?}; nothing flashed"))?;
-    let target_kmi = release_kmi(target).with_context(|| format!("[preflight/vermagic] unparsable target release {target:?}; nothing flashed"))?;
-    ensure!(module_kmi == target_kmi,
-        "[preflight/vermagic] module={module}, target={target}; KMI {module_kmi} vs {target_kmi} differ; nothing flashed");
+    let module = magic
+        .split_ascii_whitespace()
+        .next()
+        .context("[preflight/vermagic] missing module release")?;
+    ensure!(
+        !target.is_empty() && target.split_ascii_whitespace().eq(std::iter::once(target)),
+        "[preflight/vermagic] unknown target release; nothing flashed"
+    );
+    let module_kmi = release_kmi(module).with_context(|| {
+        format!("[preflight/vermagic] unparsable module release {module:?}; nothing flashed")
+    })?;
+    let target_kmi = release_kmi(target).with_context(|| {
+        format!("[preflight/vermagic] unparsable target release {target:?}; nothing flashed")
+    })?;
+    ensure!(
+        module_kmi == target_kmi,
+        "[preflight/vermagic] module={module}, target={target}; KMI {module_kmi} vs {target_kmi} differ; nothing flashed"
+    );
     Ok(())
 }
 
@@ -558,41 +653,86 @@ fn require_module_kmi(magic: &str, target: &str) -> Result<()> {
 #[cfg(any(target_os = "android", test))]
 #[derive(Default)]
 struct KernelReleaseScan {
-    prefix: usize, reading: bool, token: Vec<u8>, found: Option<String>, bytes: u64,
+    prefix: usize,
+    reading: bool,
+    token: Vec<u8>,
+    found: Option<String>,
+    bytes: u64,
 }
 #[cfg(any(target_os = "android", test))]
 impl std::io::Write for KernelReleaseScan {
-    fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
     fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
         use std::io::{Error, ErrorKind};
         const PREFIX: &[u8] = b"Linux version ";
         self.bytes = self.bytes.saturating_add(data.len() as u64);
-        if self.bytes > 512 * 1024 * 1024 { return Err(Error::new(ErrorKind::InvalidData, "kernel release scan exceeds limit")); }
+        if self.bytes > 512 * 1024 * 1024 {
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "kernel release scan exceeds limit",
+            ));
+        }
         for &b in data {
             if self.reading {
                 if b.is_ascii_alphanumeric() || b"._-+~".contains(&b) {
-                    if self.token.len() < 64 { self.token.push(b); continue; }
-                } else if b == b' ' && self.token.first().is_some_and(u8::is_ascii_digit) && self.token.contains(&b'.') {
-                    let value = std::str::from_utf8(&self.token).map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
-                    if self.found.as_deref().is_some_and(|old| old != value) {
-                        return Err(Error::new(ErrorKind::InvalidData, "ambiguous kernel release banners"));
+                    if self.token.len() < 64 {
+                        self.token.push(b);
+                        continue;
                     }
-                    if self.found.is_none() { self.found = Some(value.to_owned()); }
+                } else if b == b' '
+                    && self.token.first().is_some_and(u8::is_ascii_digit)
+                    && self.token.contains(&b'.')
+                {
+                    let value = std::str::from_utf8(&self.token)
+                        .map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
+                    if self.found.as_deref().is_some_and(|old| old != value) {
+                        return Err(Error::new(
+                            ErrorKind::InvalidData,
+                            "ambiguous kernel release banners",
+                        ));
+                    }
+                    if self.found.is_none() {
+                        self.found = Some(value.to_owned());
+                    }
                 }
                 self.reading = false;
             }
-            if b == PREFIX[self.prefix] { self.prefix += 1; } else { self.prefix = if b == PREFIX[0] { 1 } else { 0 }; }
-            if self.prefix == PREFIX.len() { self.prefix = 0; self.token.clear(); self.reading = true; }
+            if b == PREFIX[self.prefix] {
+                self.prefix += 1;
+            } else {
+                self.prefix = if b == PREFIX[0] { 1 } else { 0 };
+            }
+            if self.prefix == PREFIX.len() {
+                self.prefix = 0;
+                self.token.clear();
+                self.reading = true;
+            }
         }
         Ok(data.len())
     }
 }
 #[cfg(target_os = "android")]
 fn boot_kernel_release(boot: &BootImage<'_>) -> Result<String> {
-    let kernel = boot.get_blocks().get_kernel().context("[preflight/vermagic] target image has no kernel")?;
+    let kernel = boot
+        .get_blocks()
+        .get_kernel()
+        .context("[preflight/vermagic] target image has no kernel")?;
     let mut scan = KernelReleaseScan::default();
-    kernel.dump(&mut scan, false).context("[preflight/vermagic] could not decode target kernel")?;
-    scan.found.context("[preflight/vermagic] full target kernel release unavailable; nothing flashed")
+    kernel
+        .dump(&mut scan, false)
+        .context("[preflight/vermagic] could not decode target kernel")?;
+    scan.found
+        .context("[preflight/vermagic] full target kernel release unavailable; nothing flashed")
+}
+
+fn require_certified_module_kmi(module_kmi: &str, target_kmi: &str) -> Result<()> {
+    ensure!(
+        module_kmi == target_kmi,
+        "[preflight/kmi] certified module={module_kmi}, target kernel={target_kmi}; nothing written"
+    );
+    Ok(())
 }
 
 fn enforce_bootimage_version(boot: &BootImage<'_>) -> Result<()> {
@@ -764,6 +904,39 @@ pub struct CsuConfigArgs {
 /// silently truncated there, so reject it on the host instead.
 const MAX_BLOCK_MODULES_LEN: usize = 255;
 
+// Merge by feature identity, not the entire force_feature line. The generated
+// current entries override aliases in inherited entries without dropping siblings.
+fn merge_forced_features(inherited: &[String], config: &mut Vec<String>) {
+    let mut merged: Vec<(String, String)> = Vec::new();
+    for line in inherited.iter().chain(config.iter()) {
+        let Some(list) = line.strip_prefix("force_feature=") else {
+            continue;
+        };
+        for entry in list.split(',') {
+            let Some((name, value)) = entry.split_once(':') else {
+                continue;
+            };
+            let canonical = FeatureId::ALL
+                .iter()
+                .find(|id| id.name() == name || name.parse::<u32>().ok() == Some(**id as u32))
+                .map_or(name, |id| id.name());
+            if let Some(existing) = merged.iter_mut().find(|(id, _)| id == canonical) {
+                value.clone_into(&mut existing.1);
+            } else {
+                merged.push((canonical.to_owned(), value.to_owned()));
+            }
+        }
+    }
+    config.retain(|line| !line.starts_with("force_feature="));
+    if !merged.is_empty() {
+        let values = merged
+            .iter()
+            .map(|(id, value)| format!("{id}:{value}"))
+            .collect::<Vec<_>>();
+        config.push(format!("force_feature={}", values.join(",")));
+    }
+}
+
 impl CsuConfigArgs {
     /// Validate options whose full value is only known after joining. Call
     /// before `apply` so the user gets an error instead of the kernel silently
@@ -783,21 +956,23 @@ impl CsuConfigArgs {
     /// original-kernel feature during migration. Explicit enabling/list options
     /// override, otherwise preserve the old feature's value.
     pub fn apply_migration(&self, config: &mut Vec<String>) {
+        let inherited_forced = config
+            .iter()
+            .filter(|value| value.starts_with("force_feature="))
+            .cloned()
+            .collect::<Vec<_>>();
         let mut keep = Vec::new();
         for value in config.iter() {
             let preserve = (value.starts_with("norc=") && !self.no_custom_rc)
                 || (value.starts_with("allow_shell=") && !self.allow_shell)
                 || (value.starts_with("preinit=") && !self.no_preinit)
-                || (value.starts_with("force_feature=")
-                    && self.force_feature.is_empty()
-                    && !self.hide_boot_state
-                    && !self.susfs)
                 || (value.starts_with("block_modules=") && self.block_module.is_empty());
             if preserve {
                 keep.push(value.clone());
             }
         }
         self.apply(config);
+        merge_forced_features(&inherited_forced, config);
         for old in keep {
             let key = old.split_once('=').map_or("", |x| x.0);
             config.retain(|v| !v.starts_with(&format!("{key}=")));
@@ -814,14 +989,21 @@ impl CsuConfigArgs {
         // boot_state_spoof=1`, spelled the way it appears in the UI. An explicit
         // `--force-feature` wins, so the two never fight over the same entry.
         let mut forced: Vec<(FeatureId, u64)> = self.force_feature.clone();
-        if self.hide_boot_state && !forced.iter().any(|(id, _)| *id == FeatureId::BootStateSpoof) {
+        if self.hide_boot_state
+            && !forced
+                .iter()
+                .any(|(id, _)| *id == FeatureId::BootStateSpoof)
+        {
             forced.push((FeatureId::BootStateSpoof, 1));
         }
         // The mask rides in a second entry rather than in the same value: the kernel reads
         // boot_state_spoof as on/off, and a combined value would make an older kernel refuse
         // the whole force_feature list. Unknown ids are skipped there by design.
         if self.spoof_mask != 0 && !forced.iter().any(|(id, _)| *id == FeatureId::SpoofMask) {
-            forced.push((FeatureId::SpoofMask, u64::from(self.spoof_mask & crate::spoof::ALL)));
+            forced.push((
+                FeatureId::SpoofMask,
+                u64::from(self.spoof_mask & crate::spoof::ALL),
+            ));
         }
         if self.susfs && !forced.iter().any(|(id, _)| *id == FeatureId::Susfs) {
             forced.push((FeatureId::Susfs, 1));
@@ -952,6 +1134,7 @@ pub fn patch(args: BootPatchArgs) -> Result<()> {
         // None means --no-install: preserve the marker for the existing LKM.
         let bundled_lkm = (!no_install).then_some(kmod.is_none());
 
+        let explicit_kmi = kmi.is_some();
         let kmi = kmi.map_or_else(
             || -> Result<_> {
                 if kmod.is_some() || (no_install && image.is_some()) {
@@ -1082,17 +1265,23 @@ pub fn patch(args: BootPatchArgs) -> Result<()> {
             }
         };
 
-        let (mut cpio, vendor_ramdisk_idx) =
-            if let Some(ramdisk_image) = boot_image.get_blocks().get_ramdisk() {
-                extract_ramdisk(ramdisk_image)?
-            } else {
-                #[cfg(target_os = "android")]
-                if flash {
-                    bail!("[preflight/ramdisk] {} contains no ramdisk; refusing to flash. No partition was written.", boot_image_file.display());
-                }
-                println!("- Input has no ramdisk; creating one for file output only (not verified as a boot target)");
-                (Cpio::new(), None)
-            };
+        let (mut cpio, vendor_ramdisk_idx) = if let Some(ramdisk_image) =
+            boot_image.get_blocks().get_ramdisk()
+        {
+            extract_ramdisk(ramdisk_image)?
+        } else {
+            #[cfg(target_os = "android")]
+            if flash {
+                bail!(
+                    "[preflight/ramdisk] {} contains no ramdisk; refusing to flash. No partition was written.",
+                    boot_image_file.display()
+                );
+            }
+            println!(
+                "- Input has no ramdisk; creating one for file output only (not verified as a boot target)"
+            );
+            (Cpio::new(), None)
+        };
 
         let origin = claudsu_boot_compat::detect(&cpio)?;
         ensure!(
@@ -1108,10 +1297,13 @@ pub fn patch(args: BootPatchArgs) -> Result<()> {
         } else {
             claudsu_ko.as_ref().as_ref()
         };
-        assets::validate_module(module_bytes)?;
+        let certified_module_kmi = assets::validated_module_kmi(module_bytes)?;
         let magic = csuinit::module_vermagic(module_bytes)
             .with_context(|| format!("[preflight/module] invalid metadata in {module_source}"))?;
-        println!("- Module: {module_source}; bytes={}; vermagic={magic}", module_bytes.len());
+        println!(
+            "- Module: {module_source}; bytes={}; vermagic={magic}",
+            module_bytes.len()
+        );
         let supported = csuinit::module_parameters(module_bytes)?;
         claudsu_boot_compat::validate_parameters(&csu_config, &supported)?;
         let machine = csuinit::module_machine(module_bytes)?;
@@ -1140,6 +1332,13 @@ pub fn patch(args: BootPatchArgs) -> Result<()> {
         }
 
         claudsu_boot_compat::validate_parameters(&csu_config, &supported)?;
+        let susfs_requested = crate::susfs::requested_in_config(&csu_config);
+        if susfs_requested && !kmi.is_empty() {
+            crate::susfs::require_patch_support(&kmi, machine)?;
+            println!(
+                "- [preflight/susfs] bundled loader/module available for selected {kmi}; runtime load is verified after reboot"
+            );
+        }
         if csu_config.is_empty() {
             cpio.rm("csu_config", false);
         } else {
@@ -1197,6 +1396,51 @@ pub fn patch(args: BootPatchArgs) -> Result<()> {
         patcher.patch(&mut new_boot_buf)?;
         let new_boot_bytes = new_boot_buf.into_inner();
 
+        // Check the FINAL image even for exports and custom certified LKMs. The
+        // certified identity includes the Android KMI absent from many vermagics.
+        let mut image_kmi = None;
+        if !ramdisk {
+            let checked = BootImage::parse(&new_boot_bytes)?;
+            if let Some(kernel) = checked.get_blocks().get_kernel() {
+                let mut data = Vec::new();
+                kernel.dump(&mut data, false)?;
+                let target_kmi = parse_kmi(&data).context(
+                    "[preflight/kmi] cannot determine image kernel KMI; nothing written",
+                )?;
+                let final_ramdisk = checked
+                    .get_blocks()
+                    .get_ramdisk()
+                    .context("[preflight/module] final image has no ramdisk; nothing written")?;
+                let (final_cpio, _) = extract_ramdisk(final_ramdisk)?;
+                let final_module = final_cpio
+                    .entry_by_name("claudsu.ko")
+                    .and_then(CpioEntry::data)
+                    .context("[preflight/module] final image has no module; nothing written")?;
+                let final_kmi = assets::validated_module_kmi(final_module)?;
+                require_certified_module_kmi(final_kmi, &target_kmi)?;
+                if susfs_requested {
+                    crate::susfs::require_patch_support(&target_kmi, machine)?;
+                }
+                image_kmi = Some(target_kmi);
+            }
+        }
+        if susfs_requested && image_kmi.is_none() {
+            #[cfg(target_os = "android")]
+            let check_companion = flash && !patch_file;
+            #[cfg(not(target_os = "android"))]
+            let check_companion = false;
+            if !check_companion {
+                ensure!(
+                    explicit_kmi,
+                    "[preflight/susfs] kernel-less file needs an explicit --kmi; nothing written"
+                );
+                require_certified_module_kmi(certified_module_kmi, &kmi)?;
+                crate::susfs::require_patch_support(&kmi, machine).context(
+                    "[preflight/susfs] kernel-less file needs a supported --kmi selection",
+                )?;
+            }
+        }
+
         // Free the source mmap so the boot partition is no longer mapped read-only,
         // otherwise some kernels reject the subsequent write.
         drop(boot_image);
@@ -1214,11 +1458,17 @@ pub fn patch(args: BootPatchArgs) -> Result<()> {
             let (checked_cpio, _) = extract_ramdisk(ramdisk)?;
             claudsu_boot_compat::validate(&checked_cpio, assets::BUILD_FINGERPRINT, machine)?;
             // Verify the module extracted from the FINAL image, not just the KMI in its filename.
-            let final_module = checked_cpio.entry_by_name("claudsu.ko").and_then(CpioEntry::data)
+            let final_module = checked_cpio
+                .entry_by_name("claudsu.ko")
+                .and_then(CpioEntry::data)
                 .context("[preflight/module] final ramdisk has no claudsu.ko; nothing flashed")?;
-            let final_magic = csuinit::module_vermagic(final_module).context("[preflight/vermagic] final module metadata")?;
+            let final_magic = csuinit::module_vermagic(final_module)
+                .context("[preflight/vermagic] final module metadata")?;
             let uname = rustix::system::uname();
-            let running = uname.release().to_str().context("[preflight/vermagic] unreadable uname release")?;
+            let running = uname
+                .release()
+                .to_str()
+                .context("[preflight/vermagic] unreadable uname release")?;
             let slot = if patch_file {
                 None
             } else {
@@ -1228,37 +1478,81 @@ pub fn patch(args: BootPatchArgs) -> Result<()> {
                 use std::os::unix::fs::FileTypeExt;
                 if let Some(expected) = expected_slot.as_deref() {
                     let observed = if s.is_empty() { "single" } else { s };
-                    ensure!(expected == observed, "[preflight/slot] selected {expected:?}, observed {observed:?}; nothing flashed");
+                    ensure!(
+                        expected == observed,
+                        "[preflight/slot] selected {expected:?}, observed {observed:?}; nothing flashed"
+                    );
                 }
-                ensure!(["boot", "init_boot", "vendor_boot"].iter().any(|name| {
-                    boot_image_file == PathBuf::from(format!("/dev/block/by-name/{name}{s}"))
-                }), "[preflight/partition] unexpected target {} for slot {s:?}; nothing flashed", boot_image_file.display());
-                ensure!(std::fs::metadata(&boot_image_file)?.file_type().is_block_device(),
-                    "[preflight/partition] {} is not a block device; nothing flashed", boot_image_file.display());
+                ensure!(
+                    ["boot", "init_boot", "vendor_boot"].iter().any(|name| {
+                        boot_image_file == PathBuf::from(format!("/dev/block/by-name/{name}{s}"))
+                    }),
+                    "[preflight/partition] unexpected target {} for slot {s:?}; nothing flashed",
+                    boot_image_file.display()
+                );
+                ensure!(
+                    std::fs::metadata(&boot_image_file)?
+                        .file_type()
+                        .is_block_device(),
+                    "[preflight/partition] {} is not a block device; nothing flashed",
+                    boot_image_file.display()
+                );
             }
-            let (target_release, release_source) = if checked_image.get_blocks().get_kernel().is_some() {
-                (boot_kernel_release(&checked_image)?, boot_image_file.clone())
+            let (target_release, release_source) = if checked_image
+                .get_blocks()
+                .get_kernel()
+                .is_some()
+            {
+                (
+                    boot_kernel_release(&checked_image)?,
+                    boot_image_file.clone(),
+                )
             } else {
                 // init_boot/vendor_boot do not contain the kernel. Use boot of the SAME slot,
                 // never uname of the running slot in place of an inactive or unknown target.
                 let s = slot.context("[preflight/vermagic] file has no kernel and no verified companion slot; nothing flashed")?;
                 let companion = PathBuf::from(format!("/dev/block/by-name/boot{s}"));
-                let data = map_file(&companion).with_context(|| format!("[preflight/vermagic] cannot read {}", companion.display()))?;
-                let boot = BootImage::parse(&data).context("[preflight/vermagic] invalid companion boot image")?;
+                let data = map_file(&companion).with_context(|| {
+                    format!("[preflight/vermagic] cannot read {}", companion.display())
+                })?;
+                let boot = BootImage::parse(&data)
+                    .context("[preflight/vermagic] invalid companion boot image")?;
                 (boot_kernel_release(&boot)?, companion)
             };
-            println!("- [preflight] target={} kernel_source={} running_release={} target_release={} module={} bytes={} vermagic={}",
-                boot_image_file.display(), release_source.display(), running, target_release, module_source, final_module.len(), final_magic);
+            println!(
+                "- [preflight] target={} kernel_source={} running_release={} target_release={} module={} bytes={} vermagic={}",
+                boot_image_file.display(),
+                release_source.display(),
+                running,
+                target_release,
+                module_source,
+                final_module.len(),
+                final_magic
+            );
             require_module_kmi(final_magic, &target_release)?;
-            if !patch_file && !ota && !is_replace_kernel { require_module_kmi(final_magic, running)?; }
+            if susfs_requested {
+                let target_kmi = crate::susfs::kmi_from_release(&target_release)
+                    .context("[preflight/susfs] unsupported destination kernel; nothing flashed")?;
+                require_certified_module_kmi(
+                    assets::validated_module_kmi(final_module)?,
+                    target_kmi,
+                )?;
+                crate::susfs::require_patch_support(target_kmi, machine)?;
+            }
+            if !patch_file && !ota && !is_replace_kernel {
+                require_module_kmi(final_magic, running)?;
+            }
             println!("- Installing matching userspace before partition write");
             crate::utils::install(None, None)
                 .context("userspace preparation failed; boot partition was NOT written")?;
             let ota_plan = if ota {
                 let suffix = slot.context("[pre-write/ota] no verified destination slot")?;
-                Some(OtaPlan::preflight(suffix, &mut checked_bootctl)
-                    .context("[pre-write/ota] boot control preflight failed; no partition written")?)
-            } else { None };
+                Some(OtaPlan::preflight(suffix, &mut checked_bootctl).context(
+                    "[pre-write/ota] boot control preflight failed; no partition written",
+                )?)
+            } else {
+                None
+            };
             println!("- Flashing new boot image");
             let bootdevice = boot_image_file.display().to_string();
             flash_partition(&bootdevice, &new_boot_bytes)?;
@@ -1386,7 +1680,6 @@ pub fn restore(args: BootRestoreArgs) -> Result<()> {
         #[cfg(target_os = "android")]
         flash,
     } = args;
-
 
     #[cfg(target_os = "android")]
     let image_supplied = image.is_some();
@@ -1541,13 +1834,18 @@ mod write_phase_tests {
     impl Write for FailsAfterPrefix {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
             if !self.0.is_empty() {
-                return Err(io::Error::new(io::ErrorKind::BrokenPipe, "injected write error"));
+                return Err(io::Error::new(
+                    io::ErrorKind::BrokenPipe,
+                    "injected write error",
+                ));
             }
             let n = bytes.len().min(2);
             self.0.extend_from_slice(&bytes[..n]);
             Ok(n)
         }
-        fn flush(&mut self) -> io::Result<()> { Ok(()) }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
     }
 
     #[test]
@@ -1555,7 +1853,8 @@ mod write_phase_tests {
         let mut target = FailsAfterPrefix::default();
         let err = write_and_sync_target("fixture", &mut target, b"abcde", |_| {
             panic!("sync must not run after a write failure")
-        }).unwrap_err();
+        })
+        .unwrap_err();
         assert_eq!(target.0.as_slice(), b"ab");
         assert!(err.to_string().starts_with("[write/data] fixture:"));
         assert!(format!("{err:#}").contains("injected write error"));
@@ -1566,8 +1865,12 @@ mod write_phase_tests {
         let mut target = Vec::new();
         let err = write_and_sync_target("fixture", &mut target, b"abcde", |bytes| {
             assert_eq!(bytes.as_slice(), b"abcde");
-            Err(io::Error::new(io::ErrorKind::BrokenPipe, "injected sync error"))
-        }).unwrap_err();
+            Err(io::Error::new(
+                io::ErrorKind::BrokenPipe,
+                "injected sync error",
+            ))
+        })
+        .unwrap_err();
         assert!(err.to_string().starts_with("[write/sync] fixture:"));
         assert!(format!("{err:#}").contains("injected sync error"));
     }
@@ -1580,31 +1883,46 @@ mod write_phase_tests {
             assert_eq!(bytes.as_slice(), b"abcde");
             synced = true;
             Ok(())
-        }).unwrap();
+        })
+        .unwrap();
         assert!(synced);
     }
 }
 
 #[cfg(test)]
 mod direct_install_preflight_tests {
-    use super::{KernelReleaseScan, OtaPlan, require_module_kmi, select_layout_partition, validate_direct_partition_override, verified_flash_slot};
+    use super::{
+        KernelReleaseScan, OtaPlan, require_module_kmi, select_layout_partition,
+        validate_direct_partition_override, verified_flash_slot,
+    };
 
     #[test]
     fn partition_choice_uses_only_the_target_layout() {
-        assert_eq!(select_layout_partition(&["boot"], false, None).unwrap(), "boot");
-        assert_eq!(select_layout_partition(&["boot", "init_boot"], false, None).unwrap(), "init_boot");
+        assert_eq!(
+            select_layout_partition(&["boot"], false, None).unwrap(),
+            "boot"
+        );
+        assert_eq!(
+            select_layout_partition(&["boot", "init_boot"], false, None).unwrap(),
+            "init_boot"
+        );
         assert!(select_layout_partition(&["boot"], false, Some("init_boot")).is_err());
         assert!(select_layout_partition(&[], false, None).is_err());
         assert!(select_layout_partition(&["boot", "init_boot"], true, Some("init_boot")).is_err());
     }
 
     // Only the injected function is called. No bootctl executable, file or device is opened.
-    fn replay(steps: &[(&[&str], Option<&str>)], apply: impl FnOnce(&mut dyn FnMut(&[&str]) -> anyhow::Result<String>) -> anyhow::Result<()>) -> anyhow::Result<()> {
+    fn replay(
+        steps: &[(&[&str], Option<&str>)],
+        apply: impl FnOnce(&mut dyn FnMut(&[&str]) -> anyhow::Result<String>) -> anyhow::Result<()>,
+    ) -> anyhow::Result<()> {
         let mut steps = steps.iter();
         let mut run = |args: &[&str]| {
             let (expected, reply) = steps.next().expect("unexpected bootctl invocation");
             assert_eq!(args, *expected);
-            reply.map(str::to_owned).ok_or_else(|| anyhow::anyhow!("fixture: nonzero exit"))
+            reply
+                .map(str::to_owned)
+                .ok_or_else(|| anyhow::anyhow!("fixture: nonzero exit"))
         };
         let result = apply(&mut run);
         assert!(steps.next().is_none(), "missing bootctl invocation");
@@ -1617,26 +1935,63 @@ mod direct_install_preflight_tests {
             OtaPlan::preflight("_b", &mut |args| run(args)).map(|_| ())
         };
         assert!(replay(&[(&["hal-info"], None)], preflight).is_err());
-        assert!(replay(&[(&["hal-info"], Some("ok")), (&["get-number-slots"], Some("2")),
-            (&["get-current-slot"], Some("garbage"))], preflight).is_err());
-        assert!(replay(&[(&["hal-info"], Some("ok")), (&["get-number-slots"], Some("2")),
-            (&["get-current-slot"], Some("1"))], preflight).is_err());
-        assert!(replay(&[(&["hal-info"], Some("ok")), (&["get-number-slots"], Some("2")),
-            (&["get-current-slot"], Some("0")), (&["get-active-boot-slot"], None)], preflight).is_err());
+        assert!(
+            replay(
+                &[
+                    (&["hal-info"], Some("ok")),
+                    (&["get-number-slots"], Some("2")),
+                    (&["get-current-slot"], Some("garbage"))
+                ],
+                preflight
+            )
+            .is_err()
+        );
+        assert!(
+            replay(
+                &[
+                    (&["hal-info"], Some("ok")),
+                    (&["get-number-slots"], Some("2")),
+                    (&["get-current-slot"], Some("1"))
+                ],
+                preflight
+            )
+            .is_err()
+        );
+        assert!(
+            replay(
+                &[
+                    (&["hal-info"], Some("ok")),
+                    (&["get-number-slots"], Some("2")),
+                    (&["get-current-slot"], Some("0")),
+                    (&["get-active-boot-slot"], None)
+                ],
+                preflight
+            )
+            .is_err()
+        );
     }
 
     #[test]
     fn ota_requires_setter_success_and_exact_next_slot_readback() {
         for (suffix, current, target) in [("_b", "0", "1"), ("_a", "1", "0")] {
-            for (setter, readback, success) in [(None, None, false), (Some(""), None, false),
-                (Some(""), Some(current), false), (Some(""), Some(target), true)] {
+            for (setter, readback, success) in [
+                (None, None, false),
+                (Some(""), None, false),
+                (Some(""), Some(current), false),
+                (Some(""), Some(target), true),
+            ] {
                 let set_args = ["set-active-boot-slot", target];
                 let mut steps: Vec<(&[&str], Option<&str>)> = vec![
-                    (&["hal-info"], Some("ok")), (&["get-number-slots"], Some("2")),
-                    (&["get-current-slot"], Some(current)), (&["get-active-boot-slot"], Some(current)),
-                    (&["get-current-slot"], Some(current)), (&set_args, setter),
+                    (&["hal-info"], Some("ok")),
+                    (&["get-number-slots"], Some("2")),
+                    (&["get-current-slot"], Some(current)),
+                    (&["get-active-boot-slot"], Some(current)),
+                    (&["get-current-slot"], Some(current)),
+                    (&set_args, setter),
                 ];
-                if setter.is_some() { steps.push((&["get-active-boot-slot"], readback)); }
+                if setter.is_some() {
+                    steps.push((&["get-active-boot-slot"], readback));
+                }
                 let result = replay(&steps, |run| {
                     let plan = OtaPlan::preflight(suffix, &mut |args| run(args))?;
                     plan.activate(&mut |args| run(args))
@@ -1651,8 +2006,17 @@ mod direct_install_preflight_tests {
     fn a_typo_must_not_select_boot() {
         assert!(validate_direct_partition_override(None).is_ok());
         assert!(validate_direct_partition_override(Some("init_boot")).is_ok());
-        for name in ["", "int_boot", "boot_b", "../boot", "/dev/block/by-name/boot"] {
-            assert!(validate_direct_partition_override(Some(name)).is_err(), "{name:?}");
+        for name in [
+            "",
+            "int_boot",
+            "boot_b",
+            "../boot",
+            "/dev/block/by-name/boot",
+        ] {
+            assert!(
+                validate_direct_partition_override(Some(name)).is_err(),
+                "{name:?}"
+            );
         }
     }
 
@@ -1672,14 +2036,26 @@ mod direct_install_preflight_tests {
         // Reproduces the PLC110 case: module built from an AOSP 6.6.144 tree, device
         // running an OPPO 6.6.118 fork whose UTS carries its own git hash.
         let magic = "6.6.144-4k-g9e7deb2ef421 SMP preempt mod_unload modversions aarch64";
-        assert!(require_module_kmi(magic, "6.6.118-android15-8-g9bc34d5b0c79-abogki537459655-4k").is_ok());
+        assert!(
+            require_module_kmi(
+                magic,
+                "6.6.118-android15-8-g9bc34d5b0c79-abogki537459655-4k"
+            )
+            .is_ok()
+        );
         assert!(require_module_kmi(magic, "6.6.118-android15-8-g9bc34d5b0c79").is_ok());
         assert!(require_module_kmi(magic, "6.6.144-4k-g9e7deb2ef421").is_ok());
         assert!(require_module_kmi(magic, "").is_err());
         assert!(require_module_kmi("", "6.6.118-android15-8").is_err());
         assert!(require_module_kmi(magic, "6.6.118 extra").is_err());
         assert!(require_module_kmi(magic, "5.10.198-android13-8-build1").is_err());
-        assert!(require_module_kmi("5.10.198-android13-8-build1 SMP preempt mod_unload aarch64", "5.15.220-android14-4-build").is_err());
+        assert!(
+            require_module_kmi(
+                "5.10.198-android13-8-build1 SMP preempt mod_unload aarch64",
+                "5.15.220-android14-4-build"
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -1689,8 +2065,12 @@ mod direct_install_preflight_tests {
             scan.write_all(&[*b]).unwrap();
         }
         assert_eq!(scan.found.as_deref(), Some("6.1.75-android14-4-test"));
-        scan.write_all(b"Linux version 6.1.75-android14-4-test (again)").unwrap();
-        assert!(scan.write_all(b"Linux version 6.1.76-android14-4-test (other)").is_err());
+        scan.write_all(b"Linux version 6.1.75-android14-4-test (again)")
+            .unwrap();
+        assert!(
+            scan.write_all(b"Linux version 6.1.76-android14-4-test (other)")
+                .is_err()
+        );
         let mut partial = KernelReleaseScan::default();
         partial.write_all(b"Linux version 6.1.75").unwrap();
         assert!(partial.found.is_none());
@@ -1852,11 +2232,17 @@ mod block_modules_tests {
         };
         let mut config = Vec::new();
         args.apply(&mut config);
-        assert!(config.contains(&"force_feature=susfs:1".to_owned()), "{config:?}");
+        assert!(
+            config.contains(&"force_feature=susfs:1".to_owned()),
+            "{config:?}"
+        );
 
         // Turning it off removes the entry again.
         CsuConfigArgs::default().apply(&mut config);
-        assert!(!config.iter().any(|v| v.starts_with("force_feature=")), "{config:?}");
+        assert!(
+            !config.iter().any(|v| v.starts_with("force_feature=")),
+            "{config:?}"
+        );
     }
 
     #[test]
@@ -1886,7 +2272,75 @@ mod block_modules_tests {
         // erase features the previous patch forced.
         let mut config = vec!["force_feature=su_compat:0".to_owned()];
         CsuConfigArgs::default().apply_migration(&mut config);
-        assert!(config.contains(&"force_feature=su_compat:0".to_owned()), "{config:?}");
+        assert!(
+            config.contains(&"force_feature=su_compat:0".to_owned()),
+            "{config:?}"
+        );
+    }
+
+    #[test]
+    fn susfs_migration_preserves_unrelated_forced_features() {
+        let mut config = vec!["force_feature=su_compat:0".to_owned()];
+        CsuConfigArgs {
+            susfs: true,
+            ..Default::default()
+        }
+        .apply_migration(&mut config);
+        assert!(
+            config.contains(&"force_feature=su_compat:0,susfs:1".to_owned()),
+            "{config:?}"
+        );
+    }
+
+    #[test]
+    fn boot_state_migration_preserves_inherited_susfs() {
+        let mut config = vec!["force_feature=susfs:1,su_compat:0".to_owned()];
+        CsuConfigArgs {
+            hide_boot_state: true,
+            ..Default::default()
+        }
+        .apply_migration(&mut config);
+        assert!(
+            config.contains(&"force_feature=susfs:1,su_compat:0,boot_state_spoof:1".to_owned()),
+            "{config:?}"
+        );
+        assert!(crate::susfs::requested_in_config(&config));
+    }
+
+    #[test]
+    fn explicit_feature_id_overrides_alias_and_shorthand_without_dropping_siblings() {
+        let mut config = vec!["force_feature=8:1,0:0,7:1,10:63".to_owned()];
+        CsuConfigArgs {
+            susfs: true,
+            hide_boot_state: true,
+            force_feature: vec![(FeatureId::Susfs, 0), (FeatureId::BootStateSpoof, 0)],
+            ..Default::default()
+        }
+        .apply_migration(&mut config);
+        assert!(
+            config.contains(
+                &"force_feature=susfs:0,su_compat:0,boot_state_spoof:0,spoof_mask:63".to_owned()
+            ),
+            "{config:?}"
+        );
+        assert_eq!(
+            config
+                .iter()
+                .filter(|line| line.starts_with("force_feature="))
+                .count(),
+            1
+        );
+        assert!(!crate::susfs::requested_in_config(&config));
+    }
+
+    #[test]
+    fn certified_module_kmi_matches_without_an_android_tag_in_vermagic() {
+        // The identity comes from the digest-verified manifest, not a UTS release
+        // such as 6.6.144-4k-g9e7deb2ef421, which lacks the Android generation.
+        assert!(require_certified_module_kmi("android15-6.6", "android15-6.6").is_ok());
+        assert!(require_certified_module_kmi("android14-6.1", "android15-6.6").is_err());
+        // Equal kernel major/minor does not make different Android KMIs compatible.
+        assert!(require_certified_module_kmi("android12-5.10", "android13-5.10").is_err());
     }
 
     #[test]

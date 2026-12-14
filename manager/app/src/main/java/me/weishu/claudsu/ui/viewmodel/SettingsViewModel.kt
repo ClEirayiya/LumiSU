@@ -17,6 +17,7 @@ import me.weishu.claudsu.data.repository.SettingsRepository
 import me.weishu.claudsu.data.repository.SettingsRepositoryImpl
 import me.weishu.claudsu.csuApp
 import me.weishu.claudsu.ui.screen.settings.SettingsUiState
+import me.weishu.claudsu.ui.component.bottombar.NavigationPosition
 import me.weishu.claudsu.ui.UiMode
 import me.weishu.claudsu.ui.icon.AppIcons
 import me.weishu.claudsu.ui.UiSkin
@@ -65,6 +66,7 @@ class SettingsViewModel(
             val enableFloatingBottomBar = repo.enableFloatingBottomBar
             val enableFloatingBottomBarBlur = repo.enableFloatingBottomBarBlur
             val enableNavigationBadge = repo.enableNavigationBadge
+            val navigationPosition = NavigationPosition.fromValue(repo.navigationPosition)
             val pageScale = repo.pageScale
             val moduleDescriptionMaxLines = repo.moduleDescriptionMaxLines
             val enableWebDebugging = repo.enableWebDebugging
@@ -156,6 +158,7 @@ class SettingsViewModel(
                     enableFloatingBottomBar = enableFloatingBottomBar,
                     enableFloatingBottomBarBlur = enableFloatingBottomBarBlur,
                     enableNavigationBadge = enableNavigationBadge,
+                    navigationPosition = navigationPosition,
                     pageScale = pageScale,
                     moduleDescriptionMaxLines = moduleDescriptionMaxLines,
                     enableWebDebugging = enableWebDebugging,
@@ -356,6 +359,11 @@ class SettingsViewModel(
     fun setEnableNavigationBadge(enabled: Boolean) {
         repo.enableNavigationBadge = enabled
         _uiState.update { it.copy(enableNavigationBadge = enabled) }
+    }
+
+    fun setNavigationPosition(position: NavigationPosition) {
+        repo.navigationPosition = position.value
+        _uiState.update { it.copy(navigationPosition = position) }
     }
 
     fun setPageScale(scale: Float) {

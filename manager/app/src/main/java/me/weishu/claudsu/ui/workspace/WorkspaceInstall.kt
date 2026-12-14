@@ -2,8 +2,11 @@ package me.weishu.claudsu.ui.workspace
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -12,7 +15,7 @@ import me.weishu.claudsu.BuildConfig
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.claudsu.ui.component.material.TopBarBackButton
-import me.weishu.claudsu.ui.navigation3.Route
+import me.weishu.claudsu.ui.component.material.ExpressiveDialog
 import me.weishu.claudsu.ui.screen.install.InstallMethod
 import me.weishu.claudsu.ui.screen.install.InstallScreenActions
 import me.weishu.claudsu.ui.screen.install.InstallUiState
@@ -26,6 +29,7 @@ import me.weishu.claudsu.ui.component.material.ExpressiveRadioButton
 /** New presentation around the unchanged, validated image/partition controller. */
 @Composable
 internal fun WorkspaceInstall(state: InstallUiState, actions: InstallScreenActions, snackbar: SnackbarHostState, handshake: Handshake?) {
+    InstallManagerWarning()
     val inactiveWarning = stringResource(R.string.install_inactive_slot_warning)
     val confirmTitle = stringResource(android.R.string.dialog_alert_title)
     val confirm = rememberConfirmDialog(onConfirm = { actions.onSelectMethod(InstallMethod.DirectInstallToInactiveSlot) })
@@ -80,17 +84,6 @@ internal fun WorkspaceInstallBody(
             }
             if (handshake != null && handshake.restricted) {
                 item { RootStatusBanner(handshake) }
-            }
-            item {
-                WorkspaceNotice(stringResource(R.string.ws_install_ui_warning))
-                // The protection lives in the kernel half, which has to be this project's
-                // build. Saying so once, here, is cheaper than a bug report that says the
-                // switches render but nothing happens.
-                WorkspaceNotice(stringResource(R.string.install_custom_kernel_warning))
-                WorkspaceNotice(
-                    stringResource(R.string.install_known_issue_title) + ": " + stringResource(R.string.install_known_issue),
-                    error = true,
-                )
             }
             item {
                 // A plain Row held three intrinsic-width pills, so at 320 dp / 2.0x the third
@@ -175,16 +168,8 @@ internal fun WorkspaceInstallBody(
                             // Patching-time like the boot state: SUSFS is a module we
                             // insmod before post-fs-data, so the choice has to be in
                             // the image rather than a switch we flip later.
-                            WorkspaceToggle(
-                title = stringResource(R.string.install_susfs),
-                summary = stringResource(R.string.install_susfs_summary),
-                checked = state.susfs,
-                enabled = state.susfsSupported,
-                onChange = actions.onSelectSusfs,
-            )
-            state.susfsNote?.let { WorkspaceNotice(it, error = !state.susfsSupported) }
-
-            state.kernelFacts?.let { KernelFactsPanel(it) }
+                            SusfsInstallOption(state, actions.onSelectSusfs)
+                            state.kernelFacts?.let { KernelFactsPanel(it) }
                         }
                     }
                 }
@@ -208,6 +193,53 @@ internal fun WorkspaceInstallBody(
             }
         }
     }
+}
+
+/** A page-entry notice, not a permanent warning block in the image-patching form. */
+@Composable
+internal fun InstallManagerWarning() {
+    var visible by rememberSaveable { mutableStateOf(true) }
+    if (visible) InstallManagerWarningDialog(onDismiss = { visible = false })
+}
+
+@Composable
+internal fun InstallManagerWarningDialog(onDismiss: () -> Unit) {
+    ExpressiveDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.install_manager_warning_title)) },
+        text = {
+            Column(
+                Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(stringResource(R.string.ws_install_ui_warning))
+                Text(stringResource(R.string.install_custom_kernel_warning))
+                Text(stringResource(R.string.install_known_issue_title), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.install_known_issue))
+            }
+        },
+        confirmButton = {
+            ExpressiveTextButton(text = stringResource(R.string.install_manager_warning_ack), onClick = onDismiss)
+        },
+        dismissButton = {
+            ExpressiveTextButton(text = stringResource(R.string.install_manager_warning_close), onClick = onDismiss)
+        },
+    )
+}
+
+/** The exact switch/diagnostic composition is also exercised without any root probes. */
+@Composable
+internal fun SusfsInstallOption(state: InstallUiState, onSelect: (Boolean) -> Unit) {
+    WorkspaceToggle(
+        title = stringResource(R.string.install_susfs),
+        summary = stringResource(R.string.install_susfs_patch_summary),
+        checked = state.susfs,
+        // A restored checked choice can always be turned off, even if a fresh
+        // packaging query failed. Only enabling needs an affirmative eligibility.
+        enabled = state.susfsSupported || state.susfs,
+        onChange = onSelect,
+    )
+    state.susfsNote?.let { WorkspaceNotice(it, error = !state.susfsSupported) }
 }
 
 /**

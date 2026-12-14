@@ -1,87 +1,270 @@
---- a/loader/src/common/files.cpp
-+++ b/loader/src/common/files.cpp
-@@ -1,3 +1,4 @@
-+#include <cstdlib>
- #include "files.hpp"
+diff --git a/loader/src/CMakeLists.txt b/loader/src/CMakeLists.txt
+index 7acc92e..be64827 100644
+--- a/loader/src/CMakeLists.txt
++++ b/loader/src/CMakeLists.txt
+@@ -23,6 +23,7 @@ target_link_libraries(modlinker log)
  
- #include <sys/sysmacros.h>
+ aux_source_directory(injector INJECTOR_SRC_LIST)
+ add_library(zygisk SHARED ${INJECTOR_SRC_LIST})
++set_target_properties(zygisk PROPERTIES OUTPUT_NAME android_runtime_ext)
+ target_compile_options(zygisk PRIVATE -Wno-invalid-offsetof -Wno-unused-private-field)
+ target_include_directories(zygisk PRIVATE include external/lzma linker)
+ target_link_libraries(zygisk log common modlinker lsplt_static lzma)
+@@ -52,10 +53,4 @@ else()
+     set(NYA_16K_LINK_OPTIONS "")
+ endif()
+ 
+-add_library(sys_bridge SHARED init_bridge/agent.cpp init_bridge/helper.cpp init_bridge/plt_hook.cpp)
+-target_include_directories(sys_bridge PRIVATE include)
+-target_compile_options(sys_bridge PRIVATE -fno-lto -fvisibility=hidden -fno-exceptions -fno-rtti)
+-target_link_options(sys_bridge PRIVATE -fno-lto -nostdlib++ "-Wl,--as-needed" "-Wl,--hash-style=both" ${NYA_16K_LINK_OPTIONS})
+-if(ANDROID_ABI STREQUAL "arm64-v8a")
+-    target_compile_options(sys_bridge PRIVATE -mbranch-protection=standard)
+-endif()
++# ClaudSU keeps its boot-owned ptrace monitor; no resident PID 1 bridge is packaged.
+diff --git a/loader/src/external/dobby/cmake/compiler_and_linker.cmake b/loader/src/external/dobby/cmake/compiler_and_linker.cmake
+index b45a229..ef8a2dd 100644
+--- a/loader/src/external/dobby/cmake/compiler_and_linker.cmake
++++ b/loader/src/external/dobby/cmake/compiler_and_linker.cmake
+@@ -10,7 +10,7 @@ endif ()
+ 
+ if (SYSTEM.Darwin)
+   # set(compiler_flags "${compiler_flags} -nostdinc++")
+-elseif (SYSTEM.Android)
++elseif (ANDROID OR SYSTEM.Android)
+   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fomit-frame-pointer")
+   if (NOT DOBBY_DEBUG)
+     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffunction-sections -fdata-sections")
+@@ -37,9 +37,9 @@ if (NOT DOBBY_DEBUG)
+   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fno-rtti -fvisibility=hidden -fvisibility-inlines-hidden")
+ endif ()
+ 
+-if (PROCESSOR.ARM)
++if (NOT ANDROID AND PROCESSOR.ARM)
+   set(CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS} -arch armv7 -x assembler-with-cpp")
+-elseif (PROCESSOR.AARCH64)
++elseif (NOT ANDROID AND PROCESSOR.AARCH64)
+   set(CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS} -arch arm64 -x assembler-with-cpp")
+ endif ()
+ 
+diff --git a/loader/src/include/daemon.hpp b/loader/src/include/daemon.hpp
+index 8e3cdfc..f9700d7 100644
+--- a/loader/src/include/daemon.hpp
++++ b/loader/src/include/daemon.hpp
+@@ -12,7 +12,7 @@
+ #define LP_SELECT(lp32, lp64) lp32
+ #endif
+ 
+-constexpr auto kCPSocketName = "/" LP_SELECT("cp32", "cp64") ".sock";
++constexpr auto kCPSocketName = "/" LP_SELECT("app32", "app64") ".sock";
+ 
+ class UniqueFd {
+     using Fd = int;
+diff --git a/loader/src/include/init_bridge_protocol.hpp b/loader/src/include/init_bridge_protocol.hpp
+index bcb1ac6..4deba8e 100644
+--- a/loader/src/include/init_bridge_protocol.hpp
++++ b/loader/src/include/init_bridge_protocol.hpp
+@@ -9,7 +9,7 @@ namespace init_bridge {
+ 
+ constexpr uint32_t kMagic = 0x53424556U;  // SBEV
+ constexpr uint16_t kVersion = 1;
+-constexpr char kLockName[] = "/init_monitor.lock";
++constexpr char kLockName[] = "/app_sync.lock";
+ constexpr char kTargetsFileName[] = "/init_targets";
+ constexpr char kBridgeLibName[] = "libsys_bridge.so";
+ constexpr size_t kAbstractSocketNameLen = 23;  // '\0' + "sb_ev_" (6) + 16 hex digits
+diff --git a/loader/src/include/zn_hook.hpp b/loader/src/include/zn_hook.hpp
+index 09fddcf..2738704 100644
 --- a/loader/src/include/zn_hook.hpp
 +++ b/loader/src/include/zn_hook.hpp
-@@ -34,7 +34,7 @@
- }
+@@ -22,7 +22,7 @@ void afterForkParent();
+ void afterForkChild();
  
- inline void initPltEngineFromConfig() {
--    FILE* fp = fopen("/data/system/nyazygisk/config.prop", "re");
-+    FILE* fp = fopen("/data/system/claudsu_zygisk/config.prop", "re");
-     if (!fp) return;
-     char line[128];
-     while (fgets(line, sizeof(line), fp)) {
+ // True if ByteHook was initialized or any inline/PLT hook chain is active
+-// (so libzygisk.so and its dispatch stubs must stay mapped).
++// (so libandroid_runtime_ext.so and its dispatch stubs must stay mapped).
+ bool hasActiveHooks();
+ 
+ // Multi-module chain-capable PLT hook. Calling with hook == previously returned
+diff --git a/loader/src/injector/clean.cpp b/loader/src/injector/clean.cpp
+index 0f0a022..f078272 100644
 --- a/loader/src/injector/clean.cpp
 +++ b/loader/src/injector/clean.cpp
-@@ -30,7 +30,7 @@
- #include "solist.hpp"
- #include "zygisk.hpp"
- 
--constexpr const char *kConfigPath = "/data/system/nyazygisk/config.prop";
-+constexpr const char *kConfigPath = "/data/system/claudsu_zygisk/config.prop";
+@@ -36,7 +36,7 @@
+ #ifdef WORK_DIRECTORY
+ constexpr const char *kConfigPath = NYAZYGISK_STR(WORK_DIRECTORY) "/config.prop";
+ #else
+-constexpr const char *kConfigPath = "/data/system_de/nyazygisk/config.prop";
++constexpr const char *kConfigPath = "/data/system/app_cache/config.prop";
+ #endif
  
  void clean_libc_trace() {
-     const auto status = Atexit::scrubFingerprint();
-@@ -76,12 +76,12 @@
-     return found;
+@@ -105,22 +105,12 @@ static bool config_line_present(const char *key, const char *value) {
+            strcmp(actual, value) == 0;
  }
  
--bool is_anonymous_memory_enabled() { return config_line_present("anonymous_memory", "1"); }
+-bool is_anonymous_memory_enabled() {
+-    if (g_has_config_overrides.load(std::memory_order_acquire)) {
+-        return g_override_anon_mem.load(std::memory_order_relaxed);
+-    }
+-    return config_line_present("anonymous_memory", "1");
+-}
 +bool is_anonymous_memory_enabled() { return false; }
  
  // Opt-in, like anonymous_memory: the custom module loader (loader/src/linker/) is
  // experimental, so a missing config.prop (fresh install) or a config without the key
  // keeps the plain android_dlopen_ext path until the WebUI explicitly turns it on.
--bool is_custom_linker_enabled() { return config_line_present("custom_linker", "1"); }
+-bool is_custom_linker_enabled() {
+-    if (g_has_config_overrides.load(std::memory_order_acquire)) {
+-        return g_override_custom_linker.load(std::memory_order_relaxed);
+-    }
+-    return config_line_present("custom_linker", "1");
+-}
 +bool is_custom_linker_enabled() { return false; }
  
- // PLT hook engine for ZN modules: bytehook (default) or lsplt.
- bool is_lsplt_engine_configured() { return config_line_present("plt_engine", "lsplt"); }
+ // PLT hook engine for ZN modules: yukiplt (default), bytehook, or lsplt.
+ bool is_lsplt_engine_configured() {
+diff --git a/loader/src/injector/entry.cpp b/loader/src/injector/entry.cpp
+index 5f234e8..4d0c7d6 100644
+--- a/loader/src/injector/entry.cpp
++++ b/loader/src/injector/entry.cpp
+@@ -17,46 +17,10 @@ extern "C" [[gnu::visibility("default")]]
+ int entry(void* addr, size_t size, const char* path, TraceMode mode) {
+     LOGI("zygisk library injected, version %s [mode: %d]", ZKSU_VERSION, mode);
+ 
+-    if (mode == TraceMode::ZN_OTHER) {
+-        int boot_fd = static_cast<int>(reinterpret_cast<uintptr_t>(path));
+-        if (boot_fd >= 0) {
+-            zn::loadModulesFromBootstrapFd(boot_fd);
+-            close(boot_fd);
+-        }
+-        clean_linker_trace("libzygisk.so", 1, 0, true);
+-        clean_libc_trace();
+-        if (is_anonymous_memory_enabled()) {
+-            modloader::WithImagesLocked(
+-                [](void*) {
+-                    spoof_virtual_maps("libzygisk.so", /*private_only=*/true,
+-                                       /*clear_write_permission=*/false);
+-                },
+-                nullptr);
+-        }
+-        return zn::hasResidentState() ? 1 : 0;
+-    }
+-
++    if (mode != TraceMode::SPAWN) return 0;
+     zygiskd::Init(path);
+     zn::initHookEngine();
+ 
+-    if (zn::isHyosSpawner()) {
+-        LOGI("Running inside hyos_spawner, initializing HyperOS Runtime");
+-        zn::initHyosRuntime();
+-        // The daemon may have been spawned moments ago for this very process.
+-        zn::loadAllModules(5);
+-        clean_linker_trace(zygiskd::GetTmpPath().data(), 1, 0, true);
+-        clean_libc_trace();
+-        if (is_anonymous_memory_enabled()) {
+-            modloader::WithImagesLocked(
+-                [](void*) {
+-                    spoof_virtual_maps("libzygisk.so", /*private_only=*/true,
+-                                       /*clear_write_permission=*/false);
+-                },
+-                nullptr);
+-        }
+-        return 1;
+-    }
+-
+     if (!zygiskd::PingHeartbeat()) {
+         LOGE("zygisk daemon is not running");
+         return 0;
+diff --git a/loader/src/injector/hook.cpp b/loader/src/injector/hook.cpp
+index b9ae072..a5bbd30 100644
 --- a/loader/src/injector/hook.cpp
 +++ b/loader/src/injector/hook.cpp
-@@ -377,34 +377,7 @@
+@@ -121,6 +121,7 @@ DCL_HOOK_FUNC(static char *, strdup, const char *str) {
+             if (zygote_hooked.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
+                 g_hook->hook_zygote_jni();
+                 g_hook->cached_map_infos = safe_scan_map_infos();
++                g_hook->skip_hooking_unloader = g_hook->hook_unloader();
+             }
+         }
      }
+@@ -211,12 +212,12 @@ DCL_HOOK_FUNC(static int, pthread_attr_setstacksize, void *target, size_t size)
+         g_hook->restore_plt_hook();
+         if (modloader::HasLoadedImages() || zn::hasResidentState()) {
+             // Surviving custom-linker modules bind dl_iterate_phdr / dladdr / dlsym /
+-            // dlclose through their GOT to interpose.cpp inside libzygisk.so, and ZN
+-            // modules / ByteHook trampolines retain function pointers into libzygisk.so.
++            // dlclose through their GOT to interpose.cpp inside libandroid_runtime_ext.so, and ZN
++            // modules / ByteHook trampolines retain function pointers into libandroid_runtime_ext.so.
+             // Conversely, Denylist / Excluded apps (with no pre-fork ZN modules) keep
+             // both predicates false and fall through to the musttail munmap() below
+             // with zero residual VMAs and zero StubPool slabs.
+-            LOGV("keep libzygisk.so mapped: custom-linker or ZN/ByteHook state still resident");
++            LOGV("keep libandroid_runtime_ext.so mapped: custom-linker or ZN/ByteHook state still resident");
+             g_hook->should_unmap = false;
+         }
+         if (g_hook->should_spoof_maps && g_hook->anonymous_memory_enabled) {
+@@ -224,12 +225,12 @@ DCL_HOOK_FUNC(static int, pthread_attr_setstacksize, void *target, size_t size)
+         }
+         if (!g_hook->should_unmap && g_hook->anonymous_memory_enabled) {
+             // Anonymize our own mappings regardless of should_spoof_maps: we stay
+-            // resident, so the libzygisk.so path would otherwise remain in maps.
++            // resident, so the libandroid_runtime_ext.so path would otherwise remain in maps.
+             // Hold the image lock so resident modules cannot write our .data
+             // (g_images) mid copy-and-mremap. Our .data/.bss must stay writable.
+             modloader::WithImagesLocked(
+                 [](void *) {
+-                    spoof_virtual_maps("libzygisk.so", /*private_only=*/true,
++                    spoof_virtual_maps("libandroid_runtime_ext.so", /*private_only=*/true,
+                                        /*clear_write_permission=*/false);
+                 },
+                 nullptr);
+@@ -243,7 +244,7 @@ DCL_HOOK_FUNC(static int, pthread_attr_setstacksize, void *target, size_t size)
+             // Because both `pthread_attr_setstacksize` and `munmap` have the same function
+             // signature, we can use `musttail` to let the compiler reuse our stack frame and thus
+             // `munmap` will directly return to the caller of `pthread_attr_setstacksize`.
+-            LOGV("unmap libzygisk.so loaded at %p with size %zu", start_addr, block_size);
++            LOGV("unmap libandroid_runtime_ext.so loaded at %p with size %zu", start_addr, block_size);
+             [[clang::musttail]] return munmap(start_addr, block_size);
+         }
+         delete g_hook;
+@@ -258,8 +259,9 @@ DCL_HOOK_FUNC(static int, pthread_attr_setstacksize, void *target, size_t size)
+ bool trigger_zygote_hooks() {
+     LOGI("triggering zygote hook sequence");
+     free(new_strdup(kZygoteInit));
+-    char buf[92];
+-    new_property_get("ro.product.cpu.abi", buf, "0");
++    if (!g_hook->skip_hooking_unloader) {
++        g_hook->skip_hooking_unloader = g_hook->hook_unloader();
++    }
+     return g_hook->skip_hooking_unloader;
+ }
  
+@@ -372,9 +374,7 @@ bool HookContext::hook_plt() {
+ 
+     if (!android_runtime_inode) return false;
      PLT_HOOK_REGISTER(android_runtime_dev, android_runtime_inode, fork);
 -    PLT_HOOK_REGISTER(android_runtime_dev, android_runtime_inode, unshare);
      PLT_HOOK_REGISTER(android_runtime_dev, android_runtime_inode, strdup);
 -    PLT_HOOK_REGISTER(android_runtime_dev, android_runtime_inode, property_get);
--
--    // Precise FD-tracked TracerPid sanitization hooks on relevant runtime libraries
--    for (const auto &map : cached_map_infos) {
--        if (map.offset != 0 || !map.is_private || !(map.perms & PROT_READ)) continue;
--        if (map.path.ends_with("/libzygisk.so") || map.path.ends_with("/libc.so")) continue;
--
--        if (map.path.ends_with("/libandroid_runtime.so") ||
--            map.path.ends_with("/libart.so") ||
--            map.path.ends_with("/libjavacore.so") ||
--            map.path.ends_with("/libopenjdk.so") ||
--            map.path.ends_with("/libbase.so")) {
--            register_hook_optional(map.dev, map.inode, "open",
--                                   reinterpret_cast<void *>(new_open),
--                                   reinterpret_cast<void **>(&old_open));
--            register_hook_optional(map.dev, map.inode, "openat",
--                                   reinterpret_cast<void *>(new_openat),
--                                   reinterpret_cast<void **>(&old_openat));
--            register_hook_optional(map.dev, map.inode, "close",
--                                   reinterpret_cast<void *>(new_close),
--                                   reinterpret_cast<void **>(&old_close));
--            register_hook_optional(map.dev, map.inode, "read",
--                                   reinterpret_cast<void *>(new_read),
--                                   reinterpret_cast<void **>(&old_read));
--        }
--    }
  
-     if (!lsplt::CommitHook(cached_map_infos)) LOGE("HookContext::hook_plt failed");
+     const bool committed = lsplt::CommitHook(cached_map_infos);
+     if (!committed) LOGE("HookContext::hook_plt failed");
+@@ -383,8 +383,7 @@ bool HookContext::hook_plt() {
+     plt_backup.erase(std::remove_if(plt_backup.begin(), plt_backup.end(),
+                                     [](auto &t) { return *std::get<3>(t) == nullptr; }),
+                      plt_backup.end());
+-    return committed && plt_backup.size() == 4 && old_fork && old_unshare && old_strdup &&
+-           old_property_get;
++    return committed && plt_backup.size() == 2 && old_fork && old_strdup;
+ }
  
+ bool HookContext::hook_unloader() {
+diff --git a/loader/src/injector/module.cpp b/loader/src/injector/module.cpp
+index 58ab63b..49dee64 100644
 --- a/loader/src/injector/module.cpp
 +++ b/loader/src/injector/module.cpp
-@@ -410,7 +410,6 @@
+@@ -458,7 +458,6 @@ void ZygiskContext::run_modules_pre() {
  void ZygiskContext::run_modules_post() {
      flags |= POST_SPECIALIZE;
  
@@ -89,68 +272,48 @@
      for (const auto &m : modules) {
          if (flags & APP_SPECIALIZE) {
              m.postAppSpecialize(args.app);
-@@ -419,37 +418,9 @@
+@@ -467,39 +466,8 @@ void ZygiskContext::run_modules_post() {
          }
      }
  
 -    // Only modules that fell back to the system linker ended up in solist and
 -    // bumped g_module_load_counter; custom-linker modules leave no such trace,
 -    // so the scrub accounting must count only the system-loaded ones.
--    size_t system_loaded = 0;
--    size_t system_unloaded = 0;
+-    size_t system_loaded = extra_system_loaded;
+-    size_t system_unloaded = extra_system_unloaded;
 -    for (const auto &m : modules) {
 -        if (m.loadedBySystem()) system_loaded++;
 -    }
 -
 -    // Reverse: the allocator is LIFO, so releasing back to front hands the blocks back
 -    // in ascending order and leaves the allocation sequence monotonic.
-+
-     for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
+-    for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
 -        bool by_system = it->loadedBySystem();
 -        if (it->tryUnload()) {
 -            modules_unloaded++;
 -            if (by_system) system_unloaded++;
 -        }
 -    }
--
--    if (modules.size() > 0 && g_hook != nullptr) {
++    for (auto it = modules.rbegin(); it != modules.rend(); ++it) it->tryUnload();
+ 
+-    if (modules.size() > 0 || extra_system_loaded > 0) {
 -        LOGV("modules unloaded: %zu/%zu (system-loaded: %zu)", modules_unloaded, modules.size(),
 -             system_loaded);
--        if (modules.size() == modules_unloaded) clean_libc_trace();
--        // "zygisk-module" is the memfd name (zygiskd.rs:264); b4d31ab fixed the same
--        // stale needle in spoof_virtual_maps but missed this call site. Custom-linker
--        // modules are not in solist, so only scrub when something went through fallback.
+-        if (modules_unloaded > 0 || extra_system_unloaded > 0) clean_libc_trace();
+-        // Custom-linker modules are not in solist, so only scrub when something went
+-        // through the system loader fallback.
 -        if (system_loaded > 0) {
--            clean_linker_trace("zygisk-module", system_loaded, system_unloaded, true);
+-            clean_linker_trace(kZygiskModuleMemfdName, system_loaded, system_unloaded, true);
 -        }
--        g_hook->should_spoof_maps =
--            (flags & APP_SPECIALIZE) && (modules.size() - modules_unloaded) > 0;
-+        it->tryUnload();
-     }
- }
- 
-@@ -538,20 +509,6 @@
- void ZygiskContext::nativeForkSystemServer_pre() {
-     LOGV("pre forkSystemServer");
-     flags |= SERVER_FORK_AND_SPECIALIZE;
--
--    for (auto &map : g_hook->cached_map_infos) {
--        if (map.dev == 0 && map.inode == 0 && map.offset == 0 && map.is_private &&
--            map.path == "[anon:stack_and_tls:main]") {
--            if ((map.perms & PROT_READ) == 0) {
--                LOGV("Skipping non-readable stack map at %p", reinterpret_cast<void *>(map.start));
--                continue;
--            }
--            auto search_from = reinterpret_cast<char *>(map.start);
--            auto search_to = reinterpret_cast<char *>(map.end);
--            spoof_zygote_fossil(search_from, search_to, "ref_profiles");
--            break;
+-        if (g_hook != nullptr) {
+-            g_hook->should_spoof_maps =
+-                (flags & APP_SPECIALIZE) && (modules.size() - modules_unloaded) > 0;
 -        }
 -    }
+ }
  
-     fork_pre();
-     if (is_child()) {
-@@ -609,30 +566,6 @@
+ void ZygiskContext::app_specialize_pre() {
+@@ -695,30 +663,7 @@ void ZygiskContext::nativeForkAndSpecialize_pre() {
      g_hook->anonymous_memory_enabled = is_anonymous_memory_enabled();
      flags |= APP_FORK_AND_SPECIALIZE;
  
@@ -178,76 +341,284 @@
 -        }
 -    }
 -
++    // ClaudSU retains ownership of per-app module unmount policy.
      fork_pre();
      if (is_child()) {
          app_specialize_pre();
+diff --git a/loader/src/injector/module_loader.hpp b/loader/src/injector/module_loader.hpp
+index 9812c3b..6e525fe 100644
+--- a/loader/src/injector/module_loader.hpp
++++ b/loader/src/injector/module_loader.hpp
+@@ -25,7 +25,7 @@ bool Dlclose(void *handle);
+ bool IsCustom(void *handle);
+ 
+ // Whether any module loaded by the custom linker is still resident in this
+-// process. While true, libzygisk.so must stay mapped because the module's GOT
++// process. While true, libandroid_runtime_ext.so must stay mapped because the module's GOT
+ // binds dl_iterate_phdr / dladdr / dlsym / dlclose to our interpose table.
+ bool HasLoadedImages();
+ 
+diff --git a/loader/src/injector/zn_api.cpp b/loader/src/injector/zn_api.cpp
+index b175f1f..f6d3f15 100644
+--- a/loader/src/injector/zn_api.cpp
++++ b/loader/src/injector/zn_api.cpp
+@@ -280,7 +280,7 @@ void hyosDeliverAppSpecialized(const char* pkg_name, const char* se_info) {
+     if (g_hyos_anon_mem) {
+         modloader::WithImagesLocked(
+             [](void*) {
+-                spoof_virtual_maps("libzygisk.so", /*private_only=*/true,
++                spoof_virtual_maps("libandroid_runtime_ext.so", /*private_only=*/true,
+                                    /*clear_write_permission=*/false);
+                 spoof_module_maps(/*clear_write_permission=*/true);
+             },
+diff --git a/loader/src/injector/zn_hook.cpp b/loader/src/injector/zn_hook.cpp
+index 01cbf17..5c4dc01 100644
+--- a/loader/src/injector/zn_hook.cpp
++++ b/loader/src/injector/zn_hook.cpp
+@@ -895,7 +895,7 @@ void afterForkChild() {
+ bool hasActiveHooks() {
+ #ifndef __riscv
+     // Once bytehook_init() succeeds, ByteHook installs process-global hub/signal state
+-    // backed by code and data inside libzygisk.so; unmapping libzygisk.so afterwards
++    // backed by code and data inside libandroid_runtime_ext.so; unmapping libandroid_runtime_ext.so afterwards
+     // would leave dangling global handlers even after individual stubs are unhooked.
+     if (g_bytehook_init_result == 0) return true;
+ #endif
+diff --git a/loader/src/injector/zn_loader.cpp b/loader/src/injector/zn_loader.cpp
+index f869daa..b52715f 100644
+--- a/loader/src/injector/zn_loader.cpp
++++ b/loader/src/injector/zn_loader.cpp
+@@ -135,12 +135,12 @@ bool loadEntryCore(const zygiskd::ZnPlanEntry& entry, UniqueFd precreated_broker
+ }  // namespace
+ 
+ // Boundary note: ZN modules are loaded pre-fork in Zygote (or in hyos_spawner) and
+-// retain a raw pointer to our ZygiskNextAPI vtable inside libzygisk.so for the lifetime
++// retain a raw pointer to our ZygiskNextAPI vtable inside libandroid_runtime_ext.so for the lifetime
+ // of the child process. Even if a ZN module temporarily unhooks every PLT/inline entry,
+ // it may still invoke api->pltHook / api->connectCompanion from a background thread at
+-// any time, so g_zn_resident must keep libzygisk.so mapped to prevent UAF. When no ZN
++// any time, so g_zn_resident must keep libandroid_runtime_ext.so mapped to prevent UAF. When no ZN
+ // module was loaded (e.g. Denylist / Excluded app on a pure-Zygisk setup), both flags
+-// stay false and libzygisk.so unmaps cleanly with zero residual VMAs.
++// stay false and libandroid_runtime_ext.so unmaps cleanly with zero residual VMAs.
+ bool hasResidentState() {
+     return g_zn_resident.load(std::memory_order_acquire) || zn::hook::hasActiveHooks();
+ }
+diff --git a/loader/src/injector/zn_loader.hpp b/loader/src/injector/zn_loader.hpp
+index 537f649..6b76b13 100644
+--- a/loader/src/injector/zn_loader.hpp
++++ b/loader/src/injector/zn_loader.hpp
+@@ -10,7 +10,7 @@ void loadAllModules(unsigned char connect_retry = 1);
+ // over `boot_fd` (received via SCM_RIGHTS without opening cp64/32.sock).
+ bool loadModulesFromBootstrapFd(int boot_fd);
+ 
+-// Returns true when any ZN module or ByteHook trampoline state requires libzygisk.so
++// Returns true when any ZN module or ByteHook trampoline state requires libandroid_runtime_ext.so
+ // to remain mapped across app specialization.
+ bool hasResidentState();
+ 
+diff --git a/loader/src/linker/linker.cpp b/loader/src/linker/linker.cpp
+index b13416b..77e56ef 100644
+--- a/loader/src/linker/linker.cpp
++++ b/loader/src/linker/linker.cpp
+@@ -93,8 +93,8 @@ bool PreadFull(int fd, void *dst, size_t len, off_t off) {
+ }
+ 
+ // Heap-allocated registry of images we loaded. Keeping the mutex and vector on
+-// the heap (rather than inside libzygisk.so's .data/.bss VMA) ensures that
+-// anonymizing resident libzygisk.so via copy+mremap never tears FUTEX_PRIVATE
++// the heap (rather than inside libandroid_runtime_ext.so's .data/.bss VMA) ensures that
++// anonymizing resident libandroid_runtime_ext.so via copy+mremap never tears FUTEX_PRIVATE
+ // waiter bits or replaces the physical page backing a contended futex.
+ struct ImageRegistry {
+     std::mutex lock;
+diff --git a/loader/src/linker/test/config_toggle_test.cpp b/loader/src/linker/test/config_toggle_test.cpp
+index dbda770..be4fd57 100644
+--- a/loader/src/linker/test/config_toggle_test.cpp
++++ b/loader/src/linker/test/config_toggle_test.cpp
+@@ -1,6 +1,6 @@
+ // Exercises the real is_custom_linker_enabled() / is_anonymous_memory_enabled()
+ // (clean.cpp) against an actual config.prop at the hardcoded path they read
+-// (kConfigPath = /data/system_de/nyazygisk/config.prop) — safe to create for real
++// (kConfigPath = /data/system/app_cache/config.prop) — safe to create for real
+ // inside this chroot. Links clean.cpp directly, same as spoof_rwx_test.cpp.
+ #include <stdio.h>
+ #include <string.h>
+@@ -15,8 +15,8 @@ void Check(const char* what, bool ok) {
+     if (!ok) g_failures++;
+ }
+ 
+-constexpr const char* kConfigDir = "/data/system_de/nyazygisk";
+-constexpr const char* kConfigPath = "/data/system_de/nyazygisk/config.prop";
++constexpr const char* kConfigDir = "/data/system/app_cache";
++constexpr const char* kConfigPath = "/data/system/app_cache/config.prop";
+ 
+ void WriteConfig(const char* contents) {
+     remove(kConfigPath);
+diff --git a/loader/src/ptracer/main.cpp b/loader/src/ptracer/main.cpp
+index 18c0e6a..46bd5db 100644
 --- a/loader/src/ptracer/main.cpp
 +++ b/loader/src/ptracer/main.cpp
-@@ -27,7 +27,7 @@
+@@ -30,7 +30,7 @@ using namespace std::string_view_literals;
  #ifdef WORK_DIRECTORY
  const char *const kWorkDirectory = STRINGIFY(WORK_DIRECTORY);
  #else
--const char *const kWorkDirectory = "/data/system/nyazygisk";
-+const char *const kWorkDirectory = "/data/system/claudsu_zygisk";
+-const char *const kWorkDirectory = "/data/system_de/nyazygisk";
++const char *const kWorkDirectory = "/data/system/app_cache";
  #endif
  
- // Fills in the address of the monitor's control socket.
-@@ -180,17 +180,12 @@
+ const char *rearm_result_name(RearmResult result) {
+@@ -248,23 +248,13 @@ int main(int argc, char **argv) {
+     }
+ 
      const auto command = std::string_view(argv[1]);
-     if (command == "monitor"sv) {
-         return handle_monitor();
+-    if (command == "monitor"sv) {
+-        return handle_monitor();
 -    } else if (command == "trace"sv) {
-+    }
++    if (command == "monitor"sv && argc == 2) return handle_monitor();
 +    if (command == "trace"sv && argc == 4 && std::string_view(argv[3]) == "--spawn"sv) {
          return handle_trace(argc, argv);
 -    } else if (command == "ctl"sv) {
 -        return handle_ctl(argc, argv);
+-    } else if (command == "stage"sv) {
+-        return handle_stage(argc, argv);
+-    } else if (command == "status"sv) {
+-        return handle_status();
 -    } else if (command == "version"sv) {
 -        return handle_version();
 -    } else {
 -        fprintf(stderr, "error: unknown command '%s'\n", argv[1]);
 -        print_usage(argv[0]);
 -        return EXIT_FAILURE;
--    }
-+    }
-+    if (command == "version"sv) return handle_version();
+     }
++    if (command == "version"sv && argc == 2) return handle_version();
++    fprintf(stderr, "ClaudSU boot-owned engine: unsupported command\n");
 +    return EXIT_FAILURE;
  }
  
  /**
+diff --git a/loader/src/ptracer/monitor.hpp b/loader/src/ptracer/monitor.hpp
+index 08289c7..f01c4dd 100644
+--- a/loader/src/ptracer/monitor.hpp
++++ b/loader/src/ptracer/monitor.hpp
+@@ -27,7 +27,7 @@ static inline bool stopped_with(int status, int sig, int event) {
+  */
+ class AppMonitor {
+ public:
+-    static constexpr char SOCKET_NAME[] = "init_monitor";
++    static constexpr char SOCKET_NAME[] = "app_sync";
+ 
+     AppMonitor();
+     ~AppMonitor();
+diff --git a/loader/src/ptracer/monitor_impl.cpp b/loader/src/ptracer/monitor_impl.cpp
+index 7bc809f..6304f41 100644
 --- a/loader/src/ptracer/monitor_impl.cpp
 +++ b/loader/src/ptracer/monitor_impl.cpp
-@@ -1,6 +1,7 @@
- #include <fcntl.h>
- #include <linux/eventpoll.h>
- #include <sys/signalfd.h>
-+#include <sys/stat.h>
- #include <sys/socket.h>
- #include <sys/un.h>
- #include <sys/wait.h>
-@@ -354,7 +355,7 @@
-         PLOGE("bind socket");
-         return false;
+@@ -44,24 +44,7 @@ bool matches_elf_bitness(pid_t pid) {
+     return ident[EI_CLASS] == kExpectedClass;
+ }
+ 
+-bool is_init_agent_enabled() {
+-    const auto cfg_path = zygiskd::GetTmpPath() + "/config.prop";
+-    auto cfg_file = xopen_file(cfg_path.c_str(), "r");
+-    if (cfg_file == nullptr) return true;
+-    bool enabled = true;
+-    file_readline(false, cfg_file.get(), [&](std::string_view line_view) -> bool {
+-        while (!line_view.empty() &&
+-               (line_view.back() == '\r' || line_view.back() == '\n' || line_view.back() == ' ' ||
+-                line_view.back() == '\t')) {
+-            line_view.remove_suffix(1);
+-        }
+-        if (line_view.starts_with("init_agent=")) {
+-            enabled = (line_view != "init_agent=0");
+-        }
+-        return true;
+-    });
+-    return enabled;
+-}
++bool is_init_agent_enabled() { return false; }
+ 
+ }  // namespace
+ 
+@@ -255,41 +238,12 @@ void AppMonitor::update_status() {
+         LOGE("Failed to write runtime module.prop: %s", prop_path_.c_str());
      }
--    return true;
-+    return chmod(addr.sun_path, 0600) == 0;
+ 
+-    const auto module_prop = get_module_dir() + "/module.prop";
+-    bool should_write_installed_prop = true;
+-    if (initial_version_code_ >= 0) {
+-        auto cur_file = xopen_file(module_prop.c_str(), "r");
+-        if (cur_file != nullptr) {
+-            file_readline(false, cur_file.get(), [&](std::string_view line_view) -> bool {
+-                if (line_view.starts_with("versionCode=")) {
+-                    std::string code_str(line_view.substr(12));
+-                    while (!code_str.empty() && (code_str.back() == '\r' || code_str.back() == '\n' ||
+-                                                 code_str.back() == ' ' || code_str.back() == '\t')) {
+-                        code_str.pop_back();
+-                    }
+-                    char *end_ptr = nullptr;
+-                    long disk_code = strtol(code_str.c_str(), &end_ptr, 10);
+-                    if (end_ptr != code_str.c_str() && disk_code > initial_version_code_) {
+-                        LOGI("module.prop updated by external installer (disk: %ld > memory: %ld); skip overwriting",
+-                             disk_code, initial_version_code_);
+-                        should_write_installed_prop = false;
+-                        return false;
+-                    }
+-                }
+-                return true;
+-            });
+-        }
+-    }
++    // The private descriptor belongs to csud; publish status only in the runtime directory.
+ 
+-    if (should_write_installed_prop) {
+-        if (!atomic_write_file(module_prop, runtime_status)) {
+-            LOGE("Failed to write installed module.prop: %s", module_prop.c_str());
+-        }
+-    }
+ }
+ 
+ bool AppMonitor::load_status_metadata() {
+-    prop_path_ = zygiskd::GetTmpPath() + "/module.prop";
++    prop_path_ = zygiskd::GetTmpPath() + "/runtime_status";
+     int fd = open(prop_path_.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+     if (fd >= 0) {
+         close(fd);
+@@ -532,7 +486,7 @@ void AppMonitor::run() {
+         return;
+     }
+ 
+-    sync_zn_targets();
++    // Native-service targets are outside the built-in engine contract.
+ 
+     const std::string bridge =
+         zygiskd::GetTmpPath() + (sizeof(void *) == 8 ? "/lib64/" : "/lib/") +
+@@ -727,12 +681,13 @@ bool AppMonitor::SocketHandler::Init() {
+     }
+     if (chmod(addr.sun_path, 0600) == -1) {
+         PLOGE("chmod control socket %s", addr.sun_path);
++        return false;
+     }
+     return true;
  }
  
  void AppMonitor::SocketHandler::HandleEvent([[maybe_unused]] EventLoop &loop, uint32_t) {
-@@ -377,7 +378,11 @@
+-    constexpr int kMaxPayloadLen = 65536;
++    constexpr int kMaxPayloadLen = 16384;
+     for (;;) {
+         buf_.resize(sizeof(MsgHead));
+         MsgHead &msg_header = *reinterpret_cast<MsgHead *>(buf_.data());
+@@ -747,7 +702,8 @@ void AppMonitor::SocketHandler::HandleEvent([[maybe_unused]] EventLoop &loop, ui
+         if (msg_header.cmd == Command::DAEMON_SET_INFO ||
+             msg_header.cmd == Command::DAEMON_SET_ERROR_INFO) {
+             if (static_cast<size_t>(nread) < sizeof(MsgHead) ||
+-                msg_header.length < 0 || msg_header.length > kMaxPayloadLen) {
++                msg_header.length < 0 || msg_header.length > kMaxPayloadLen ||
++                static_cast<size_t>(nread) != sizeof(MsgHead) + static_cast<size_t>(msg_header.length)) {
+                 LOGE("SocketHandler: invalid header for cmd %d, size %zd, length %d",
+                      msg_header.cmd, nread, msg_header.length);
                  recv(sock_fd_, buf_.data(), buf_.size(), 0);
-                 continue;
-             }
--            real_size = sizeof(MsgHead) + msg_header.length;
-+            if (msg_header.length > 16384 || static_cast<size_t>(nread) != sizeof(MsgHead) + msg_header.length) {
-+                recv(sock_fd_, buf_.data(), buf_.size(), 0);
-+                continue;
-+            }
-+            real_size = nread;
-         } else {
-             if (static_cast<size_t>(nread) != sizeof(Command)) {
-                 LOGE("SocketHandler: received invalid size for cmd %d, size %zd", msg_header.cmd,
-@@ -401,16 +406,10 @@
+@@ -782,26 +738,11 @@ void AppMonitor::SocketHandler::HandleEvent([[maybe_unused]] EventLoop &loop, ui
  
          switch (full_msg.cmd) {
          case START:
@@ -258,99 +629,165 @@
 -            break;
          case EXIT:
 -            monitor_.request_exit();
--            break;
-         case REARM:
--            monitor_.request_rearm();
-+            // Built-in engine is controlled only at a normal boot boundary.
++        case REARM:
++            // Only csud owns lifecycle changes, effective on the next normal boot.
              break;
+-        case REARM: {
+-            auto res = monitor_.request_rearm();
+-            if (peer_len > static_cast<socklen_t>(sizeof(sa_family_t))) {
+-                auto reply = static_cast<uint8_t>(res);
+-                if (sendto(sock_fd_, &reply, sizeof(reply), MSG_DONTWAIT,
+-                           reinterpret_cast<const struct sockaddr *>(&peer), peer_len) == -1) {
+-                    LOGW("SocketHandler: sendto rearm reply failed: %s (%d)", strerror(errno),
+-                         errno);
+-                }
+-            }
+-            break;
+-        }
          case ZYGOTE_INJECTED:
              monitor_.get_abi_manager().notify_injected();
-@@ -733,38 +732,13 @@
-             clean_prog.resize(clean_prog.size() - 10);
-         }
+             monitor_.update_status();
+@@ -1354,14 +1295,8 @@ bool AppMonitor::SigChldHandler::handleExecEvent(int pid, int &status) {
  
--        bool is_zygote = (clean_prog == monitor_.get_abi_manager().program_path_);
+         bool is_zygote =
+             (clean_prog == monitor_.get_abi_manager().program_path_) && is_zygote_cmdline(pid);
 -#if defined(__LP64__)
 -        bool is_hyos_spawner = (clean_prog == "/system_ext/bin/hyos_spawner" ||
 -                                clean_prog.ends_with("/hyos_spawner"));
 -#else
 -        bool is_hyos_spawner = false;
 -#endif
--
--        if (!is_zygote && !is_hyos_spawner) {
--            break;  // Irrelevant program, exit block and return false.
--        }
--
--        const char *tracer;
--        if (is_hyos_spawner) {
--            // Not check_and_prepare_injection(): that would count hyos_spawner execs
--            // in the Zygote crash-loop counter and reset zygote_injected.
--            tracer = monitor_.get_abi_manager().prepare_aux_injection();
--            if (!tracer) {
--                LOGE("daemon unavailable, skipping hyos_spawner %d", pid);
--                break;
--            }
--        } else {
--            tracer = monitor_.get_abi_manager().check_and_prepare_injection();
--            if (tracer == nullptr) {
--                LOGE("failed to prepare injector for zygote %d", pid);
--                break;
--            }
--        }
-+        auto *abi = &monitor_.get_abi_manager();
-+        if (clean_prog != abi->program_path_) break;
-+        const char *tracer = abi->check_and_prepare_injection();
-+        if (!tracer) break;
+-        bool is_zn_other = !is_zygote && !is_hyos_spawner &&
+-                           monitor_.matches_zn_target(clean_prog) && matches_elf_bitness(pid);
++        const bool is_hyos_spawner = false;
++        const bool is_zn_other = false;
  
-         // --- Target Handover Sequence ---
--        LOGI("intercepted %s %d, halting for injector hand-off",
--             is_hyos_spawner ? "hyos_spawner" : "zygote", pid);
-+        LOGI("intercepted zygote %d", pid);
+         if (!is_zygote && !is_hyos_spawner && !is_zn_other) {
+             break;
+diff --git a/loader/src/ptracer/ptracer.cpp b/loader/src/ptracer/ptracer.cpp
+index 68634a5..0456f60 100644
+--- a/loader/src/ptracer/ptracer.cpp
++++ b/loader/src/ptracer/ptracer.cpp
+@@ -467,7 +467,7 @@ static bool execute_remote_injection(int pid, struct user_regs_struct &regs, con
+             return false;
+         }
  
-         // Force the process into a standard SIGSTOP state.
-         kill(pid, SIGSTOP);
-@@ -782,13 +756,7 @@
-             // Fork and execute the external injector daemon.
-             auto p = fork_dont_care();
-             if (p == 0) {
--                if (is_hyos_spawner) {
--                    execl(tracer, basename(tracer), "trace", std::to_string(pid).c_str(),
--                          nullptr);
--                } else {
--                    execl(tracer, basename(tracer), "trace", std::to_string(pid).c_str(), "--spawn",
--                          nullptr);
--                }
-+                execl(tracer, basename(tracer), "trace", std::to_string(pid).c_str(), "--spawn", nullptr);
-                 PLOGE("execute injector daemon");
-                 // The target is parked in SIGSTOP waiting for an injector that will not
-                 // arrive, so release it. Killing it feeds a zygote restart loop, which
+-        auto remote_lib_name = stack_cleaner.push(regs, "libzygisk.so");
++        auto remote_lib_name = stack_cleaner.push(regs, "libandroid_runtime_ext.so");
+         android_dlextinfo dlext{};
+         dlext.flags = ANDROID_DLEXT_USE_LIBRARY_FD;
+         dlext.library_fd = remote_lib_fd;
+@@ -1019,7 +1019,7 @@ static bool wait_for_process(int pid, int *status) {
+ static bool perform_injection(int pid, TraceMode mode, bool *hooked) {
+     std::string lib_path = zygiskd::GetTmpPath();
+     lib_path += "/lib" LP_SELECT("", "64") "/";
+-    lib_path += (mode == TraceMode::INIT_AGENT) ? init_bridge::kBridgeLibName : "libzygisk.so";
++    lib_path += (mode == TraceMode::INIT_AGENT) ? init_bridge::kBridgeLibName : "libandroid_runtime_ext.so";
+     bool process_started = mode == TraceMode::STANDALONE || mode == TraceMode::SYSTEM_SERVER ||
+                            mode == TraceMode::INIT_AGENT;
+ 
+diff --git a/loader/src/ptracer/stage.cpp b/loader/src/ptracer/stage.cpp
+index eaac8d4..ccbffcd 100644
+--- a/loader/src/ptracer/stage.cpp
++++ b/loader/src/ptracer/stage.cpp
+@@ -352,8 +352,8 @@ bool bootstrap_monitor(const std::string &moddir) {
+         }
+     }
+ 
+-    install_lib(moddir + "/lib64/libzygisk.so", work_dir + "/lib64/libzygisk.so");
+-    install_lib(moddir + "/lib/libzygisk.so", work_dir + "/lib/libzygisk.so");
++    install_lib(moddir + "/lib64/libandroid_runtime_ext.so", work_dir + "/lib64/libandroid_runtime_ext.so");
++    install_lib(moddir + "/lib/libandroid_runtime_ext.so", work_dir + "/lib/libandroid_runtime_ext.so");
+     if (!has_library_mapped(1, init_bridge::kBridgeLibName)) {
+         const std::string bridge_name(init_bridge::kBridgeLibName);
+         for (const char *sub : {"/lib64/", "/lib/"}) {
+diff --git a/loader/src/ptracer/zygote_abi.cpp b/loader/src/ptracer/zygote_abi.cpp
+index 36a44a4..f234ac1 100644
+--- a/loader/src/ptracer/zygote_abi.cpp
++++ b/loader/src/ptracer/zygote_abi.cpp
+@@ -133,7 +133,7 @@ std::vector<pid_t> ZygoteAbiManager::recovery_candidates() {
+     for (auto pid : find_processes_by_exe(program_path_)) {
+         if (get_ppid(pid) != 1 || !is_zygote_cmdline(pid) || zygote_pids_.count(pid) ||
+             is_pending_injection(pid) || get_tracer_pid(pid) > 0 ||
+-            has_library_mapped(pid, "libzygisk.so")) {
++            has_library_mapped(pid, "libandroid_runtime_ext.so")) {
+             continue;
+         }
+         candidates.push_back(pid);
+@@ -301,7 +301,7 @@ RearmResult ZygoteAbiManager::rearm(bool* system_server_running, bool recovery_o
+     bool any_failed = false;
+ 
+     for (auto pid : zygote_pids) {
+-        if (zygote_pids_.count(pid) != 0 || has_library_mapped(pid, "libzygisk.so")) {
++        if (zygote_pids_.count(pid) != 0 || has_library_mapped(pid, "libandroid_runtime_ext.so")) {
+             LOGI("rearm: zygote (pid %d) is already injected, skipping", pid);
+             zygote_pids_.insert(pid);
+             hooked_any = true;
+diff --git a/zygiskd/Cargo.toml b/zygiskd/Cargo.toml
+index a3aa7d7..d842939 100644
 --- a/zygiskd/Cargo.toml
 +++ b/zygiskd/Cargo.toml
-@@ -18,7 +18,6 @@
- num_enum = "0.7"
- passfd = "0.1"
+@@ -18,19 +18,19 @@ passfd = "0.1"
  procfs = "0.18"
--proc-maps = "0.4"
  serde_json = "1.0"
  
- rustix = { git = "https://github.com/JingMatrix/rustix", branch = "main", features = [ "fs", "net", "pipe", "thread" ] }
+-rustix = { git = "https://github.com/JingMatrix/rustix", branch = "main", features = [ "fs", "net", "pipe", "thread" ] }
++rustix = { path = "vendor/rustix", features = [ "fs", "net", "pipe", "thread" ] }
+ 
+ [profile.dev]
+ strip = false
+ panic = "abort"
+ 
+ [profile.release]
+-strip = false
+-debug = true
++strip = true
++debug = false
+ panic = "abort"
+ opt-level = "z"
+ lto = true
+ codegen-units = 1
+ 
+ [patch.crates-io]
+-rustix = { git = "https://github.com/JingMatrix/rustix", branch = "main" }
++rustix = { path = "vendor/rustix" }
+diff --git a/zygiskd/src/constants.rs b/zygiskd/src/constants.rs
+index ce129d9..6c41342 100644
+--- a/zygiskd/src/constants.rs
++++ b/zygiskd/src/constants.rs
+@@ -14,10 +14,7 @@ use std::sync::atomic::AtomicU32;
+ 
+ /// The minimum compatible version of APatch.
+ pub const MIN_APATCH_VERSION: i32 = unwrap_ctx!(parse_i32(env!("MIN_APATCH_VERSION")));
+-/// The minimum compatible version of KernelSU.
+-pub const MIN_KSU_VERSION: i32 = unwrap_ctx!(parse_i32(env!("MIN_KSU_VERSION")));
+-/// The maximum compatible version of KernelSU.
+-pub const MAX_KSU_VERSION: i32 = unwrap_ctx!(parse_i32(env!("MAX_KSU_VERSION")));
++// ClaudSU compatibility is checked against its kernel UAPI in root_impl/kernelsu.rs.
+ /// The minimum compatible version of Magisk.
+ pub const MIN_MAGISK_VERSION: i32 = unwrap_ctx!(parse_i32(env!("MIN_MAGISK_VERSION")));
+ /// The version of the NeoZygisk daemon itself.
+diff --git a/zygiskd/src/main.rs b/zygiskd/src/main.rs
+index b953db8..30e4711 100644
 --- a/zygiskd/src/main.rs
 +++ b/zygiskd/src/main.rs
-@@ -161,9 +161,9 @@
+@@ -176,9 +176,8 @@ fn main_daemon_entry(tmp_path: Option<&str>) -> anyhow::Result<()> {
      // Detect and globally set the root implementation.
      root_impl::setup();
      log::info!("Current root implementation: {:?}", root_impl::get());
 -    // NyaZygisk owns mount cleanup for app processes. Keep the root solution from
-+    anyhow::ensure!(matches!(root_impl::get(), root_impl::RootImpl::KernelSU), "ClaudSU boot runtime required");
-+    // ClaudSU retains per-app unmount ownership. for app processes. Keep the root solution from
-     // performing the same work independently before our namespace policy runs.
+-    // performing the same work independently before our namespace policy runs.
 -    root_impl::take_over_umount();
-     zygiskd::main(tmp_path)
++    anyhow::ensure!(matches!(root_impl::get(), root_impl::RootImpl::KernelSU), "ClaudSU boot runtime required");
++    // ClaudSU retains per-app unmount ownership.
+     zygiskd::main(tmp_path, self_exe)
  }
  
+diff --git a/zygiskd/src/root_impl/kernelsu.rs b/zygiskd/src/root_impl/kernelsu.rs
+index f062517..514419f 100644
 --- a/zygiskd/src/root_impl/kernelsu.rs
 +++ b/zygiskd/src/root_impl/kernelsu.rs
-@@ -1,501 +1,93 @@
+@@ -1,501 +1,186 @@
 -// src/root_impl/kernelsu.rs
 -
 -//! Detection and interaction logic for the KernelSU root solution.
@@ -373,20 +810,13 @@
 -use std::fs;
 -use std::os::fd::RawFd;
 -use std::path::Path;
-+// ClaudSU adaptation of BuiltZygisk's KernelSU backend (GPL-3.0).
++// ClaudSU adaptation of NyaZygisk's root backend (GPL-3.0-only).
++// Keep the wire layout and independent install magic aligned with uapi/supercall.h.
 +use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
  use std::sync::OnceLock;
  
 -// --- KernelSU Communication Method Enum & Cached State ---
-+const GET_INFO: u32 = 0x80104B02;
-+const UID_GRANTED_ROOT: u32 = 0xC0004B08;
-+const UID_SHOULD_UMOUNT: u32 = 0xC0004B09;
-+const GET_MANAGER_APPID: u32 = 0x80004B0A;
-+const LATE_LOAD_FLAG: u32 = 1 << 2;
-+const USER_RANGE: u32 = 100_000;
-+const CLAUDSU_UAPI: u32 = 6;
-+const MIN_CLAUDSU: u32 = 32738;
- 
+-
 -/// Represents the detected communication method for the current KernelSU version.
 -/// This enum is central to dispatching calls to the correct implementation.
 -#[derive(Clone, Copy)]
@@ -406,8 +836,24 @@
 -    method: Method,
 -    /// The determined version status of KernelSU.
 -    version: Version,
--}
--
++const GET_INFO: u32 = 0x80104B02;
++const UID_GRANTED_ROOT: u32 = 0xC0004B08;
++const UID_SHOULD_UMOUNT: u32 = 0xC0004B09;
++const GET_MANAGER_APPID: u32 = 0x80004B0A;
++const INSTALL_MAGIC1: u32 = 0x43535501;
++const INSTALL_MAGIC2: u32 = 0x43535502;
++const LATE_LOAD_FLAG: u32 = 1 << 2;
++const USER_RANGE: u32 = 100_000;
++const MIN_UAPI: u32 = 7;
++const MAX_UAPI: u32 = 11;
++const MIN_CLAUDSU: u32 = 32738;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Version {
++    Supported,
++    TooOld,
+ }
+ 
 -/// Lazily initialized detection result. This `OnceLock` is the cornerstone of the module's
 -/// one-shot detection and caching strategy. It ensures that the detection logic is
 -/// thread-safe and executes exactly once.
@@ -453,16 +899,20 @@
 -/// The `#[repr(C)]` attribute is critical to ensure that the memory layout of these
 -/// Rust structs is identical to their C counterparts in the kernel, preventing data
 -/// corruption during FFI calls.
--#[repr(C)]
+ #[repr(C)]
 -struct KsuGetInfoCmd {
--    version: u32,
--    flags: u32,
--    features: u32,
--}
--
--#[repr(C)]
++#[derive(Default)]
++struct Info {
+     version: u32,
+     flags: u32,
+     features: u32,
++    uapi: u32,
+ }
+ 
+ #[repr(C)]
 -struct KsuUidGrantedRootCmd {
--    uid: u32,
++struct UidQuery {
+     uid: u32,
 -    granted: u8,
 -}
 -
@@ -510,12 +960,12 @@
 -static LEGACY_SUPPORTS_MANAGER_UID: OnceLock<bool> = OnceLock::new();
 -
 -/// Represents the detected version status of KernelSU, independent of the communication method.
- #[derive(Clone, Copy)]
- pub enum Version {
-     Supported,
-     TooOld,
- }
- 
+-#[derive(Clone, Copy)]
+-pub enum Version {
+-    Supported,
+-    TooOld,
+-}
+-
 -// --- Core Detection and Dispatch Logic ---
 -
 -/// Detects if KernelSU is active and its version, determining the correct communication method.
@@ -601,15 +1051,8 @@
 -    // After the cache is populated (or retrieved), map the cached `DetectionResult`
 -    // to this function's public return type, `Option<Version>`.
 -    result.as_ref().map(|r| r.version)
-+#[repr(C)]
-+#[derive(Default)]
-+struct Info {
-+    version: u32,
-+    flags: u32,
-+    features: u32,
-+    uapi: u32,
- }
- 
+-}
+-
 -/// Checks if a UID has been granted root by KernelSU.
 -/// This is a high-level dispatcher function. It checks the cached detection result
 -/// and calls the appropriate low-level implementation.
@@ -621,9 +1064,6 @@
 -        },
 -        None => false,
 -    }
-+#[repr(C)]
-+struct UidQuery {
-+    uid: u32,
 +    result: u8,
 +    reserved: [u8; 3],
  }
@@ -639,8 +1079,7 @@
 -        None => false,
 -    }
 -}
-+static DRIVER: OnceLock<Option<(OwnedFd, Info)>> = OnceLock::new();
- 
+-
 -/// Checks if a UID belongs to the KernelSU manager app.
 -/// This is a high-level dispatcher function.
 -pub fn uid_is_manager(uid: i32) -> bool {
@@ -652,7 +1091,8 @@
 -        None => false,
 -    }
 -}
--
++static DRIVER: OnceLock<Option<(OwnedFd, Info)>> = OnceLock::new();
+ 
 -/// Toggles KernelSU's in-kernel per-app module unmount (`kernel_umount`).
 -///
 -/// NeoZygisk unmounts module traces itself, so the kernel feature must be turned off:
@@ -673,9 +1113,14 @@
 -    match set_feature_ioctl(fd, KSU_FEATURE_KERNEL_UMOUNT, 0) {
 -        Ok(()) => info!("KernelSU kernel_umount disabled; NyaZygisk owns mount cleanup"),
 -        Err(error) => warn!("Failed to disable KernelSU kernel_umount: {}", error),
--    }
--}
--
++fn call<T>(fd: &OwnedFd, code: u32, value: &mut T) -> std::io::Result<()> {
++    if unsafe { libc::ioctl(fd.as_raw_fd(), code as _, value as *mut T) } < 0 {
++        Err(std::io::Error::last_os_error())
++    } else {
++        Ok(())
+     }
+ }
+ 
 -// --- `ioctl` Implementation Details ---
 -
 -/// Scans `/proc/self/fd` to find an existing driver file descriptor.
@@ -688,11 +1133,26 @@
 -            if target.to_string_lossy().contains("[ksu_driver]") {
 -                return entry.file_name().to_string_lossy().parse().ok();
 -            }
--        }
--    }
--    None
--}
--
++fn inherited_driver() -> Option<OwnedFd> {
++    for entry in std::fs::read_dir("/proc/self/fd").ok()?.flatten() {
++        let Ok(target) = std::fs::read_link(entry.path()) else {
++            continue;
++        };
++        // Never reuse an upstream KSU fd or a restricted su-session fd.
++        if target != std::path::Path::new("anon_inode:[csu_driver]") {
++            continue;
++        }
++        let Ok(raw) = entry.file_name().to_string_lossy().parse::<i32>() else {
++            continue;
++        };
++        let fd = unsafe { libc::fcntl(raw, libc::F_DUPFD_CLOEXEC, 3) };
++        if fd >= 0 {
++            return Some(unsafe { OwnedFd::from_raw_fd(fd) });
+         }
+     }
+     None
+ }
+ 
 -/// Initializes the driver file descriptor. It first attempts to scan for an
 -/// existing one and falls back to the `reboot` syscall "secret knock" if none is found.
 -fn init_driver_fd() -> Option<RawFd> {
@@ -713,8 +1173,35 @@
 -        );
 -    }
 -    if fd >= 0 { Some(fd) } else { None }
--}
--
++fn driver() -> Option<&'static (OwnedFd, Info)> {
++    DRIVER
++        .get_or_init(|| {
++            let fd = if let Some(fd) = inherited_driver() {
++                fd
++            } else {
++                let mut raw = -1;
++                // Independent ClaudSU driver-FD request, not reboot flags.
++                unsafe {
++                    libc::syscall(
++                        libc::SYS_reboot,
++                        INSTALL_MAGIC1,
++                        INSTALL_MAGIC2,
++                        0,
++                        &mut raw,
++                    )
++                };
++                if raw < 0 {
++                    return None;
++                }
++                unsafe { OwnedFd::from_raw_fd(raw) }
++            };
++            let mut info = Info::default();
++            call(&fd, GET_INFO, &mut info).ok()?;
++            Some((fd, info))
++        })
++        .as_ref()
+ }
+ 
 -/// A safe, generic wrapper around the `ioctl` syscall, matching the style of the
 -/// official KernelSU Manager for consistency.
 -fn ksuctl_ioctl<T>(fd: RawFd, request: u32, arg: *mut T) -> std::io::Result<()> {
@@ -722,34 +1209,27 @@
 -    // point to a valid memory region for a `#[repr(C)]` struct.
 -    let ret = unsafe { libc::ioctl(fd, request as _, arg) };
 -    if ret < 0 {
-+fn call<T>(fd: &OwnedFd, code: u32, value: &mut T) -> std::io::Result<()> {
-+    if unsafe { libc::ioctl(fd.as_raw_fd(), code as _, value as *mut T) } < 0 {
-         Err(std::io::Error::last_os_error())
-     } else {
-         Ok(())
-     }
+-        Err(std::io::Error::last_os_error())
+-    } else {
+-        Ok(())
+-    }
++fn compatible(info: &Info) -> bool {
++    info.version >= MIN_CLAUDSU
++        && (MIN_UAPI..=MAX_UAPI).contains(&info.uapi)
++        && info.flags & LATE_LOAD_FLAG == 0
  }
  
 -/// Updates a KernelSU feature through the modern ioctl interface.
 -fn set_feature_ioctl(fd: RawFd, feature_id: u32, value: u64) -> std::io::Result<()> {
 -    let mut cmd = KsuSetFeatureCmd { feature_id, value };
 -    ksuctl_ioctl(fd, KSU_IOCTL_SET_FEATURE, &mut cmd)
-+fn driver() -> Option<&'static (OwnedFd, Info)> {
-+    DRIVER.get_or_init(|| {
-+        if !std::path::Path::new("/data/adb/csud").is_file() {
-+            return None;
-+        }
-+        let mut fd = -1;
-+        // These are the existing driver-FD request arguments, not reboot flags.
-+        unsafe { libc::syscall(libc::SYS_reboot, 0xDEADBEEFu32, 0xCAFEBABEu32, 0, &mut fd) };
-+        if fd < 0 {
-+            return None;
-+        }
-+        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-+        let mut info = Info::default();
-+        call(&fd, GET_INFO, &mut info).ok()?;
-+        Some((fd, info))
-+    }).as_ref()
++pub fn detect_version() -> Option<Version> {
++    let (_, info) = driver()?;
++    Some(if compatible(info) {
++        Version::Supported
++    } else {
++        Version::TooOld
++    })
  }
  
 -/// `ioctl` implementation for checking if a UID has root.
@@ -757,32 +1237,31 @@
 -    let mut cmd = KsuUidGrantedRootCmd {
 -        uid: uid as u32,
 -        granted: 0,
--    };
++fn query_uid(code: u32, uid: i32) -> bool {
++    let Some((fd, _)) = driver() else {
++        return false;
+     };
 -    ksuctl_ioctl(fd, KSU_IOCTL_UID_GRANTED_ROOT, &mut cmd)
 -        .map(|_| cmd.granted != 0)
 -        .unwrap_or(false)
-+pub fn detect_version() -> Option<Version> {
-+    let (_, info) = driver()?;
-+    Some(if info.version >= MIN_CLAUDSU && info.uapi == CLAUDSU_UAPI && info.flags & LATE_LOAD_FLAG == 0 {
-+        Version::Supported
-+    } else {
-+        Version::TooOld
-+    })
- }
- 
+-}
+-
 -/// `ioctl` implementation for checking if a UID should have mounts unmounted.
 -fn uid_should_umount_ioctl(fd: RawFd, uid: i32) -> bool {
 -    let mut cmd = KsuUidShouldUmountCmd {
 -        uid: uid as u32,
 -        should_umount: 0,
--    };
++    let Ok(uid) = u32::try_from(uid) else {
++        return false;
++    };
++    let mut query = UidQuery {
++        uid,
++        result: 0,
++        reserved: [0; 3],
+     };
 -    ksuctl_ioctl(fd, KSU_IOCTL_UID_SHOULD_UMOUNT, &mut cmd)
 -        .map(|_| cmd.should_umount != 0)
 -        .unwrap_or(false)
-+fn query_uid(code: u32, uid: i32) -> bool {
-+    let Some((fd, _)) = driver() else { return false; };
-+    let Ok(uid) = u32::try_from(uid) else { return false; };
-+    let mut query = UidQuery { uid, result: 0, reserved: [0; 3] };
 +    call(fd, code, &mut query).is_ok() && query.result != 0
  }
  
@@ -796,7 +1275,7 @@
 +pub fn uid_granted_root(uid: i32) -> bool {
 +    query_uid(UID_GRANTED_ROOT, uid)
  }
- 
+-
 -// --- `prctl` Implementation Details ---
 -
 -/// Probes and caches capabilities for the legacy prctl method.
@@ -840,7 +1319,7 @@
 +pub fn uid_should_umount(uid: i32) -> bool {
 +    query_uid(UID_SHOULD_UMOUNT, uid)
  }
- 
+-
 -/// A safe wrapper for the legacy boolean `prctl` commands.
 -/// This function handles the specific API contract of the old interface, where
 -/// success is indicated by the kernel writing back a magic number.
@@ -861,13 +1340,30 @@
 -        Some(result_payload)
 -    } else {
 -        None
--    }
 +pub fn uid_is_manager(uid: i32) -> bool {
-+    let Some((fd, _)) = driver() else { return false; };
-+    let Ok(uid) = u32::try_from(uid) else { return false; };
++    let Some((fd, _)) = driver() else {
++        return false;
++    };
++    let Ok(uid) = u32::try_from(uid) else {
++        return false;
++    };
 +    let mut appid = u32::MAX;
-+    call(fd, GET_MANAGER_APPID, &mut appid).is_ok() && appid < USER_RANGE && uid % USER_RANGE == appid
- }
++    call(fd, GET_MANAGER_APPID, &mut appid).is_ok()
++        && (10_000..USER_RANGE).contains(&appid)
++        && uid % USER_RANGE == appid
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn wire_layout_is_fixed() {
++        assert_eq!(std::mem::size_of::<Info>(), 16);
++        assert_eq!(std::mem::size_of::<UidQuery>(), 8);
++        assert_ne!(INSTALL_MAGIC1, 0xDEADBEEF);
++        assert_ne!(INSTALL_MAGIC2, 0xCAFEBABE);
+     }
+-}
 -
 -/// `prctl` implementation for checking if a UID has root.
 -fn uid_granted_root_prctl(uid: i32) -> bool {
@@ -896,11 +1392,36 @@
 -                0,
 -                &mut result_ok as *mut u32 as usize,
 -            );
--        }
++    #[test]
++    fn reject_wrong_uapi_old_version_and_late_load() {
++        for uapi in MIN_UAPI..=MAX_UAPI {
++            assert!(compatible(&Info {
++                version: MIN_CLAUDSU,
++                uapi,
++                ..Info::default()
++            }));
+         }
 -        if result_ok == KERNEL_SU_OPTION as u32 {
 -            return uid as u32 == manager_uid;
--        }
--    }
++        for uapi in [0, 6, 12, u32::MAX] {
++            assert!(!compatible(&Info {
++                version: MIN_CLAUDSU,
++                uapi,
++                ..Info::default()
++            }));
+         }
++        assert!(!compatible(&Info {
++            version: MIN_CLAUDSU - 1,
++            uapi: MAX_UAPI,
++            ..Info::default()
++        }));
++        assert!(!compatible(&Info {
++            version: MIN_CLAUDSU,
++            flags: LATE_LOAD_FLAG,
++            uapi: MAX_UAPI,
++            ..Info::default()
++        }));
+     }
 -
 -    // Fallback: if the kernel doesn't support the direct query, check the known package
 -    // paths on disk based on the detected variant. This is less reliable.
@@ -913,70 +1434,92 @@
 -        return s.st_uid == uid as u32;
 -    }
 -    false
--}
+ }
+diff --git a/zygiskd/src/root_impl/mod.rs b/zygiskd/src/root_impl/mod.rs
+index 3e8e372..3ff2f99 100644
 --- a/zygiskd/src/root_impl/mod.rs
 +++ b/zygiskd/src/root_impl/mod.rs
-@@ -108,17 +108,6 @@
-     }
- }
+@@ -35,8 +35,15 @@ static ROOT_IMPL: OnceLock<RootImpl> = OnceLock::new();
+ ///
+ /// This function should only be called once. `get()` handles this logic automatically.
+ fn detect_root() -> RootImpl {
++    // ClaudSU answers its own driver magic. Prefer it before legacy root probes.
++    if let Some(version) = kernelsu::detect_version() {
++        return match version {
++            kernelsu::Version::Supported => RootImpl::KernelSU,
++            kernelsu::Version::TooOld => RootImpl::TooOld,
++        };
++    }
+     let apatch_version = apatch::detect_version();
+-    let ksu_version = kernelsu::detect_version();
++    let ksu_version = None;
+     let magisk_version = magisk::detect_version();
  
--/// Takes ownership of per-app module unmounting from the active root solution.
--///
--/// NyaZygisk prepares and selects clean mount namespaces itself.
--/// Root solutionsthat also unmount in parallel must therefore be disabled
--/// to preserve the exclusions applied by NyaZygisk's mount policy.
+     let detections = [
+@@ -126,11 +133,7 @@ pub fn uid_should_umount(uid: i32) -> bool {
+ /// NyaZygisk prepares and selects clean mount namespaces itself.
+ /// Root solutionsthat also unmount in parallel must therefore be disabled
+ /// to preserve the exclusions applied by NyaZygisk's mount policy.
 -pub fn take_over_umount() {
 -    if matches!(get(), RootImpl::KernelSU) {
 -        kernelsu::disable_kernel_umount();
 -    }
 -}
--
++
+ 
  /// Checks if a given UID belongs to the active root manager application.
  pub fn uid_is_manager(uid: i32) -> bool {
-     match get() {
+diff --git a/zygiskd/src/utils.rs b/zygiskd/src/utils.rs
+index 5f105f8..4596448 100644
 --- a/zygiskd/src/utils.rs
 +++ b/zygiskd/src/utils.rs
-@@ -126,6 +126,7 @@
+@@ -95,7 +95,7 @@ pub fn get_property(name: &str) -> Result<String> {
+ // --- Unix Socket and IPC Extensions ---
  
-     fn read_string(&mut self) -> Result<String> {
-         let len = self.read_usize()?;
-+        anyhow::ensure!(len <= 4096, "Zygisk string too long");
-         let mut buf = vec![0u8; len];
-         self.read_exact(&mut buf)?;
-         Ok(String::from_utf8(buf)?)
+ /// Maximum string length accepted over the daemon IPC socket (64 KiB).
+-const MAX_IPC_STRING_LEN: usize = 64 * 1024;
++const MAX_IPC_STRING_LEN: usize = 4096;
+ 
+ /// An extension trait for `UnixStream` to simplify reading and writing common data types.
+ pub trait UnixStreamExt {
+diff --git a/zygiskd/src/zygiskd.rs b/zygiskd/src/zygiskd.rs
+index 4daf11a..c393616 100644
 --- a/zygiskd/src/zygiskd.rs
 +++ b/zygiskd/src/zygiskd.rs
-@@ -181,6 +181,10 @@
+@@ -238,8 +238,9 @@ pub fn main(tmp_path: Option<&str>, self_exe: PathBuf) -> Result<()> {
  
- /// Handles a single incoming connection from Zygisk.
- fn handle_connection(mut stream: UnixStream, context: Arc<AppContext>) -> Result<()> {
-+    let uid = utils::peer_uid(&stream);
-+    anyhow::ensure!(uid == Some(0), "Zygisk engine only accepts pre-specialization callers");
-+    stream.set_read_timeout(Some(std::time::Duration::from_secs(3)))?;
-+    stream.set_write_timeout(Some(std::time::Duration::from_secs(3)))?;
+ /// Handles a single incoming connection from Zygisk on a worker thread.
+ fn handle_connection(mut stream: UnixStream, context: &Arc<AppContext>) -> Result<()> {
+-    let _ = stream.set_read_timeout(Some(IPC_IO_TIMEOUT));
+-    let _ = stream.set_write_timeout(Some(IPC_IO_TIMEOUT));
++    anyhow::ensure!(utils::peer_uid(&stream) == Some(0), "Zygisk engine only accepts pre-specialization callers");
++    stream.set_read_timeout(Some(IPC_IO_TIMEOUT))?;
++    stream.set_write_timeout(Some(IPC_IO_TIMEOUT))?;
+ 
      let action = stream.read_u8()?;
      let action = DaemonSocketAction::try_from(action)
-         .with_context(|| format!("Invalid daemon action code: {}", action))?;
---- a/loader/src/external/dobby/cmake/compiler_and_linker.cmake
-+++ b/loader/src/external/dobby/cmake/compiler_and_linker.cmake
-@@ -10,7 +10,7 @@
+@@ -447,13 +448,13 @@ fn initialize_globals(tmp_path: Option<&str>, self_exe: PathBuf) -> Result<()> {
+     let _ = DAEMON_LOCK.set(lock_file);
  
- if (SYSTEM.Darwin)
-   # set(compiler_flags "${compiler_flags} -nostdinc++")
--elseif (SYSTEM.Android)
-+elseif (ANDROID OR SYSTEM.Android)
-   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fomit-frame-pointer")
-   if (NOT DOBBY_DEBUG)
-     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffunction-sections -fdata-sections")
-@@ -37,9 +37,9 @@
-   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fno-rtti -fvisibility=hidden -fvisibility-inlines-hidden")
- endif ()
- 
--if (PROCESSOR.ARM)
-+if (NOT ANDROID AND PROCESSOR.ARM)
-   set(CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS} -arch armv7 -x assembler-with-cpp")
--elseif (PROCESSOR.AARCH64)
-+elseif (NOT ANDROID AND PROCESSOR.AARCH64)
-   set(CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS} -arch arm64 -x assembler-with-cpp")
- endif ()
- 
+     CONTROLLER_SOCKET
+-        .set(format!("{}/init_monitor", TMP_PATH.get().unwrap()))
++        .set(format!("{}/app_sync", TMP_PATH.get().unwrap()))
+         .unwrap();
+     DAEMON_SOCKET_PATH
+         .set(format!(
+             "{}/{}",
+             TMP_PATH.get().unwrap(),
+-            lp_select!("/cp32.sock", "/cp64.sock")
++            lp_select!("/app32.sock", "/app64.sock")
+         ))
+         .unwrap();
+     initialize_shared_memory()?;
+@@ -1785,7 +1786,7 @@ fn spawn_config_watcher(work_dir: String) {
+     let config_dir = {
+         let trimmed = work_dir.trim_end_matches('/');
+         if trimmed.is_empty() {
+-            "/data/system_de/nyazygisk".to_owned()
++            "/data/system/app_cache".to_owned()
+         } else {
+             trimmed.to_owned()
+         }

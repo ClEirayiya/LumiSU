@@ -46,8 +46,12 @@ import org.junit.Test
 class AppearanceAuditRenderTest : RenderTestBase(widthDp = 360, heightDp = HEIGHT) {
 
     private companion object {
-        /** Ten sections at 2.0 font scale need more than a phone; the tall frame is a ruler. */
+        /** All sections need more than a phone; the tall frame is a ruler, not a viewport. */
         const val HEIGHT = 2600
+        // At 2x font the navigation-position panel extends the measured content bottom to
+        // 3747.7 dp. Keep a fixed ruler long enough to measure the whole page; the 900 dp
+        // scrolling contract is independently exercised by AppearanceScrollRegressionTest.
+        const val LARGE_FONT_HEIGHT = 4200
 
         val WIDTHS = listOf(320, 360, 411, 424, 480)
 
@@ -60,6 +64,7 @@ class AppearanceAuditRenderTest : RenderTestBase(widthDp = 360, heightDp = HEIGH
             "appearance.motion",
             "appearance.colors",
             "appearance.color_generation",
+            "appearance.navigation_position",
             "appearance.scale",
             "appearance.layout_notice",
             "appearance.gesture",
@@ -367,8 +372,13 @@ class AppearanceAuditRenderTest : RenderTestBase(widthDp = 360, heightDp = HEIGH
                 widthDp = 360,
                 skin = skin,
                 fontScale = 2.0f,
-                height = 3600,
-                gates = pageGates(),
+                height = LARGE_FONT_HEIGHT,
+                gates = { c ->
+                    ORDER.forEach { name ->
+                        assertTrue("2x full-page ruler did not compose " + name, c.has(name))
+                    }
+                    pageGates()(c)
+                },
             ) { WorkspaceAppearance(state(), actions) }
         }
     }

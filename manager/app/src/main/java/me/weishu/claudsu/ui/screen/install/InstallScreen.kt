@@ -40,6 +40,9 @@ import me.weishu.claudsu.ui.util.getBootTargetLayout
 import me.weishu.claudsu.ui.util.KernelFacts
 import me.weishu.claudsu.ui.util.RunningKernel
 import me.weishu.claudsu.ui.util.SusfsCapability
+import me.weishu.claudsu.ui.util.SusfsInstallCapability
+import me.weishu.claudsu.ui.util.getSusfsSupportedKmis
+import me.weishu.claudsu.ui.util.resolveSusfsInstallCapability
 import me.weishu.claudsu.ui.util.parseNomountStatus
 import me.weishu.claudsu.ui.util.runNomount
 import me.weishu.claudsu.ui.util.getCurrentKmi
@@ -106,39 +109,42 @@ fun InstallScreen() {
     val isAbDevice by produceState(initialValue = false) { value = isAbDevice() }
     val isGkiDevice by produceState(initialValue = false) { value = getKernelVersion().isGKI() }
 
-    // C2: a switch the kernel cannot honour is worse than a missing switch - the
-    // owner patches an image, reboots, and the page still says "not loaded".
+    // Runtime facts are diagnostics only. A stock/old kernel (and a missing legacy
+    // toggle) cannot describe the LKM/config that this APK will put in a new image.
     val susfsCapability by produceState<SusfsCapability?>(initialValue = null) { value = probeSusfsCapability() }
-    // The switch is not a build flag: it is only offered where the feature ran before.
-    // A kernel that merely knows the feature is not evidence - enabling it is written into
-    // the boot image and cannot be undone from here, so a device that never had it stays
-    // locked. [SusfsCapability.canOfferSwitch] holds that decision; the note below says why.
-    val susfsSupported = susfsCapability?.canOfferSwitch ?: false
-    val susfsUnsupportedText = stringResource(R.string.install_susfs_unsupported)
-    val susfsNotLoadedText = stringResource(R.string.install_susfs_not_loaded)
-    val susfsNeverEnabledText = stringResource(R.string.install_susfs_never_enabled)
-    val susfsNote = remember(
-        susfsCapability,
-        susfsUnsupportedText,
-        susfsNotLoadedText,
-        susfsNeverEnabledText,
-    ) {
-        val capability = susfsCapability
+    val susfsSupportedKmis by produceState<List<String>?>(initialValue = null) { value = getSusfsSupportedKmis() }
+    fun resolveSusfsTarget() = resolveSusfsInstallCapability(
+        supportedKmis = susfsSupportedKmis,
+        targetKmi = susfsInstallTargetKmi(installMethod, lkmSelection, currentKmi),
+        customModule = lkmSelection is LkmSelection.LkmUri,
+    )
+    val susfsInstallCapability = resolveSusfsTarget()
+    val susfsSupported = susfsInstallCapability.canOfferSwitch
+    val susfsTargetNote = when (susfsInstallCapability.state) {
+        SusfsInstallCapability.State.BUNDLED_SUPPORTED -> stringResource(
+            R.string.install_susfs_target_supported, susfsInstallCapability.targetKmi.orEmpty(),
+        )
+        SusfsInstallCapability.State.CUSTOM_REQUIRES_CHECK -> stringResource(R.string.install_susfs_custom_pending)
+        SusfsInstallCapability.State.TARGET_UNRESOLVED -> stringResource(R.string.install_susfs_target_pending)
+        SusfsInstallCapability.State.UNSUPPORTED -> stringResource(
+            R.string.install_susfs_target_unsupported, susfsInstallCapability.targetKmi ?: "—",
+        )
+        SusfsInstallCapability.State.UNKNOWN -> stringResource(R.string.install_susfs_assets_unknown)
+    }
+    val susfsRuntimeNote = susfsCapability?.let { capability ->
         when {
-            capability == null -> null
-            capability.supported == false -> susfsUnsupportedText
-            // The kernel can do it, but this device has no record of ever having it on.
-            !capability.canOfferSwitch -> susfsNeverEnabledText
-            // Offered but not in the kernel right now: the note explains that ticking the box
-            // and re-patching is the fix, not that the device cannot do it. When the daemon
-            // recorded why the load failed, that line replaces the generic sentence - the generic
-            // one is what sent people to rebuild a kernel that was already fine.
-            !capability.moduleLoaded -> capability.failure?.let { "$susfsNotLoadedText ($it)" }
-                ?: susfsNotLoadedText
+            capability.failure != null -> stringResource(R.string.install_susfs_runtime_failure, capability.failure)
+            capability.supported == false -> stringResource(R.string.install_susfs_runtime_unsupported)
+            capability.supported == null -> stringResource(R.string.install_susfs_runtime_unknown)
+            capability.enabledAtBoot && !capability.moduleLoaded -> stringResource(R.string.install_susfs_runtime_not_loaded)
             else -> null
         }
     }
-    LaunchedEffect(susfsSupported) { if (!susfsSupported) susfs = false }
+    val susfsNote = listOfNotNull(susfsTargetNote, susfsRuntimeNote).joinToString("\n\n")
+    LaunchedEffect(susfsInstallCapability.state) {
+        // An unanswered query must not erase a restored choice; install is gated below.
+        if (susfsInstallCapability.state == SusfsInstallCapability.State.UNSUPPORTED) susfs = false
+    }
 
     // C4: the facts, each with the file or probe it came from. Nothing here reads a
     // stored preference - a fact that can be cached is a fact that can lie.
@@ -300,6 +306,12 @@ fun InstallScreen() {
             // switch on would report a hide that never happens. Refuse and say which file to pick.
             if (spoofBlocked) {
                 showMessage(resources.getString(R.string.install_spoof_absent))
+                return@let
+            }
+            // Re-read the selected KMI: the chooser can update it and invoke this callback
+            // before Compose has rendered another frame. Never write a stale SUSFS choice.
+            if (susfs && !resolveSusfsTarget().canOfferSwitch) {
+                showMessage(resources.getString(R.string.install_susfs_selection_unavailable))
                 return@let
             }
             // A missing file URI must never be encoded as the null target used by direct install.
@@ -494,7 +506,7 @@ fun InstallScreen() {
             hideBootState = it
         },
         onSelectSusfs = {
-            susfs = it
+            susfs = it && resolveSusfsTarget().canOfferSwitch
         },
         onConfirmLsmPartial = {
             lsmAccepted = true

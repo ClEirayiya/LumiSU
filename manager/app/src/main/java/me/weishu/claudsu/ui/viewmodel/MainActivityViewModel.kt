@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import me.weishu.claudsu.data.repository.SettingsRepository
 import me.weishu.claudsu.data.repository.SettingsRepositoryImpl
 import me.weishu.claudsu.csuApp
+import me.weishu.claudsu.ui.component.bottombar.NavigationPosition
 import me.weishu.claudsu.ui.UiMode
 import me.weishu.claudsu.ui.UiSkin
 import me.weishu.claudsu.ui.theme.ThemeController
@@ -51,6 +52,7 @@ class MainActivityViewModel(
             enableFloatingBottomBar = settingRepo.enableFloatingBottomBar,
             enableFloatingBottomBarBlur = settingRepo.enableFloatingBottomBarBlur,
             enableNavigationBadge = settingRepo.enableNavigationBadge,
+            navigationPosition = NavigationPosition.fromValue(settingRepo.navigationPosition),
             enableSwipeDismiss = settingRepo.enableSwipeDismiss,
             pagerInterceptionMode = settingRepo.pagerInterceptionMode,
             moduleDescriptionMaxLines = settingRepo.moduleDescriptionMaxLines,
@@ -75,6 +77,7 @@ class MainActivityViewModel(
             "enable_floating_bottom_bar",
             "enable_floating_bottom_bar_blur",
             "enable_navigation_badge",
+            NavigationPosition.PREFERENCE_KEY,
             "enable_swipe_dismiss",
             "pager_interception_mode",
             "ui_mode",

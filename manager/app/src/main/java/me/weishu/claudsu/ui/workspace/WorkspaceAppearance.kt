@@ -28,6 +28,7 @@ import me.weishu.claudsu.ui.component.material.TopBarBackButton
 import me.weishu.claudsu.ui.component.material.ExpressiveSlider
 import me.weishu.claudsu.ui.screen.colorpalette.ColorPaletteScreenActions
 import me.weishu.claudsu.ui.screen.colorpalette.ColorPaletteUiState
+import me.weishu.claudsu.ui.screen.colorpalette.NavigationPositionPreference
 import me.weishu.claudsu.ui.theme.*
 import me.weishu.claudsu.ui.component.material.ExpressiveSurface
 import me.weishu.claudsu.ui.component.material.ExpressiveDivider
@@ -215,6 +216,11 @@ fun WorkspaceAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenA
                 }
             }
             item(key = "layout_label") { WorkspaceLabel(stringResource(R.string.atelier_layout)) }
+            item(key = "navigation_position") {
+                WorkspacePanel(Modifier.then(probe("appearance.navigation_position"))) {
+                    NavigationPositionPreference(settings.navigationPosition, actions.onSetNavigationPosition)
+                }
+            }
             item(key = "scale") {
                 WorkspacePanel(Modifier.then(probe("appearance.scale"))) {
                     WorkspaceRange(stringResource(R.string.settings_page_scale), settings.pageScale, .8f..1.1f, { "${(it * 100).toInt()}%" }, actions.onSetPageScale)

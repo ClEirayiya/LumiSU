@@ -56,6 +56,10 @@ interface SettingsRepository {
     var enableFloatingBottomBar: Boolean
     var enableFloatingBottomBarBlur: Boolean
     var enableNavigationBadge: Boolean
+    /** Stable value: auto, bottom, left or right; independent of the selected theme. */
+    var navigationPosition: String
+        get() = "auto"
+        set(value) { }
     var navigationRailExpanded: Boolean
     var pageScale: Float
     var moduleDescriptionMaxLines: Int

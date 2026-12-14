@@ -220,7 +220,10 @@ internal fun KernelCenterScreen() {
     )
 
     val title = stringResource(R.string.kernel_center_title)
-    KernelCenterBody(title = title, state = state, actions = actions, onBack = { navigator.pop() })
+    KernelCenterBody(
+        title = title, state = state, actions = actions, onBack = { navigator.pop() },
+        identityPanel = { me.weishu.claudsu.ui.screen.deviceidentity.DeviceIdentityPanel() },
+    )
 }
 
 /**
@@ -236,17 +239,18 @@ internal fun KernelCenterBody(
     state: KernelCenterState,
     actions: KernelCenterActions,
     onBack: () -> Unit,
+    identityPanel: @Composable () -> Unit = {},
 ) {
     // GlassWall is a no-op for the other two interfaces: it only provides the sampled layer,
     // and the controls fall back to plain fills when there is none.
     GlassWall {
         when (LocalUiMode.current) {
             UiMode.Miuix -> KernelCenterMiuix(title, onBack = onBack) {
-                KernelCenterContent(state, actions)
+                KernelCenterContent(state, actions, identityPanel)
             }
 
             UiMode.Material -> KernelCenterMaterial(title, onBack = onBack, ) {
-                KernelCenterContent(state, actions)
+                KernelCenterContent(state, actions, identityPanel)
             }
         }
     }
@@ -319,6 +323,7 @@ private fun KernelLabel(title: String, detail: String?) {
 private fun KernelCenterContent(
     state: KernelCenterState,
     actions: KernelCenterActions,
+    identityPanel: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val susfs = state.susfs
@@ -556,6 +561,8 @@ private fun KernelCenterContent(
             )
             WorkspaceNotice(stringResource(R.string.kernel_center_debug_notice))
         }
+
+        identityPanel()
 
         state.message?.let { WorkspaceNotice(it, error = true) }
 

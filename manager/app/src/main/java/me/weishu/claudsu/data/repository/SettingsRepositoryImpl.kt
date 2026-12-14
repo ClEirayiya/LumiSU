@@ -2,6 +2,7 @@ package me.weishu.claudsu.data.repository
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.content.edit
@@ -12,6 +13,7 @@ import me.weishu.claudsu.Natives
 import me.weishu.claudsu.csuApp
 import me.weishu.claudsu.ui.UiMode
 import me.weishu.claudsu.ui.UiSkin
+import me.weishu.claudsu.ui.component.bottombar.NavigationPosition
 import me.weishu.claudsu.ui.screen.modulerepo.RepoSort
 import me.weishu.claudsu.ui.util.execCsud
 import me.weishu.claudsu.ui.util.getFeaturePersistValue
@@ -30,7 +32,7 @@ fun isSoftRebootPreferred(): Boolean =
     false || csuApp.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
         .getBoolean(KEY_USE_SOFT_REBOOT, false)
 
-class SettingsRepositoryImpl : SettingsRepository {
+class SettingsRepositoryImpl(private val preferences: SharedPreferences? = null) : SettingsRepository {
 
     private companion object {
         private const val INTENT_TOKEN_KEY = "intent_token"
@@ -38,7 +40,7 @@ class SettingsRepositoryImpl : SettingsRepository {
     }
 
     private val prefs by lazy {
-        csuApp.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
+        preferences ?: csuApp.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
     }
 
     override var interfaceStyleId: String
@@ -128,6 +130,12 @@ class SettingsRepositoryImpl : SettingsRepository {
     override var enableNavigationBadge: Boolean
         get() = prefs.getBoolean("enable_navigation_badge", true)
         set(value) = prefs.edit { putBoolean("enable_navigation_badge", value) }
+
+    override var navigationPosition: String
+        get() = NavigationPosition.fromValue(prefs.getString(NavigationPosition.PREFERENCE_KEY, null)).value
+        set(value) = prefs.edit {
+            putString(NavigationPosition.PREFERENCE_KEY, NavigationPosition.fromValue(value).value)
+        }
 
     override var navigationRailExpanded: Boolean
         get() = prefs.getBoolean("nav_rail_expanded", false)

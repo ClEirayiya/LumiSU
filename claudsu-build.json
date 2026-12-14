@@ -1,6 +1,6 @@
 {
-  "version_code": 32743,
-  "version_name": "1.0.33-test",
+  "version_code": 32744,
+  "version_name": "1.0.34-test",
   "manager_package": "me.weishu.claudsu",
   "manager_certificate_sha256": "edb08b5206b57dc665e8221078b2a93ae3941634a7c8b5580e9b66e158754e49",
   "manager_certificate_size": 887,
@@ -20,8 +20,8 @@
   ],
   "channel": "test",
   "update_api": "https://love.wuyuqinyou.top",
-  "build": 33,
-  "kernel_version_code": 32743,
-  "manager_version_code": 1000033,
+  "build": 34,
+  "kernel_version_code": 32744,
+  "manager_version_code": 1000034,
   "update_api_github": "ClEirayiya/LumiSU"
 }

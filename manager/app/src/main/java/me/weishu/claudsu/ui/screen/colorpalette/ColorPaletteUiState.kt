@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import me.weishu.claudsu.ui.screen.settings.SettingsUiState
+import me.weishu.claudsu.ui.component.bottombar.NavigationPosition
 import me.weishu.claudsu.ui.theme.ColorMode
 
 @Immutable
@@ -39,4 +40,5 @@ data class ColorPaletteScreenActions(
     val onSetPagerInterceptionMode: (Int) -> Unit,
     val onSetPageScale: (Float) -> Unit,
     val onSetModuleDescriptionMaxLines: (Int) -> Unit,
+    val onSetNavigationPosition: (NavigationPosition) -> Unit = {},
 )

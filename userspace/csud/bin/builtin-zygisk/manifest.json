@@ -1,21 +1,138 @@
 {
-  "implementation": "NyaZygisk/BuiltZygisk",
-  "nova_tag": "v3.0.0",
-  "nova_commit": "c60f21b9e00e35e898f8d21e0612465b76b9beec",
-  "builtzygisk_commit": "dfe0b4d2cac3d91a72880b073c3f1d95bc8953d4",
-  "license": "GPL-3.0",
+  "schema_version": 2,
+  "implementation": "NyaZygisk (ClaudSU boot-owned adaptation)",
+  "upstream": "https://github.com/HSSkyBoy/NyaZygisk",
+  "upstream_tag": "v2.7",
+  "upstream_commit": "1bb0d7068eec94dd98433aae1c67f231788eb2b1",
+  "upstream_annotated_tag": "6e52fbf1a5acaf7232dac89e8f2250b076ddefe8",
+  "release": {
+    "url": "https://github.com/HSSkyBoy/NyaZygisk/releases/tag/v2.7",
+    "published_at": "2026-12-06T16:25:39Z",
+    "version_code": 439,
+    "api_checked_at": "2026-12-14",
+    "github_tag_signature_verified": true,
+    "reference_zip": "https://github.com/HSSkyBoy/NyaZygisk/releases/download/v2.7/NyaZygisk-v2.7-439-release.zip",
+    "reference_zip_sha256": "4272e1cba81b6445f90803368695c908e8d925f3c11ed18d3cc10e23e45473ee",
+    "reference_zip_embedded": false
+  },
+  "license": "GPL-3.0-only",
   "source_patch": "third_party/builtzygisk/claudsu.patch",
-  "abis": {
-    "arm64-v8a/libzygisk.so": "2149e60b5847615c364dd38407b825288170bd5c167908fdbc091560ffd48312",
-    "arm64-v8a/zygisk-ptrace": "24b5f765bbbf7c916824adb156049a4ac61418ac4a42e2a5766dcce5f4eda0c1",
-    "arm64-v8a/zygiskd": "ee8f66e78bf46e016f8f3c1b7aa5ab052b2db0e0c81cc0327a6ca38939495224",
-    "armeabi-v7a/zygiskd": "b407b428449f336a3eb72427649f68e1cca20993fedeb00a2e9bd34235bae4f6",
-    "module.prop": "927182f2c5737b2c4aebaacb96b334b4bd997a49493923c61d7d34f448da1548",
-    "x86_64/libzygisk.so": "33ade100209314d870acd85e27dcb602d1bf4346a285aafe3fcf8f182a519fc0",
-    "x86_64/zygisk-ptrace": "db0284cf907fb7896f051b3b5f63d9fbd8c1103256f0078c56b3c4cd91dc03f5",
-    "x86_64/zygiskd": "bca4ab03e01a7f0c0294a3c3e17e27e523dbc37803e192c6128cb17c0e808fd2",
-    "zygisk-sepolicy.rule": "4c961109a2c6804195aec6dc952ebd75998ed8eaf54a136a405a6f7feb5e96af"
+  "source_archive": {
+    "archive": "NyaZygisk-v2.7.tar.gz",
+    "url": "https://codeload.github.com/HSSkyBoy/NyaZygisk/tar.gz/refs/tags/v2.7",
+    "sha256": "d7707f4b734877073de264a803b7506d07a5088e88851236cf622f06af465c24"
+  },
+  "submodules": {
+    "bhook": {
+      "url": "https://github.com/HSSkyBoy/bhook",
+      "commit": "4e0559b13a150eb3c63e4d19ad39aadc2e708e80",
+      "archive": "bhook-4e0559b.tar.gz"
+    },
+    "lsplt": {
+      "url": "https://github.com/JingMatrix/LSPlt",
+      "commit": "a89012ef2d1dbc62b6fc205cb941f00a9c9a3d18",
+      "archive": "lsplt-a89012e.tar.gz"
+    },
+    "yukiplt": {
+      "url": "https://github.com/Rouyashiki/YukiPLT",
+      "commit": "192e93119f14a52a7d28065834c8cddd6af01217",
+      "archive": "yukiplt-192e931.tar.gz"
+    },
+    "dobby": {
+      "url": "https://github.com/LSPosed/Dobby",
+      "commit": "c1da0315d7a2069bde2ab432e45d4ab6df91237a",
+      "archive": "dobby-c1da031.tar.gz"
+    },
+    "rv64hook": {
+      "url": "https://github.com/eirv/riscv64-inline-hook",
+      "commit": "de3f6dfc355fb7c96c3307ed015974f485f91d0d",
+      "archive": "rv64hook-de3f6df.tar.gz"
+    }
+  },
+  "rustix": {
+    "url": "https://github.com/JingMatrix/rustix",
+    "commit": "ad62ff04bc7e762386674048f76c3e95b77b411d",
+    "archive": "rustix-ad62ff0.tar.gz",
+    "dependency_path": "zygiskd/vendor/rustix",
+    "note": "Exact source archive replaces upstream floating branch main; crates.io dependencies fixed by Cargo.lock checksums."
+  },
+  "rebuild": {
+    "recipe": "third_party/builtzygisk/rebuild.sh",
+    "host": "linux-x86_64 (WSL Ubuntu 24.04)",
+    "ndk": "27.2.12479018 (r27c)",
+    "clang": "18.0.3",
+    "cmake": "3.28.3",
+    "ninja": "1.11.1",
+    "rustc": "1.100.0 (0ef1bc386 2026-11-09)",
+    "cargo": "1.100.0",
+    "android_api": 29,
+    "cxx_std": "c++23",
+    "stl": "c++_static",
+    "targets": [
+      "aarch64-linux-android",
+      "x86_64-linux-android"
+    ],
+    "version_string": "v2.7-1bb0d70-claudsu",
+    "rust_release": {
+      "strip": true,
+      "debug": false,
+      "panic": "abort",
+      "opt_level": "z",
+      "lto": true,
+      "codegen_units": 1
+    },
+    "link_max_page_size": 16384,
+    "notes": "Built from source, not copied from upstream release ZIP. Stable prebuilt Rust std; not upstream nightly build-std immediate-abort profile."
   },
   "module_deployment": false,
-  "manager_apk_only": true
+  "manager_apk_only": true,
+  "embedded": {
+    "aarch64": {
+      "builtin-zygisk/libandroid_runtime_ext.so": "1e028918d0b0ba1d10a20eac0a8073081a8b6f1d89555c0185a69685a6b51b7a",
+      "builtin-zygisk/zygisk-ptrace64": "35d689889095399212daef052de5e185b5ae314974f2afe290b2a70c92330e8e",
+      "builtin-zygisk/zygiskd64": "3e09a901df1661549e555f538a8c53666a8ef043f2db9ae1bb5f267dba1ada90"
+    },
+    "x86_64": {
+      "builtin-zygisk/libandroid_runtime_ext.so": "702babbc7e5a0c8b6dd63fc99dce4ffeb01a8ad90976b990403620e7a56729e7",
+      "builtin-zygisk/zygisk-ptrace64": "f0d4c6438a50583700d646ef4998869ba6e394ba60c45e74edd12e25d41d59f8",
+      "builtin-zygisk/zygiskd64": "74d308130a46ef192d8681092de42b9aa7e829a459470bd3ebf07ab64fc9b962"
+    }
+  },
+  "runtime": {
+    "normal_boot_only": true,
+    "enabled_by_default": false,
+    "abi_bits": 64,
+    "live_handover": false,
+    "init_backend": "ptrace",
+    "native_service_injection": false,
+    "hyos_spawner_injection": false,
+    "runtime_dir": "/data/system/app_cache",
+    "daemon_socket": "app64.sock",
+    "monitor_socket": "app_sync",
+    "status_file": "runtime_status"
+  },
+  "contracts": {
+    "configuration_protocol_version": 1,
+    "configuration_protocol_sha256": "b75705ff2cc81f6e97c2b7940fabd197a244693a760c309a2affb2ba9431a809",
+    "install_magic1": "0x43535501",
+    "install_magic2": "0x43535502",
+    "kernel_uapi_min": 7,
+    "kernel_uapi_max": 11,
+    "minimum_kernel_version": 32738,
+    "per_app_unmount_owner": "ClaudSU"
+  },
+  "source_inputs": {
+    "NyaZygisk-v2.7.tar.gz": "d7707f4b734877073de264a803b7506d07a5088e88851236cf622f06af465c24",
+    "bhook-4e0559b.tar.gz": "2a84b73bdf60fa7c2d5a7f9f40c3c5eca949bf5bec67f3de5e1e64ea80436a93",
+    "lsplt-a89012e.tar.gz": "7ee4bfa68d9898d741fae7f280caff21a3233c09eca5d1d981ec411797c74c9b",
+    "yukiplt-192e931.tar.gz": "e884af4e2648ce6126405e1a2f264700d6259e23c0f847632808e4e013cbbff4",
+    "dobby-c1da031.tar.gz": "3d0232a809becd99f5ae681bd64c5dab94c65f698751620d8c7e415c08496294",
+    "rv64hook-de3f6df.tar.gz": "a43ced1fc30ad20b83a5dda39ee162159049cd8e729b4aba1b6f88c5ab5e4f9c",
+    "rustix-ad62ff0.tar.gz": "0e1c891c6ba14a0da0d3da362b10bcf63c9c4dcd9d99b296d03160b8a0bb1378",
+    "zygiskd-Cargo.lock": "5fd370c2084c2fe27631a3a2d12c243cb30225a376da06521709a3c122563cd2"
+  },
+  "adaptations": {
+    "claudsu.patch": "d1d33902c8521c27f146c0e638d624fb70cbdcd687d819de703c8251f9fc032f",
+    "rebuild.sh": "c59860c968008860ac5f401c2c17dee2d2b8e29df47628e8813f9981e3522b81"
+  }
 }

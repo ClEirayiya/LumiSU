@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="install_manager_warning_title">Manager notice</string>
+    <string name="install_manager_warning_ack">I understand</string>
+    <string name="install_manager_warning_close">Close</string>
+    <string name="install_susfs_patch_summary">Enable SUSFS in the patched image for the next boot. First-time setup does not require SUSFS to be enabled or loaded on the current device.</string>
+    <string name="install_susfs_target_supported">This APK includes the SUSFS loader and module for target %1$s. The patcher checks the selected payload before writing; successful loading is verified after reboot.</string>
+    <string name="install_susfs_target_pending">The target KMI has not been resolved yet. You can opt in now; the patcher will check the selected image and module before writing. This does not confirm runtime support.</string>
+    <string name="install_susfs_custom_pending">A custom LKM is selected. You can request SUSFS, but the patcher must verify its architecture, KMI and boot-configuration contract before writing.</string>
+    <string name="install_susfs_target_unsupported">This APK has no bundled SUSFS loader/module for target %1$s (or this architecture). Choose a supported target or leave SUSFS off.</string>
+    <string name="install_susfs_assets_unknown">The APK could not report its bundled SUSFS assets. Support is unknown, not unsupported. SUSFS selection stays unavailable until the capability query succeeds.</string>
+    <string name="install_susfs_selection_unavailable">SUSFS assets for the selected target are unavailable or unverified. Check the target/module selection, or leave SUSFS off before continuing.</string>
+    <string name="install_susfs_runtime_unsupported">Current boot only: the running kernel does not report the SUSFS boot feature. This does not prevent enabling it in a compatible new image.</string>
+    <string name="install_susfs_runtime_unknown">Current boot only: SUSFS runtime status could not be verified. The image option is determined separately from bundled assets and the selected target.</string>
+    <string name="install_susfs_runtime_not_loaded">Current boot only: SUSFS was enabled at boot, but the module is not loaded. Check the boot log; selecting it for a new image does not resolve this load failure automatically.</string>
+    <string name="install_susfs_runtime_failure">Current boot SUSFS load failure: %1$s. This diagnostic does not describe the new target image.</string>
+</resources>

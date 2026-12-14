@@ -1,6 +1,7 @@
 package me.weishu.claudsu.ui.viewmodel
 
 import androidx.compose.runtime.Immutable
+import me.weishu.claudsu.ui.component.bottombar.NavigationPosition
 import me.weishu.claudsu.ui.UiMode
 import me.weishu.claudsu.ui.UiSkin
 import me.weishu.claudsu.ui.theme.AppSettings
@@ -18,4 +19,5 @@ data class MainActivityUiState(
     val moduleDescriptionMaxLines: Int = 4,
     val uiMode: UiMode,
     val uiSkin: UiSkin = UiSkin.Classic,
+    val navigationPosition: NavigationPosition = NavigationPosition.Auto,
 )

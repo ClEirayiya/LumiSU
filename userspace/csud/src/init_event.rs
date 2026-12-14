@@ -35,9 +35,7 @@ pub fn on_post_fs_data() -> Result<()> {
     // here means `guard.conf` and `security.mode` are in effect from this boot, not only after
     // the owner opens the manager; a failure is a warning, because a policy that cannot be
     // pushed must not stop the boot.
-    if uapi_matched
-        && let Err(e) = crate::security_guard::sync_kernel()
-    {
+    if uapi_matched && let Err(e) = crate::security_guard::sync_kernel() {
         warn!("security policy not pushed to the kernel: {e:#}");
     }
 
@@ -153,7 +151,6 @@ pub fn on_post_fs_data() -> Result<()> {
         warn!("hide debug state failed: {e}");
     }
 
-
     // NoMount redirects are RAM-only too, and they must be in place before any
     // app can read the paths they change.
     crate::nomount::apply_at_boot();
@@ -164,6 +161,9 @@ pub fn on_post_fs_data() -> Result<()> {
     }
 
     run_stage("post-mount", wait);
+
+    // Apply explicit identity overrides before Zygisk starts app processes; safe mode is checked inside.
+    crate::device_identity::apply_at_boot();
 
     // The normal init event owns the embedded engine. No manager-side deployment.
     if let Err(error) = crate::builtin_zygisk::start_at_boot() {

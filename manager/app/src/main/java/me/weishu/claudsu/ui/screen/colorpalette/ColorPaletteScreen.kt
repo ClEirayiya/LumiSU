@@ -52,6 +52,7 @@ fun ColorPaletteScreen() {
         onSetEnableFloatingBottomBar = viewModel::setEnableFloatingBottomBar,
         onSetEnableFloatingBottomBarBlur = viewModel::setEnableFloatingBottomBarBlur,
         onSetEnableNavigationBadge = viewModel::setEnableNavigationBadge,
+        onSetNavigationPosition = viewModel::setNavigationPosition,
         onSetEnablePredictiveBack = {
             viewModel.setEnablePredictiveBack(it)
             LumiSUApplication.setEnableOnBackInvokedCallback(context.applicationInfo, it)

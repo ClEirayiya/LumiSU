@@ -1,0 +1,8 @@
+<resources>
+    <string name="settings_navigation_position">Navigation position</string>
+    <string name="settings_navigation_position_summary">Automatic uses the bottom on narrow windows and the left side from 600 dp. Left and right are physical sides, independent of language. The choice applies to all themes and layouts.</string>
+    <string name="settings_navigation_position_auto">Automatic</string>
+    <string name="settings_navigation_position_bottom">Bottom</string>
+    <string name="settings_navigation_position_left">Left</string>
+    <string name="settings_navigation_position_right">Right</string>
+</resources>

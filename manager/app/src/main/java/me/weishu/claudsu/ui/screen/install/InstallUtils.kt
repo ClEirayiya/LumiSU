@@ -8,6 +8,7 @@ import androidx.annotation.StringRes
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 import me.weishu.claudsu.R
+import me.weishu.claudsu.ui.util.LkmSelection
 
 @Parcelize
 internal sealed class InstallMethod : Parcelable {
@@ -38,6 +39,17 @@ internal sealed class InstallMethod : Parcelable {
 
     @IgnoredOnParcel
     open val summary: String? = null
+}
+
+/** A selected file/download/inactive slot must never inherit the current boot's KMI. */
+internal fun susfsInstallTargetKmi(
+    method: InstallMethod?,
+    selection: LkmSelection,
+    currentKmi: String,
+): String? = when (selection) {
+    is LkmSelection.KmiString -> selection.value
+    is LkmSelection.LkmUri -> null
+    LkmSelection.KmiNone -> currentKmi.takeIf { method is InstallMethod.DirectInstall }
 }
 
 fun isKoFile(context: Context, uri: Uri): Boolean {

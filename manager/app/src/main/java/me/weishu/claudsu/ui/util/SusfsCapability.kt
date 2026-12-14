@@ -12,8 +12,8 @@ package me.weishu.claudsu.ui.util
  *    reports the historical toggle on a fourth line (`legacy: enabled|disabled`).
  *
  * The three outcomes the UI has to tell apart:
- *  - [State.UNSUPPORTED]: the kernel was never built with it. Offering the switch
- *    would let the owner patch an image for a feature that cannot run.
+ *  - [State.UNSUPPORTED]: this running kernel does not expose the boot feature.
+ *    This says nothing about the new image or the module selected for it.
  *  - [State.SUPPORTED_NOT_LOADED]: the kernel knows the feature but no module is
  *    in it — a load that failed, or a boot that never reached the loader.
  *  - [State.SUPPORTED_LOADED]: both facts agree.
@@ -29,10 +29,8 @@ data class SusfsCapability(
     val featureRaw: String,
     val moduleRaw: String,
     /**
-     * Whether this device carries the toggle older builds wrote, before the feature
-     * moved into the kernel. It is the only evidence left on a device that ran SUSFS
-     * before the switch became a patching decision, so it is what lets that device
-     * turn the feature back on. A device that never wrote the file never had it on.
+     * Historical toggle left by older builds. This is diagnostic evidence only:
+     * a first install has no such file and must still be able to opt in while patching.
      */
     val legacyEnabled: Boolean = false,
     /**
@@ -54,17 +52,38 @@ data class SusfsCapability(
             else -> State.SUPPORTED_NOT_LOADED
         }
 
-    /**
-     * The switch is opt-in only for a device that already had SUSFS on.
-     *
-     * A kernel that was built with the feature is not permission by itself: on a
-     * device that never enabled it the answer stays locked, because enabling is a
-     * boot-image decision that cannot be undone from the manager. Two facts count as
-     * "already had it on": the running kernel reports the feature forced, or the
-     * legacy toggle written by an older build says so.
-     */
+}
+
+/**
+ * Install eligibility describes the APK payload and selected target, not this boot.
+ * An unresolved image/custom module remains selectable, with validation deferred to
+ * boot-patch. That is not a claim that the uninspected image or runtime is supported.
+ */
+internal data class SusfsInstallCapability(
+    val targetKmi: String?,
+    val state: State,
+) {
+    enum class State { BUNDLED_SUPPORTED, CUSTOM_REQUIRES_CHECK, TARGET_UNRESOLVED, UNSUPPORTED, UNKNOWN }
+
     val canOfferSwitch: Boolean
-        get() = supported == true && (enabledAtBoot || legacyEnabled)
+        get() = state != State.UNSUPPORTED && state != State.UNKNOWN
+}
+
+internal fun resolveSusfsInstallCapability(
+    supportedKmis: List<String>?,
+    targetKmi: String?,
+    customModule: Boolean = false,
+): SusfsInstallCapability {
+    val target = targetKmi?.trim()?.takeIf { it.isNotEmpty() }
+    val state = when {
+        supportedKmis == null -> SusfsInstallCapability.State.UNKNOWN
+        supportedKmis.isEmpty() -> SusfsInstallCapability.State.UNSUPPORTED
+        target != null && target !in supportedKmis -> SusfsInstallCapability.State.UNSUPPORTED
+        customModule -> SusfsInstallCapability.State.CUSTOM_REQUIRES_CHECK
+        target == null -> SusfsInstallCapability.State.TARGET_UNRESOLVED
+        else -> SusfsInstallCapability.State.BUNDLED_SUPPORTED
+    }
+    return SusfsInstallCapability(target, state)
 }
 
 /**
@@ -111,7 +130,8 @@ fun parseSusfsCapability(
     val loaded = module.contains(": loaded") && !module.contains("not loaded")
     val kmi = module.substringBefore(':', "").trim().takeIf { it.startsWith("android") }.orEmpty()
     // `android15-6.6: not loaded (susfs module did not load (exit 1): ...)`
-    val failure = module.substringAfter("not loaded (", "").substringBeforeLast(')').trim()
+    val failure = module.lineSequence().firstOrNull().orEmpty()
+        .substringAfter("not loaded (", "").substringBeforeLast(')').trim()
         .takeIf { it.isNotEmpty() }
 
     return SusfsCapability(

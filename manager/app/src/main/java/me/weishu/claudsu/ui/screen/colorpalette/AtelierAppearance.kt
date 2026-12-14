@@ -128,6 +128,13 @@ fun AtelierAppearance(state: ColorPaletteUiState, actions: ColorPaletteScreenAct
                 ))
             }
             item(key = "layout_heading") { AtelierSection(stringResource(R.string.atelier_layout)) }
+            item(key = "navigation_position") {
+                TonalCard {
+                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                        NavigationPositionPreference(settings.navigationPosition, actions.onSetNavigationPosition)
+                    }
+                }
+            }
             item(key = "layout") {
                 me.weishu.claudsu.ui.workspace.WorkspaceNotice(stringResource(R.string.ws_layout_notice))
             }

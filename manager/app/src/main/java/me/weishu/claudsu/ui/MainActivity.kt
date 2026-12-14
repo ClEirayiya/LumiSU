@@ -49,6 +49,8 @@ import kotlinx.coroutines.withContext
 import me.weishu.claudsu.Natives
 import me.weishu.claudsu.R
 import me.weishu.claudsu.ui.component.LaunchParticles
+import me.weishu.claudsu.ui.component.bottombar.LocalNavigationPageScale
+import me.weishu.claudsu.ui.component.bottombar.LocalNavigationPosition
 import me.weishu.claudsu.ui.component.bottombar.MainPagerState
 import me.weishu.claudsu.ui.component.bottombar.NavigationBadgeState
 import me.weishu.claudsu.ui.navigation3.IntentDispatcher
@@ -179,6 +181,8 @@ class MainActivity : ComponentActivity() {
                 LocalEnableFloatingBottomBar provides uiState.enableFloatingBottomBar,
                 LocalEnableFloatingBottomBarBlur provides uiState.enableFloatingBottomBarBlur,
                 LocalEnableNavigationBadge provides uiState.enableNavigationBadge,
+                LocalNavigationPosition provides uiState.navigationPosition,
+                LocalNavigationPageScale provides uiState.pageScale,
                 LocalModuleDescriptionMaxLines provides uiState.moduleDescriptionMaxLines,
                 LocalUiMode provides rendererMode(uiMode, uiSkin),
                 LocalUiSkin provides uiSkin,

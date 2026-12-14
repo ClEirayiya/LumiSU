@@ -39,18 +39,25 @@ The upstream snapshot used for this work is:
 
 ## Verification
 
-The following checks pass in this workstation:
+The 1.0.34-test local candidate was checked on this workstation, not on the target device:
 
 ```text
-./manager/gradlew :app:compileDebugKotlin --offline --console=plain
-BUILD SUCCESSFUL
+cd manager
+./gradlew :app:testDebugUnitTest --offline --console=plain --rerun
+BUILD SUCCESSFUL (84 suites, 513 tests, 0 failures, 0 errors, 0 skipped)
 
-./manager/gradlew :app:testDebugUnitTest --offline --console=plain
-BUILD SUCCESSFUL (70 suites, 446 tests, 0 failures)
-
-./manager/gradlew :app:assembleDebug --offline --console=plain
+./gradlew :app:assembleRelease --offline --console=plain [local signing properties]
 BUILD SUCCESSFUL
 ```
+
+Android `cargo ndk check`, scoped Rust formatting, module provenance, APK v2 signing,
+and the packaged native libraries' 16 KB alignment passed. The full repository
+`cargo clippy` still fails (164 errors and 73 warnings), full formatting still has
+differences, and the full host-target test binary fails to compile (37 errors).
+Focused identity, configuration migration, CLI, and Zygisk checks do not replace
+those failing full checks. Hardware acceptance remains pending. The signed
+candidate is included with this source update, but it has not been installed or
+published as a tagged GitHub Release.
 
 For a normal x86-64 Android build host, prepare the required `csud` JNI binary as
 specified by `AGENTS.md`, then run:

@@ -5,18 +5,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** C2: the kernel states the switch has to distinguish, and who may turn SUSFS on. */
+/** Runtime observations stay independent from image-install eligibility. */
 class SusfsCapabilityTest {
 
-    /** A kernel built without SUSFS: the switch must not be offered at all. */
+    /** An old/stock running kernel reports unsupported without classifying the new image. */
     @Test
-    fun aKernelWithoutSusfsCannotOfferTheSwitch() {
+    fun aKernelWithoutSusfsReportsRuntimeUnsupported() {
         val cap = parseSusfsCapability(
             featureStatus = "Feature 'susfs' is not supported by kernel",
             moduleStatus = "unsupported: android15-6.6 not in this build",
         )
         assertEquals(SusfsCapability.State.UNSUPPORTED, cap.state)
-        assertFalse(cap.canOfferSwitch)
         assertFalse(cap.moduleLoaded)
     }
 
@@ -33,7 +32,6 @@ class SusfsCapabilityTest {
             moduleStatus = "android15-6.6: not loaded\nlegacy: enabled",
         )
         assertEquals(SusfsCapability.State.SUPPORTED_NOT_LOADED, cap.state)
-        assertTrue(cap.canOfferSwitch)
         assertTrue(cap.enabledAtBoot)
         assertFalse(cap.moduleLoaded)
         assertEquals("android15-6.6", cap.kmi)
@@ -47,61 +45,57 @@ class SusfsCapabilityTest {
             moduleStatus = "android15-6.6: loaded\nlegacy: enabled",
         )
         assertEquals(SusfsCapability.State.SUPPORTED_LOADED, cap.state)
-        assertTrue(cap.canOfferSwitch)
         assertTrue(cap.moduleLoaded)
         assertTrue(cap.enabledAtBoot)
         assertTrue(cap.legacyEnabled)
     }
 
     /**
-     * Supported but not running, with the old toggle on disk: the one shape that may
-     * be turned back on from the manager, because the device already ran SUSFS once.
+     * Supported but not running, with the old toggle on disk: keep both facts.
+     * Historical configuration must not be mistaken for a loaded module.
      */
     @Test
-    fun aSupportedButDisabledKernelIsOfferableOnTheLegacyRecord() {
+    fun aSupportedButDisabledKernelKeepsTheLegacyRecordSeparate() {
         val cap = parseSusfsCapability(
             featureStatus = "Feature: susfs (8)\nValue: 0\nStatus: disabled",
             moduleStatus = "android14-6.1: not loaded\nlegacy: enabled",
         )
         assertEquals(SusfsCapability.State.SUPPORTED_NOT_LOADED, cap.state)
-        assertTrue(cap.canOfferSwitch)
         assertFalse(cap.enabledAtBoot)
         assertTrue(cap.legacyEnabled)
     }
 
     /**
-     * The case this gate exists for: a kernel that was built with SUSFS on a device
-     * that never turned it on. Support is not permission - the switch stays locked.
+     * A first install has no boot flag or legacy file. It still has the same
+     * runtime support state as an older device with SUSFS currently disabled.
      */
     @Test
-    fun aKernelThatNeverEnabledSusfsKeepsTheSwitchLocked() {
+    fun aKernelThatNeverEnabledSusfsKeepsSeparateRuntimeFacts() {
         val cap = parseSusfsCapability(
             featureStatus = "Feature: susfs (8)\nValue: 0\nStatus: disabled",
             moduleStatus = "android15-6.6: not loaded\nlegacy: disabled",
         )
         assertEquals(SusfsCapability.State.SUPPORTED_NOT_LOADED, cap.state)
-        assertFalse(cap.canOfferSwitch)
         assertFalse(cap.legacyEnabled)
         assertFalse(cap.enabledAtBoot)
     }
 
     /** The install screen runs `feature check`, which answers one word and no value. */
     @Test
-    fun aForcedKernelOffersTheSwitchFromTheOneWordAnswer() {
+    fun aForcedKernelReportsTheBootFlagFromTheOneWordAnswer() {
         val cap = parseSusfsCapability(
             featureStatus = "forced",
             moduleStatus = "android15-6.6: loaded",
             featureValue = 1L,
         )
         assertEquals(SusfsCapability.State.SUPPORTED_LOADED, cap.state)
-        assertTrue(cap.canOfferSwitch)
         assertTrue(cap.enabledAtBoot)
         assertFalse(cap.legacyEnabled)
     }
 
     /**
      * `supported` on its own says the kernel was built with it, not that it ever ran.
-     * Only the legacy line turns that into an offer; `unsupported` is a no either way.
+     * A legacy record does not turn that into an enabled/loaded current boot.
      */
     @Test
     fun theOneWordAnswersAreReadBothWays() {
@@ -110,16 +104,13 @@ class SusfsCapabilityTest {
             "android16-6.12: not loaded\nlegacy: enabled",
         )
         assertEquals(SusfsCapability.State.SUPPORTED_NOT_LOADED, yes.state)
-        assertTrue(yes.canOfferSwitch)
         assertFalse(yes.enabledAtBoot)
 
         val bare = parseSusfsCapability("supported", "android16-6.12: not loaded")
         assertEquals(SusfsCapability.State.SUPPORTED_NOT_LOADED, bare.state)
-        assertFalse(bare.canOfferSwitch)
 
         val no = parseSusfsCapability("unsupported", "")
         assertEquals(SusfsCapability.State.UNSUPPORTED, no.state)
-        assertFalse(no.canOfferSwitch)
     }
 
     /** The legacy line is a fact about this device, so only the exact word counts. */
@@ -144,6 +135,5 @@ class SusfsCapabilityTest {
     fun silenceStaysUnknownInsteadOfGuessing() {
         val cap = parseSusfsCapability("", "unsupported: no such command")
         assertEquals(SusfsCapability.State.UNKNOWN, cap.state)
-        assertFalse(cap.canOfferSwitch)
     }
 }

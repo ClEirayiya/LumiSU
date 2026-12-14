@@ -3,13 +3,24 @@ use rust_embed::RustEmbed;
 include!(concat!(env!("OUT_DIR"), "/verified_lkm.rs"));
 
 pub fn validate_module(data: &[u8]) -> Result<()> {
+    validated_module_kmi(data).map(|_| ())
+}
+
+/// Resolve the KMI from the authenticated build manifest, never from a user-supplied filename.
+/// # Errors
+/// Rejects stale, unverified or malformed module metadata.
+pub fn validated_module_kmi(data: &[u8]) -> Result<&'static str> {
     csuinit::validate_claudsu_module(data)?;
     let digest = sha256::digest(data);
-    anyhow::ensure!(
-        VERIFIED_MODULES.iter().any(|(_, hash)| *hash == digest),
-        "Unverified kernel module: rebuild all KMI modules from current source"
-    );
-    Ok(())
+    let (name, _) = VERIFIED_MODULES
+        .iter()
+        .find(|(_, hash)| *hash == digest)
+        .ok_or_else(|| {
+            anyhow::anyhow!("Unverified kernel module: rebuild all KMI modules from current source")
+        })?;
+    name.strip_suffix("_claudsu.ko")
+        .filter(|kmi| !kmi.is_empty())
+        .ok_or_else(|| anyhow::anyhow!("Invalid authenticated module KMI entry: {name}"))
 }
 
 #[cfg(target_os = "android")]
@@ -38,7 +49,11 @@ mod android {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root)?;
         for file in Asset::iter() {
-            if file == "csuinit" || file == "waitsys" || file.ends_with(".ko") || file.starts_with("builtin-zygisk/") {
+            if file == "csuinit"
+                || file == "waitsys"
+                || file.ends_with(".ko")
+                || file.starts_with("builtin-zygisk/")
+            {
                 continue;
             }
             let live = format!("{}{}", BINARY_DIR, file);
@@ -52,7 +67,10 @@ mod android {
     /// Restores the previous generation. Returns the names it put back.
     pub fn rollback() -> anyhow::Result<Vec<String>> {
         let root = rollback_root();
-        anyhow::ensure!(std::path::Path::new(&root).exists(), "no rollback copy on this device");
+        anyhow::ensure!(
+            std::path::Path::new(&root).exists(),
+            "no rollback copy on this device"
+        );
         let mut restored = Vec::new();
         for entry in std::fs::read_dir(&root)? {
             let entry = entry?;

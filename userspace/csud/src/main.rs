@@ -11,20 +11,11 @@
     clippy::redundant_field_names
 )]
 
-#[cfg(target_os = "android")]
-mod nomount;
 mod apk_sign;
 mod assets;
 mod avb;
 mod block_guard;
 mod boot_patch;
-#[cfg(target_os = "android")]
-mod consent;
-#[cfg(target_os = "android")]
-mod security;
-mod security_guard;
-mod spoof;
-mod lsm;
 #[cfg(target_os = "android")]
 mod builtin_zygisk;
 #[cfg(any(target_os = "android", test))]
@@ -34,11 +25,15 @@ mod cli;
 #[cfg(not(target_os = "android"))]
 mod cli_non_android;
 #[cfg(target_os = "android")]
+mod consent;
+#[cfg(target_os = "android")]
 mod csucalls;
 #[cfg(target_os = "android")]
 mod debug;
 mod debug_hide;
 mod defs;
+#[cfg(any(target_os = "android", test))]
+mod device_identity;
 #[cfg(target_os = "android")]
 mod feature;
 mod feature_id;
@@ -50,15 +45,18 @@ mod keybox;
 #[cfg(target_os = "android")]
 mod lkm_image;
 mod lkm_image_btf;
+mod lsm;
 #[cfg(target_os = "android")]
 #[cfg(target_os = "android")]
 mod metamodule;
 #[cfg(target_os = "android")]
 mod module;
-mod mount_clean;
-mod partitions;
 #[cfg(target_os = "android")]
 mod module_config;
+mod mount_clean;
+#[cfg(target_os = "android")]
+mod nomount;
+mod partitions;
 #[cfg(target_os = "android")]
 mod preinit;
 #[cfg(target_os = "android")]
@@ -68,9 +66,13 @@ mod resetprop;
 #[cfg(target_os = "android")]
 mod restorecon;
 #[cfg(target_os = "android")]
+mod security;
+mod security_guard;
+#[cfg(target_os = "android")]
 mod sepolicy;
 #[cfg(target_os = "android")]
 mod soft_reboot;
+mod spoof;
 #[cfg(target_os = "android")]
 mod su;
 #[cfg(target_os = "android")]

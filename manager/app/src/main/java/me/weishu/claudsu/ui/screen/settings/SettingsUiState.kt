@@ -3,6 +3,7 @@ package me.weishu.claudsu.ui.screen.settings
 import androidx.compose.runtime.Immutable
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
+import me.weishu.claudsu.ui.component.bottombar.NavigationPosition
 import me.weishu.claudsu.ui.UiMode
 import me.weishu.claudsu.ui.UiSkin
 
@@ -89,7 +90,8 @@ data class SettingsUiState(
     // Auto Jailbreak
 
     // Soft Reboot
-    val useSoftReboot: Boolean = false
+    val useSoftReboot: Boolean = false,
+    val navigationPosition: NavigationPosition = NavigationPosition.Auto
 )
 
 @Immutable

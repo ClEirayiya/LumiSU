@@ -153,6 +153,12 @@ enum Commands {
         command: DebugHide,
     },
 
+    /// Read, apply or restore device identity display overrides
+    Identity {
+        #[command(subcommand)]
+        command: Identity,
+    },
+
     /// For developers
     Debug {
         #[command(subcommand)]
@@ -623,6 +629,9 @@ enum Nomount {
 
 #[derive(clap::Subcommand, Debug)]
 enum Susfs {
+    /// Embedded SUSFS target KMIs; this query never requires root
+    SupportedKmis,
+
     /// which KMI we would load and whether it is in the kernel now
     Status,
 
@@ -672,6 +681,41 @@ enum Susfs {
         #[arg(action = clap::ArgAction::Set, value_parser = clap::builder::BoolishValueParser::new())]
         on: bool,
     },
+}
+
+#[derive(clap::Subcommand, Debug)]
+enum Identity {
+    /// Read saved settings and independently verified runtime state as JSON
+    Status,
+    /// Replace the saved profile, apply it now and replay on normal boot
+    Set(Box<IdentitySet>),
+    /// Disable boot replay and restore this boot's original values
+    Disable,
+}
+
+#[derive(clap::Args, Debug)]
+struct IdentitySet {
+    #[arg(long, default_value = "")]
+    fingerprint: String,
+    #[arg(long, default_value = "")]
+    brand: String,
+    #[arg(long, default_value = "")]
+    manufacturer: String,
+    #[arg(long, default_value = "")]
+    model: String,
+    #[arg(long, default_value = "")]
+    device: String,
+    #[arg(long, default_value = "")]
+    product: String,
+    #[arg(long, default_value = "")]
+    cpu_hardware: String,
+    #[arg(long, default_value = "")]
+    soc_manufacturer: String,
+    #[arg(long, default_value = "")]
+    soc_model: String,
+    /// Override only /proc/cpuinfo's Hardware display label
+    #[arg(long)]
+    cpuinfo: bool,
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -1115,7 +1159,6 @@ pub fn run() -> Result<()> {
             }
         },
 
-
         Commands::Nomount { command } => match command {
             Nomount::Status => {
                 crate::nomount::print_status();
@@ -1170,7 +1213,10 @@ pub fn run() -> Result<()> {
             }
         },
         Commands::Spoof { command } => match command {
-            Spoof::Probe { force_feature, ignore } => {
+            Spoof::Probe {
+                force_feature,
+                ignore,
+            } => {
                 let mut probe = crate::spoof::probe_kernel().unwrap_or_default();
                 if !ignore.is_empty() {
                     probe.unknown.retain(|name| !ignore.contains(name));
@@ -1193,13 +1239,19 @@ pub fn run() -> Result<()> {
                 }
                 print!("{}", probe.describe());
                 if force_feature {
-                    println!("force_feature: {}", crate::spoof::force_feature_value(probe.mask()));
+                    println!(
+                        "force_feature: {}",
+                        crate::spoof::force_feature_value(probe.mask())
+                    );
                 }
                 Ok(())
             }
             Spoof::Mask { value } => match value {
                 None => {
-                    println!("spoof_mask: 0x{:02x}", crate::consent::settings().spoof_mask);
+                    println!(
+                        "spoof_mask: 0x{:02x}",
+                        crate::consent::settings().spoof_mask
+                    );
                     Ok(())
                 }
                 Some(text) => {
@@ -1210,7 +1262,10 @@ pub fn run() -> Result<()> {
                         .or_else(|| text.trim().parse().ok())
                         .ok_or_else(|| anyhow::anyhow!("say a mask like 0x3f"))?;
                     crate::consent::apply_setting(&format!("spoof_mask={mask}"))?;
-                    println!("spoof_mask: 0x{:02x}", crate::consent::settings().spoof_mask);
+                    println!(
+                        "spoof_mask: 0x{:02x}",
+                        crate::consent::settings().spoof_mask
+                    );
                     Ok(())
                 }
             },
@@ -1334,9 +1389,13 @@ pub fn run() -> Result<()> {
                 Ok(())
             }
             Security::Rules => guard(&["status"]),
-            Security::Add { kind, subject, hash, once } => {
-                let mut words: Vec<String> =
-                    vec!["add".into(), kind, subject];
+            Security::Add {
+                kind,
+                subject,
+                hash,
+                once,
+            } => {
+                let mut words: Vec<String> = vec!["add".into(), kind, subject];
                 if let Some(hash) = hash {
                     words.push(hash);
                 }
@@ -1353,7 +1412,48 @@ pub fn run() -> Result<()> {
             Security::Check { kind, subject } => guard(&["check", &kind, &subject]),
             Security::Pull { limit } => guard(&["events", &limit.to_string()]),
         },
+        Commands::Identity { command } => {
+            match command {
+                Identity::Status => {}
+                Identity::Set(args) => {
+                    let IdentitySet {
+                        fingerprint,
+                        brand,
+                        manufacturer,
+                        model,
+                        device,
+                        product,
+                        cpu_hardware,
+                        soc_manufacturer,
+                        soc_model,
+                        cpuinfo,
+                    } = *args;
+                    crate::device_identity::set(&crate::device_identity::Profile {
+                        enabled: true,
+                        fingerprint,
+                        brand,
+                        manufacturer,
+                        model,
+                        device,
+                        product,
+                        cpu_hardware,
+                        soc_manufacturer,
+                        soc_model,
+                        cpuinfo_enabled: cpuinfo,
+                    })?;
+                }
+                Identity::Disable => crate::device_identity::disable()?,
+            }
+            println!("{}", crate::device_identity::status()?);
+            Ok(())
+        }
         Commands::Susfs { command } => match command {
+            Susfs::SupportedKmis => {
+                for kmi in crate::susfs::supported_kmis() {
+                    println!("{kmi}");
+                }
+                Ok(())
+            }
             Susfs::Status => {
                 println!("{}", crate::susfs::status());
                 println!(
@@ -1416,7 +1516,9 @@ pub fn run() -> Result<()> {
                 match command {
                     RuleOp::Add { value } => crate::susfs::add_mount(&value)?,
                     RuleOp::Del { value } => crate::susfs::del_mount(&value)?,
-                    RuleOp::Clear => anyhow::bail!("mount prefixes have no bulk clear; delete them one by one"),
+                    RuleOp::Clear => {
+                        anyhow::bail!("mount prefixes have no bulk clear; delete them one by one")
+                    }
                 }
                 println!("{}", crate::susfs::state()?);
                 Ok(())
@@ -1425,7 +1527,9 @@ pub fn run() -> Result<()> {
                 match command {
                     RuleOp::Add { value } => crate::susfs::add_path(&value)?,
                     RuleOp::Del { value } => crate::susfs::del_path(&value)?,
-                    RuleOp::Clear => anyhow::bail!("hidden paths have no bulk clear; delete them one by one"),
+                    RuleOp::Clear => {
+                        anyhow::bail!("hidden paths have no bulk clear; delete them one by one")
+                    }
                 }
                 println!("{}", crate::susfs::state()?);
                 Ok(())
@@ -1451,8 +1555,9 @@ pub fn run() -> Result<()> {
                 hide_adb: adb,
                 hide_developer_options: developer_options,
             }),
-            DebugHide::Apply => crate::debug_hide::apply_at_boot()
-                .and_then(|()| crate::debug_hide::apply_live()),
+            DebugHide::Apply => {
+                crate::debug_hide::apply_at_boot().and_then(|()| crate::debug_hide::apply_live())
+            }
         },
 
         Commands::Debug { command } => match command {
@@ -1503,7 +1608,9 @@ pub fn run() -> Result<()> {
                         // SAFETY: the kernel writes a NUL-terminated string into a 65-byte field.
                         // The bindgen output types the field byte-sized; c_uchar is u8 on both
                         // targets, so cast the pointer back to c_char for CStr::from_ptr.
-                        std::ffi::CStr::from_ptr(build.source_hash.as_ptr() as *const std::os::raw::c_char)
+                        std::ffi::CStr::from_ptr(
+                            build.source_hash.as_ptr() as *const std::os::raw::c_char
+                        )
                     };
                     println!("kernel_source_hash: {}", hash.to_string_lossy());
                 }
@@ -1548,7 +1655,10 @@ pub fn run() -> Result<()> {
             }
             BootInfo::DefaultPartition => {
                 let (_, parts) = crate::boot_patch::slot_layout(false)?;
-                println!("{}", crate::boot_patch::select_layout_partition(&parts, false, None)?);
+                println!(
+                    "{}",
+                    crate::boot_patch::select_layout_partition(&parts, false, None)?
+                );
                 return Ok(());
             }
             BootInfo::SlotSuffix { ota } => {

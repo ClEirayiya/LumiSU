@@ -29,11 +29,11 @@ const CONFIG_SOCKET: &[u8] = b"app.sync.config.v1";
 const BOOT_LOCK: &str = "/data/adb/csu/builtin-zygisk.boot";
 const BOOT_ATTEMPT: &str = "/data/adb/csu/builtin-zygisk.starting";
 const MIN_KERNEL: i32 = 32738;
-const ENGINE_ID: &str = "Built-in Zygisk v2.5 (LumiSU)";
+const ENGINE_ID: &str = "Built-in Zygisk v2.7-1bb0d70 (LumiSU)";
 const TRACER_ASSET: &str = "builtin-zygisk/zygisk-ptrace64";
 const DAEMON_ASSET: &str = "builtin-zygisk/zygiskd64";
 const LIBRARY_ASSET: &str = "builtin-zygisk/libandroid_runtime_ext.so";
-const ENGINE_PROP: &str = "id=claudsu_builtin_zygisk\nname=LumiSU Built-in Zygisk\nversion=v2.5\nversionCode=32738\nauthor=LumiSU\ndescription=Boot-integrated Zygisk\n";
+const ENGINE_PROP: &str = "id=claudsu_builtin_zygisk\nname=LumiSU Built-in Zygisk\nversion=v2.7-1bb0d70-claudsu\nversionCode=439\nauthor=LumiSU\ndescription=Boot-integrated Zygisk\n";
 const POLICY: &str = include_str!("builtin_zygisk_sepolicy.rule");
 /// Grants that depend on a policy class the device may not declare. A kernel
 /// without the class rejects every atom, so these must stay out of the strict
@@ -226,13 +226,14 @@ fn installed_zygisk_modules() -> Vec<String> {
 
 fn describe_file(path: &Path) -> String {
     match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_file() => format!("{} bytes, mode {:o}", meta.len(), meta.mode() & 0o7777),
+        Ok(meta) if meta.is_file() => {
+            format!("{} bytes, mode {:o}", meta.len(), meta.mode() & 0o7777)
+        }
         Ok(_) => "not a regular file".to_owned(),
         Err(e) if e.kind() == io::ErrorKind::NotFound => "missing".to_owned(),
         Err(e) => format!("unreadable: {}", e.kind()),
     }
 }
-
 
 fn conflict() -> Result<bool> {
     Ok(utils::has_magisk()
@@ -306,7 +307,7 @@ fn diagnostics(desired: Config) -> String {
     lines.push(format!("requested_lsplt={}", u8::from(desired.lsplt)));
     lines.push(format!("kernel_version={}", csucalls::get_version()));
     lines.push(format!("min_kernel={MIN_KERNEL}"));
-        lines.push(format!("safe_mode={}", u8::from(utils::is_safe_mode())));
+    lines.push(format!("safe_mode={}", u8::from(utils::is_safe_mode())));
     lines.push(format!("magisk={}", u8::from(utils::has_magisk())));
 
     let mut providers = provider_names(defs::MODULE_DIR).unwrap_or_default();
@@ -319,7 +320,10 @@ fn diagnostics(desired: Config) -> String {
     let engine_files = [
         ("tracer", Path::new(PRIVATE_DIR).join("bin/zygisk-ptrace64")),
         ("daemon", Path::new(PRIVATE_DIR).join("bin/zygiskd64")),
-        ("library", Path::new(RUNTIME_DIR).join("lib64/libandroid_runtime_ext.so")),
+        (
+            "library",
+            Path::new(RUNTIME_DIR).join("lib64/libandroid_runtime_ext.so"),
+        ),
     ];
     for (key, path) in engine_files {
         lines.push(format!("{key}={}", describe_file(&path)));
@@ -335,7 +339,10 @@ fn diagnostics(desired: Config) -> String {
     }
 
     if let Some(id) = boot.as_deref() {
-        lines.push(format!("boot_locked={}", u8::from(same_boot(BOOT_LOCK, id))));
+        lines.push(format!(
+            "boot_locked={}",
+            u8::from(same_boot(BOOT_LOCK, id))
+        ));
         lines.push(format!(
             "boot_attempted={}",
             u8::from(same_boot(BOOT_ATTEMPT, id))

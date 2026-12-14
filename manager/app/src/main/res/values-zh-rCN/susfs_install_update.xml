@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="install_manager_warning_title">管理器提示</string>
+    <string name="install_manager_warning_ack">我已了解</string>
+    <string name="install_manager_warning_close">关闭</string>
+    <string name="install_susfs_patch_summary">将 SUSFS 启用选项写入修补镜像，下次启动生效。首次配置不要求当前设备已经启用或加载 SUSFS。</string>
+    <string name="install_susfs_target_supported">此 APK 内置目标 %1$s 对应的 SUSFS 加载器与模块。修补时仍会在写入前检查所选载荷，实际加载结果须重启后验证。</string>
+    <string name="install_susfs_target_pending">目标 KMI 尚未确定。现在可以勾选，修补时会在写入前检查所选镜像与模块；这不代表已确认运行支持。</string>
+    <string name="install_susfs_custom_pending">已选择自定义 LKM。可以请求启用 SUSFS，但修补器必须在写入前校验其架构、KMI 与启动配置契约。</string>
+    <string name="install_susfs_target_unsupported">此 APK 没有适用于目标 %1$s（或此架构）的内置 SUSFS 加载器与模块。请选择受支持的目标，或关闭 SUSFS 后继续。</string>
+    <string name="install_susfs_assets_unknown">APK 未能报告内置 SUSFS 资产，当前为支持状态未知，并非已确认不支持。能力查询成功前暂不可勾选。</string>
+    <string name="install_susfs_selection_unavailable">所选目标的 SUSFS 资产不可用或尚未验证。请检查目标与模块选择，或关闭 SUSFS 后继续。</string>
+    <string name="install_susfs_runtime_unsupported">仅当前启动：运行内核未报告 SUSFS 启动特性，不影响在兼容的新镜像中首次启用。</string>
+    <string name="install_susfs_runtime_unknown">仅当前启动：未能验证 SUSFS 运行状态。镜像选项会依据内置资产与所选目标独立判断。</string>
+    <string name="install_susfs_runtime_not_loaded">仅当前启动：已启用 SUSFS 启动选项，但模块未加载。请检查启动日志；在新镜像中勾选不会自动修复本次加载失败。</string>
+    <string name="install_susfs_runtime_failure">当前启动的 SUSFS 加载失败：%1$s。此诊断不代表新目标镜像的能力。</string>
+</resources>

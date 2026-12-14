@@ -896,6 +896,31 @@ suspend fun getCurrentKmi(): String = withContext(Dispatchers.IO) {
     ShellUtils.fastCmd(shell, "${getCsuDaemonPath()} $cmd")
 }
 
+/** Read only this APK's embedded assets. New/unrooted devices must not ask /data/adb/csud. */
+suspend fun getSusfsSupportedKmis(): List<String>? = withContext(Dispatchers.IO) {
+    runCatching {
+        val process = ProcessBuilder(getCsuDaemonPath(), "susfs", "supported-kmis")
+            .redirectErrorStream(true).start()
+        try {
+            if (!process.waitFor(15, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                return@runCatching null
+            }
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            parseSusfsSupportedKmis(process.exitValue(), output)
+        } finally {
+            process.destroy()
+        }
+    }.getOrNull()
+}
+
+internal fun parseSusfsSupportedKmis(exitCode: Int, output: String): List<String>? {
+    if (exitCode != 0) return null
+    val lines = output.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+    if (lines.any { !it.matches(Regex("android[0-9]+-[0-9]+[.][0-9]+")) }) return null
+    return lines.distinct().sorted()
+}
+
 suspend fun getSupportedKmis(): List<String> = withContext(Dispatchers.IO) {
     val shell = getRootShell()
     val cmd = "boot-info supported-kmis"

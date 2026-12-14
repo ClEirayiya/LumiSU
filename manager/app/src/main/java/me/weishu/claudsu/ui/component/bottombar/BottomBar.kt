@@ -10,13 +10,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import me.weishu.claudsu.ui.LocalUiMode
 import me.weishu.claudsu.ui.UiMode
-import me.weishu.claudsu.ui.util.shouldShowSplitPane
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
@@ -110,9 +110,11 @@ internal fun badgeFor(index: Int, state: NavigationBadgeState): NavBadge? = when
     else -> null
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun useNavigationRail(enableFloatingBottomBar: Boolean): Boolean {
-    return shouldShowSplitPane() && !(LocalUiMode.current == UiMode.Miuix && enableFloatingBottomBar)
+    // Compatibility entry point for legacy renderers; floating/glass treatment is not placement.
+    return LocalNavigationPosition.current.resolve(LocalConfiguration.current.screenWidthDp.toFloat()).isRail
 }
 
 @Composable

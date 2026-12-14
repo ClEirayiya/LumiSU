@@ -9,6 +9,11 @@ import me.weishu.claudsu.ui.workspace.hasNewerBundledKernel
 import me.weishu.claudsu.ui.workspace.WorkspaceDestination
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 
 class KernelPayloadUpdateTest {
     private fun state(manager: Long = 32735L, running: Int? = 32733, payload: Long? = 32733L) = HomeUiState(
@@ -41,7 +46,13 @@ class KernelPayloadUpdateTest {
         val s = state(running = 32732).copy(requiresNewManager = true)
         assertTrue(s.requiresNewManager); assertFalse(s.showLkmUpdate)
     }
-    @Test fun generatedPayloadMatchesTheActualPinnedBootRelease() { assertEquals(32742L, BuildConfig.EMBEDDED_KERNEL_VERSION_CODE) }
+    @Test fun generatedPayloadMatchesTheActualPinnedBootRelease() {
+        val metadata = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
+            .map { File(it, "claudsu-build.json") }.first { it.isFile }
+        val pinned = Json.parseToJsonElement(metadata.readText()).jsonObject
+            .getValue("kernel_version_code").jsonPrimitive.long
+        assertEquals(pinned, BuildConfig.EMBEDDED_KERNEL_VERSION_CODE)
+    }
     @Test fun negativeVersionsAreUnavailable() { assertFalse(state(running = -1).showLkmUpdate); assertFalse(state(payload = -1).showLkmUpdate) }
     @Test fun destinationStateRecoversToOverview() {
         assertEquals(WorkspaceDestination.Overview, WorkspaceDestination.fromIndex(-1))

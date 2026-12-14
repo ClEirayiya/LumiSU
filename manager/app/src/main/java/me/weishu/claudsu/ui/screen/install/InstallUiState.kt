@@ -25,7 +25,7 @@ internal data class InstallUiState(
     val canForceBackup: Boolean,
     val hideBootState: Boolean,
     val susfs: Boolean,
-    /** False when the switch must stay locked: no kernel support, or no record that this device ever ran SUSFS. */
+    /** Install eligibility from this APK's assets and the target KMI, never boot/legacy history. */
     val susfsSupported: Boolean = true,
     /** Non-null when the switch is locked, or when the module is missing after boot. */
     val susfsNote: String? = null,

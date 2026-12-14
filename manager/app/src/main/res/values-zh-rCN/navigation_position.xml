@@ -1,0 +1,8 @@
+<resources>
+    <string name="settings_navigation_position">导航栏位置</string>
+    <string name="settings_navigation_position_summary">自动模式在窄窗口使用底栏，宽度达到 600 dp 时使用左侧栏。左侧、右侧为实际物理位置，不随语言改变；此设置适用于全部主题与布局。</string>
+    <string name="settings_navigation_position_auto">自动</string>
+    <string name="settings_navigation_position_bottom">底部</string>
+    <string name="settings_navigation_position_left">左侧</string>
+    <string name="settings_navigation_position_right">右侧</string>
+</resources>
