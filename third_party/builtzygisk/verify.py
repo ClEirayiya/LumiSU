@@ -12,7 +12,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-NAMES = ("libandroid_runtime_ext.so", "zygisk-ptrace64", "zygiskd64")
+NAMES = ("libandroid_runtime_ext.so", "libsys_bridge.so", "zygisk-ptrace64", "zygiskd64")
 ABIS = {"aarch64": ("arm64-v8a", 183), "x86_64": ("x86_64", 62)}
 
 
@@ -34,7 +34,7 @@ def inputs(manifest):
     print(f"PASS source inputs: {len(manifest['source_inputs'])}; adaptations: {len(manifest['adaptations'])}")
 
 
-def elf(path, machine, version):
+def elf(path, machine, version, check_version=True):
     data = path.read_bytes()
     require(data[:6] == b"\x7fELF\x02\x01", f"not ELF64 little-endian: {path}")
     require(struct.unpack_from("<H", data, 18)[0] == machine, f"wrong ABI: {path}")
@@ -49,7 +49,8 @@ def elf(path, machine, version):
             require(offset % 16384 == vaddr % 16384, f"16KB offset mismatch: {path}")
             loads.append(align)
     require(loads, f"missing LOAD segments: {path}")
-    require(version.encode() in data, f"missing actual build version: {path}")
+    if check_version:
+        require(version.encode() in data, f"missing actual build version: {path}")
     return loads
 
 
@@ -63,7 +64,7 @@ def embedded(manifest, output):
             if name == "zygiskd64":
                 require(context.encode() in path.read_bytes(), f"daemon binary socket context differs: {path}")
             require(sha(path) == expected, f"embedded hash mismatch: {path}")
-            loads = elf(path, machine, version)
+            loads = elf(path, machine, version, name != "libsys_bridge.so")
             print(f"PASS {arch}/{name}: sha256={expected}; LOAD align={','.join(hex(n) for n in loads)}")
     if not output:
         duplicate = REPO / "userspace/csud/bin/builtin-zygisk/manifest.json"
@@ -71,7 +72,7 @@ def embedded(manifest, output):
         protocol = REPO / "userspace/csud/src/builtin_zygisk_protocol.rs"
         require(sha(protocol) == manifest["contracts"]["configuration_protocol_sha256"], "manager configuration protocol changed")
         wrapper = (REPO / "userspace/csud/src/builtin_zygisk.rs").read_text(encoding="utf-8")
-        for text in ("/data/system/app_cache", "app.sync.config.v1", "builtin-zygisk/zygisk-ptrace64", "builtin-zygisk/zygiskd64", "builtin-zygisk/libandroid_runtime_ext.so", manifest["upstream_tag"]):
+        for text in ("/data/system/app_cache", "app.sync.config.v1", "builtin-zygisk/zygisk-ptrace64", "builtin-zygisk/zygiskd64", "builtin-zygisk/libandroid_runtime_ext.so", "builtin-zygisk/libsys_bridge.so", manifest["upstream_tag"]):
             require(text in wrapper, f"missing csud contract: {text}")
         print("PASS metadata mirror; manager v1 protocol unchanged; csud names/runtime contract")
 

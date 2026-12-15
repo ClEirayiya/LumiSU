@@ -39,12 +39,13 @@ for spec in arm64-v8a:aarch64-linux-android x86_64:x86_64-linux-android; do
   '-DCMAKE_CXX_FLAGS=-Oz -flto -fvisibility=hidden -fno-rtti -fno-exceptions -fno-stack-protector -fomit-frame-pointer -D__FILE__=__FILE_NAME__ -DWORK_DIRECTORY=/data/system/app_cache' \
   '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--exclude-libs,ALL -Wl,--gc-sections -Wl,--icf=safe -Wl,--strip-all -Wl,--pack-dyn-relocs=android' \
   '-DCMAKE_EXE_LINKER_FLAGS=-Wl,--exclude-libs,ALL -Wl,--gc-sections -Wl,--icf=safe -Wl,--strip-all -Wl,--pack-dyn-relocs=android'
- cmake --build "$BUILD_DIR/cmake-$abi" --target zygisk libzygisk_ptrace.so --parallel "${JOBS:-8}"
+ cmake --build "$BUILD_DIR/cmake-$abi" --target zygisk sys_bridge libzygisk_ptrace.so --parallel "${JOBS:-8}"
  linker_var=CARGO_TARGET_$(echo "$target" | tr '[:lower:]-' '[:upper:]_')_LINKER
  export "$linker_var=$tools/${target}29-clang"
  cargo build --manifest-path "$src/zygiskd/Cargo.toml" --release --locked --target "$target"
  mkdir -p "$BUILD_DIR/output/$abi"
  cp "$BUILD_DIR/cmake-$abi/libandroid_runtime_ext.so" "$BUILD_DIR/output/$abi/"
+ cp "$BUILD_DIR/cmake-$abi/libsys_bridge.so" "$BUILD_DIR/output/$abi/"
  cp "$BUILD_DIR/cmake-$abi/libzygisk_ptrace.so" "$BUILD_DIR/output/$abi/zygisk-ptrace64"
  cp "$CARGO_TARGET_DIR/$target/release/zygiskd" "$BUILD_DIR/output/$abi/zygiskd64"
 done

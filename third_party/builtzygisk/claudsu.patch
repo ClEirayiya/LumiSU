@@ -10,18 +10,6 @@ index 7acc92e..be64827 100644
  target_compile_options(zygisk PRIVATE -Wno-invalid-offsetof -Wno-unused-private-field)
  target_include_directories(zygisk PRIVATE include external/lzma linker)
  target_link_libraries(zygisk log common modlinker lsplt_static lzma)
-@@ -52,10 +53,4 @@ else()
-     set(NYA_16K_LINK_OPTIONS "")
- endif()
- 
--add_library(sys_bridge SHARED init_bridge/agent.cpp init_bridge/helper.cpp init_bridge/plt_hook.cpp)
--target_include_directories(sys_bridge PRIVATE include)
--target_compile_options(sys_bridge PRIVATE -fno-lto -fvisibility=hidden -fno-exceptions -fno-rtti)
--target_link_options(sys_bridge PRIVATE -fno-lto -nostdlib++ "-Wl,--as-needed" "-Wl,--hash-style=both" ${NYA_16K_LINK_OPTIONS})
--if(ANDROID_ABI STREQUAL "arm64-v8a")
--    target_compile_options(sys_bridge PRIVATE -mbranch-protection=standard)
--endif()
-+# ClaudSU keeps its boot-owned ptrace monitor; no resident PID 1 bridge is packaged.
 diff --git a/loader/src/external/dobby/cmake/compiler_and_linker.cmake b/loader/src/external/dobby/cmake/compiler_and_linker.cmake
 index b45a229..ef8a2dd 100644
 --- a/loader/src/external/dobby/cmake/compiler_and_linker.cmake
@@ -514,32 +502,6 @@ diff --git a/loader/src/ptracer/monitor_impl.cpp b/loader/src/ptracer/monitor_im
 index 7bc809f..6304f41 100644
 --- a/loader/src/ptracer/monitor_impl.cpp
 +++ b/loader/src/ptracer/monitor_impl.cpp
-@@ -44,24 +44,7 @@ bool matches_elf_bitness(pid_t pid) {
-     return ident[EI_CLASS] == kExpectedClass;
- }
- 
--bool is_init_agent_enabled() {
--    const auto cfg_path = zygiskd::GetTmpPath() + "/config.prop";
--    auto cfg_file = xopen_file(cfg_path.c_str(), "r");
--    if (cfg_file == nullptr) return true;
--    bool enabled = true;
--    file_readline(false, cfg_file.get(), [&](std::string_view line_view) -> bool {
--        while (!line_view.empty() &&
--               (line_view.back() == '\r' || line_view.back() == '\n' || line_view.back() == ' ' ||
--                line_view.back() == '\t')) {
--            line_view.remove_suffix(1);
--        }
--        if (line_view.starts_with("init_agent=")) {
--            enabled = (line_view != "init_agent=0");
--        }
--        return true;
--    });
--    return enabled;
--}
-+bool is_init_agent_enabled() { return false; }
- 
- }  // namespace
- 
 @@ -255,41 +238,12 @@ void AppMonitor::update_status() {
          LOGE("Failed to write runtime module.prop: %s", prop_path_.c_str());
      }

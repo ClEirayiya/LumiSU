@@ -89,12 +89,14 @@
   "embedded": {
     "aarch64": {
       "builtin-zygisk/libandroid_runtime_ext.so": "1e028918d0b0ba1d10a20eac0a8073081a8b6f1d89555c0185a69685a6b51b7a",
-      "builtin-zygisk/zygisk-ptrace64": "35d689889095399212daef052de5e185b5ae314974f2afe290b2a70c92330e8e",
+      "builtin-zygisk/libsys_bridge.so": "ee18ee5558a0a3d44b136b2f4dad0608b10b7f27e2b3a7c832da9f93c0987e21",
+      "builtin-zygisk/zygisk-ptrace64": "98fae5d5debf77e1bfed8645c2baf3173c904b178c18e0f751f5228d01c5f1f2",
       "builtin-zygisk/zygiskd64": "3e09a901df1661549e555f538a8c53666a8ef043f2db9ae1bb5f267dba1ada90"
     },
     "x86_64": {
       "builtin-zygisk/libandroid_runtime_ext.so": "702babbc7e5a0c8b6dd63fc99dce4ffeb01a8ad90976b990403620e7a56729e7",
-      "builtin-zygisk/zygisk-ptrace64": "f0d4c6438a50583700d646ef4998869ba6e394ba60c45e74edd12e25d41d59f8",
+      "builtin-zygisk/libsys_bridge.so": "38e895d529ab4edd9c743dd0974ba37c3b4e1ddc26b0e9092d9950ff0dfd7bf5",
+      "builtin-zygisk/zygisk-ptrace64": "8b3694761c04ba0e4527809cde4c6b46336deea8bd1e41b40c9e91f6507a752a",
       "builtin-zygisk/zygiskd64": "74d308130a46ef192d8681092de42b9aa7e829a459470bd3ebf07ab64fc9b962"
     }
   },
@@ -103,7 +105,7 @@
     "enabled_by_default": false,
     "abi_bits": 64,
     "live_handover": false,
-    "init_backend": "ptrace",
+    "init_backend": "agent",
     "native_service_injection": false,
     "hyos_spawner_injection": false,
     "runtime_dir": "/data/system/app_cache",
@@ -133,7 +135,7 @@
     "zygiskd-Cargo.lock": "5fd370c2084c2fe27631a3a2d12c243cb30225a376da06521709a3c122563cd2"
   },
   "adaptations": {
-    "claudsu.patch": "d1d33902c8521c27f146c0e638d624fb70cbdcd687d819de703c8251f9fc032f",
-    "rebuild.sh": "c59860c968008860ac5f401c2c17dee2d2b8e29df47628e8813f9981e3522b81"
+    "claudsu.patch": "b15c95acb1ea1ca4a5f478f9828ac7a4e85411b1bf9df1daf80934a1fbaafcba",
+    "rebuild.sh": "bb03b7067d02fabaf5fee6a73f02a406daa2e237595b803152a8b237136510c8"
   }
 }

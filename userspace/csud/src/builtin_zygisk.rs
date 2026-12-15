@@ -34,6 +34,7 @@ const ENGINE_ID: &str = "Built-in Zygisk v2.7-1bb0d70 (LumiSU)";
 const TRACER_ASSET: &str = "builtin-zygisk/zygisk-ptrace64";
 const DAEMON_ASSET: &str = "builtin-zygisk/zygiskd64";
 const LIBRARY_ASSET: &str = "builtin-zygisk/libandroid_runtime_ext.so";
+const BRIDGE_ASSET: &str = "builtin-zygisk/libsys_bridge.so";
 const ENGINE_PROP: &str = "id=claudsu_builtin_zygisk\nname=LumiSU Built-in Zygisk\nversion=v2.7-1bb0d70-claudsu\nversionCode=439\nauthor=LumiSU\ndescription=Boot-integrated Zygisk\n";
 const POLICY: &str = include_str!("builtin_zygisk_sepolicy.rule");
 /// Grants that depend on a policy class the device may not declare. A kernel
@@ -112,6 +113,21 @@ fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
 // module.prop, which can describe an installed engine that is not running.
 fn read_runtime_status(runtime_dir: &Path) -> Result<Vec<u8>> {
     read_limited(&runtime_dir.join(RUNTIME_STATUS_FILE), MAX_DETAIL as u64)
+}
+
+// Diagnostic output is a fixed schema, not a copy of a configuration file.
+// Bound the read before allocating and reuse the regular-file/owner/no-follow
+// checks. Only the two values written by this daemon may enter the report.
+fn diagnostic_plt_line(runtime_dir: &Path) -> String {
+    let text = read_limited(&runtime_dir.join("config.prop"), 64)
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok());
+    match text.as_deref().map(str::trim) {
+        Some("plt_engine=bytehook") => "plt_engine=bytehook",
+        Some("plt_engine=lsplt") => "plt_engine=lsplt",
+        _ => "plt_engine_error=unavailable",
+    }
+    .to_owned()
 }
 
 fn config() -> Result<Config> {
@@ -420,19 +436,16 @@ fn diagnostics(desired: Config) -> String {
             "library",
             Path::new(RUNTIME_DIR).join("lib64/libandroid_runtime_ext.so"),
         ),
+        (
+            "bridge",
+            Path::new(RUNTIME_DIR).join("lib64/libsys_bridge.so"),
+        ),
     ];
     for (key, path) in engine_files {
         lines.push(format!("{key}={}", describe_file(&path)));
     }
 
-    // The engine reads this file, so showing its bytes is the only honest way to
-    // say which PLT engine the next boot will actually use.
-    let config_prop = fs::read_to_string(Path::new(RUNTIME_DIR).join("config.prop"))
-        .map(|text| text.trim().to_owned())
-        .unwrap_or_default();
-    if !config_prop.is_empty() {
-        lines.push(format!("plt_engine={config_prop}"));
-    }
+    lines.push(diagnostic_plt_line(Path::new(RUNTIME_DIR)));
 
     if let Some(id) = boot.as_deref() {
         lines.push(format!(
@@ -598,6 +611,7 @@ pub fn start_at_boot() -> Result<()> {
         (TRACER_ASSET, assets::get_asset_data(TRACER_ASSET)?),
         (DAEMON_ASSET, assets::get_asset_data(DAEMON_ASSET)?),
         (LIBRARY_ASSET, assets::get_asset_data(LIBRARY_ASSET)?),
+        (BRIDGE_ASSET, assets::get_asset_data(BRIDGE_ASSET)?),
     ];
     let manifest: serde_json::Value = serde_json::from_str(include_str!(
         "../../../third_party/builtzygisk/manifest.json"
@@ -637,6 +651,7 @@ pub fn start_at_boot() -> Result<()> {
         (base.join("bin/zygisk-ptrace64"), 0o700, false),
         (base.join("bin/zygiskd64"), 0o700, false),
         (runtime.join("lib64/libandroid_runtime_ext.so"), 0o644, true),
+        (runtime.join("lib64/libsys_bridge.so"), 0o644, true),
     ]) {
         write_atomic(&path, &bytes, mode, system_label)?;
     }

@@ -41,13 +41,22 @@ class RuntimeStatusTests(unittest.TestCase):
                 self.assertIn("read_runtime_status(Path::new(RUNTIME_DIR))", function)
                 self.assertNotIn('join("module.prop")', function)
 
+    def test_plt_diagnostics_uses_bounded_canonical_input(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        reader = rust_function(source, "diagnostic_plt_line")
+        report = rust_function(source, "diagnostics")
+        self.assertIn('read_limited(&runtime_dir.join("config.prop"), 64)', reader)
+        self.assertNotIn("read_to_string", reader)
+        self.assertIn("lines.push(diagnostic_plt_line(Path::new(RUNTIME_DIR)))", report)
+        self.assertNotIn('join("config.prop")', report)
+
     def test_production_readers_on_local_fixtures(self):
         source = SOURCE.read_text(encoding="utf-8")
         constant = re.search(r'^const RUNTIME_STATUS_FILE:.*;$', source, re.MULTILINE).group(0)
         protocol = (ROOT / "userspace/csud/src/builtin_zygisk_protocol.rs").read_text(encoding="utf-8")
         for name in ("MAX_DETAIL", "PROTOCOL_VERSION", "RESPONSE_SIZE", "STATUS_OK", "STATUS_UNAVAILABLE"):
             constant += "\n" + re.search(r"^pub const " + name + r":.*;$", protocol, re.MULTILINE).group(0)
-        functions = "\n\n".join(rust_function(source, n) for n in ("read_limited", "read_runtime_status", "write_diagnostics_reply"))
+        functions = "\n\n".join(rust_function(source, n) for n in ("read_limited", "read_runtime_status", "diagnostic_plt_line", "write_diagnostics_reply"))
         functions += "\n\n" + rust_function(protocol, "detail_header")
         prelude = """
             use anyhow::{ensure, Result};
@@ -137,6 +146,58 @@ mod tests {
         assert!(read_runtime_status(&f.0).is_err());
     }
     #[test]
+    fn plt_diagnostic_accepts_only_normalized_known_values() {
+        let f = Fixture::new();
+        for engine in ["bytehook", "lsplt"] {
+            for ending in ["", "\n", "\r\n"] {
+                f.put("config.prop", format!("plt_engine={engine}{ending}").as_bytes());
+                assert_eq!(diagnostic_plt_line(&f.0), format!("plt_engine={engine}"));
+            }
+        }
+    }
+    #[test]
+    fn plt_diagnostic_missing_file_is_unavailable() {
+        let f = Fixture::new();
+        assert_eq!(diagnostic_plt_line(&f.0), "plt_engine_error=unavailable");
+    }
+    #[test]
+    fn plt_diagnostic_rejects_unknown_empty_or_multiline_content() {
+        let f = Fixture::new();
+        for text in ["", "plt_engine=unknown", "extra=field", "plt_engine=bytehook\nextra=field\n"] {
+            f.put("config.prop", text.as_bytes());
+            assert_eq!(diagnostic_plt_line(&f.0), "plt_engine_error=unavailable");
+        }
+    }
+    #[test]
+    fn plt_diagnostic_rejects_invalid_utf8() {
+        let f = Fixture::new();
+        f.put("config.prop", &[0xff, 0xfe]);
+        assert_eq!(diagnostic_plt_line(&f.0), "plt_engine_error=unavailable");
+    }
+    #[test]
+    fn plt_diagnostic_rejects_oversized_input() {
+        let f = Fixture::new();
+        f.put("config.prop", &[b'a'; 65]);
+        assert_eq!(diagnostic_plt_line(&f.0), "plt_engine_error=unavailable");
+    }
+    #[test]
+    fn plt_diagnostic_does_not_follow_symlinks() {
+        let f = Fixture::new();
+        f.put("other", b"plt_engine=bytehook\n");
+        symlink(f.0.join("other"), f.0.join("config.prop")).unwrap();
+        assert_eq!(diagnostic_plt_line(&f.0), "plt_engine_error=unavailable");
+    }
+    #[test]
+    fn plt_diagnostic_rejects_writable_or_non_regular_input() {
+        let f = Fixture::new();
+        f.put("config.prop", b"plt_engine=lsplt\n");
+        fs::set_permissions(f.0.join("config.prop"), Permissions::from_mode(0o666)).unwrap();
+        assert_eq!(diagnostic_plt_line(&f.0), "plt_engine_error=unavailable");
+        fs::remove_file(f.0.join("config.prop")).unwrap();
+        fs::create_dir(f.0.join("config.prop")).unwrap();
+        assert_eq!(diagnostic_plt_line(&f.0), "plt_engine_error=unavailable");
+    }
+    #[test]
     fn diagnostics_reply_preserves_complete_snapshot() {
         let body = b"installed=first second\nboot_locked=1\n";
         let mut wire = Vec::new();
@@ -176,6 +237,12 @@ mod tests {
                 '[lib]\ndoctest=false\n[dependencies]\nanyhow="1"\nlibc="0.2"\n', encoding="utf-8")
             (path / "src/lib.rs").write_text(textwrap.dedent(prelude) + constant + "\n" + functions + tests, encoding="utf-8")
             subprocess.run(["cargo", "test", "--offline", "--quiet", "--lib"], cwd=path, check=True, timeout=120)
+            if os.environ.get("CSU_TEST_ANDROID_CHECK") == "1":
+                for action in ("check", "clippy"):
+                    command = ["cargo", "ndk", "-t", "arm64-v8a", action, "--offline", "--tests"]
+                    if action == "clippy":
+                        command += ["--", "-D", "warnings"]
+                    subprocess.run(command, cwd=path, check=True, timeout=180)
 
 
     def test_production_scanners_on_local_fixtures(self):
