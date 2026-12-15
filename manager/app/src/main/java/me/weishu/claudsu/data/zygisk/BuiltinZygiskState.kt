@@ -1,16 +1,13 @@
 package me.weishu.claudsu.data.zygisk
 
+import java.nio.charset.CharacterCodingException
+
 /** Configured next-boot setting is not the same as observed runtime status. */
 internal enum class BuiltinZygiskRuntime {
     Off, Pending, MonitorReady, LoaderReported, Conflict, Skipped, Failed
 }
 
-/**
- * Why a request never reached the boot daemon. These are local prerequisites, so
- * they can be reported even when the socket is unreachable -- previously every
- * one of them collapsed into a single "unavailable" line, which told the user
- * nothing about what to fix.
- */
+/** Local prerequisites and observed failures of a configuration request. */
 internal enum class BuiltinZygiskBlocker {
     /** This process is not the crowned manager, so the socket refuses it. */
     NotManager,
@@ -24,11 +21,20 @@ internal enum class BuiltinZygiskBlocker {
     /** Manager and kernel disagree on the supercall UAPI. */
     UapiMismatch,
 
-    /** No daemon listening: userspace is missing or boot has not finished. */
+    /** Legacy reason retained for callers; transport failures use the stages below. */
     NoService,
 
-    /** Something answered, but it was not the root-owned daemon. */
+    /** The connected peer did not have the required root UID. */
     RejectedPeer,
+
+    /** The connection attempt failed; this does not identify its cause. */
+    ConnectionFailed,
+
+    /** I/O failed after the connection opened. */
+    CommunicationFailed,
+
+    /** The reply did not match the supported protocol, independently of peer identity. */
+    InvalidResponse,
 }
 
 internal data class BuiltinZygiskState(
@@ -42,7 +48,7 @@ internal data class BuiltinZygiskState(
 
 internal data class BuiltinZygiskReply(val code: Int, val state: BuiltinZygiskState)
 
-/** Result of one protocol exchange, keeping "never asked" separate from "answered". */
+/** A valid protocol reply is distinct from a local prerequisite or transport failure. */
 internal sealed interface BuiltinZygiskResult {
     data class Answered(val reply: BuiltinZygiskReply) : BuiltinZygiskResult
     data class Blocked(val blocker: BuiltinZygiskBlocker) : BuiltinZygiskResult
@@ -77,10 +83,26 @@ internal object BuiltinZygiskProtocol {
      */
     fun diagnosticsRequest(): ByteArray = request(4)
 
-    /** Payload length carried by a detail reply header, clamped by the daemon. */
+    const val MAX_DETAIL = 8192
+
+    /** Invalid, reserved or oversized frames do not become an empty success. */
     fun detailLength(header: ByteArray): Int {
-        if (header.size != REPLY_SIZE || header[1].toInt() != VERSION) return 0
-        return (header[2].toInt() and 0xff) or ((header[3].toInt() and 0xff) shl 8)
+        if (header.size != REPLY_SIZE || header[0].toInt() != STATUS_OK ||
+            header[1].toInt() != VERSION || header[4].toInt() != 0
+        ) return 0
+        val length = (header[2].toInt() and 0xff) or ((header[3].toInt() and 0xff) shl 8)
+        return length.takeIf { it in 1..MAX_DETAIL } ?: 0
+    }
+
+    /** Decode only complete UTF-8 frames; replacement characters would hide corruption. */
+    fun decodeDetail(header: ByteArray, body: ByteArray): String? {
+        val length = detailLength(header)
+        if (length == 0 || body.size != length) return null
+        return try {
+            body.decodeToString(throwOnInvalidSequence = true)
+        } catch (_: CharacterCodingException) {
+            null
+        }
     }
 
     fun decode(bytes: ByteArray): BuiltinZygiskReply? {

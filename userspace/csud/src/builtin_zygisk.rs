@@ -25,6 +25,7 @@ use std::time::{Duration, Instant};
 const CONFIG: &str = "/data/adb/csu/builtin-zygisk.conf";
 const PRIVATE_DIR: &str = "/data/adb/csu/builtin-zygisk";
 const RUNTIME_DIR: &str = "/data/system/app_cache";
+const RUNTIME_STATUS_FILE: &str = "runtime_status";
 const CONFIG_SOCKET: &[u8] = b"app.sync.config.v1";
 const BOOT_LOCK: &str = "/data/adb/csu/builtin-zygisk.boot";
 const BOOT_ATTEMPT: &str = "/data/adb/csu/builtin-zygisk.starting";
@@ -104,6 +105,13 @@ fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
         "Zygisk data file grew"
     );
     Ok(bytes)
+}
+
+// v2.7 publishes observations separately from the static module descriptor.
+// Both read-only manager endpoints must use this file; never fall back to
+// module.prop, which can describe an installed engine that is not running.
+fn read_runtime_status(runtime_dir: &Path) -> Result<Vec<u8>> {
+    read_limited(&runtime_dir.join(RUNTIME_STATUS_FILE), MAX_DETAIL as u64)
 }
 
 fn config() -> Result<Config> {
@@ -200,28 +208,113 @@ fn provider_names(dir: &str) -> Result<Vec<String>> {
     Ok(names)
 }
 
-/// Modules on disk that ship a `zygisk/` payload and are not disabled. This is
-/// deliberately not the loaded list: a module can be installed and healthy yet
-/// absent from the runtime report, and that difference is the first thing to
-/// check when a module "does nothing".
-fn installed_zygisk_modules() -> Vec<String> {
-    let entries = match fs::read_dir(defs::MODULE_DIR) {
-        Ok(entries) => entries,
-        Err(_) => return Vec::new(),
-    };
-    let mut names = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !path.join("zygisk").is_dir()
-            || path.join(defs::DISABLE_FILE_NAME).exists()
-            || path.join(defs::REMOVE_FILE_NAME).exists()
+/// Diagnostic scans are separate from boot-time conflict decisions. Never report
+/// a complete empty inventory after a directory, entry or metadata read failed.
+fn diagnostic_modules_from(
+    entries: impl IntoIterator<Item = io::Result<fs::DirEntry>>,
+) -> Result<Vec<fs::DirEntry>> {
+    let mut modules = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        if !entry.file_type()?.is_dir()
+            || entry.path().join(defs::DISABLE_FILE_NAME).try_exists()?
+            || entry.path().join(defs::REMOVE_FILE_NAME).try_exists()?
         {
             continue;
         }
-        names.push(entry.file_name().to_string_lossy().into_owned());
+        modules.push(entry);
     }
-    names.sort();
-    names
+    Ok(modules)
+}
+
+fn diagnostic_module_entries(dir: &Path) -> Result<Vec<fs::DirEntry>> {
+    match fs::read_dir(dir) {
+        Ok(entries) => diagnostic_modules_from(entries),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn diagnostic_module_id(entry: &fs::DirEntry) -> Result<String> {
+    let id = entry
+        .file_name()
+        .into_string()
+        .map_err(|_| anyhow::anyhow!("non-UTF-8 module ID"))?;
+    ensure!(
+        !id.is_empty()
+            && id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(&byte)),
+        "invalid module ID in diagnostics"
+    );
+    Ok(id)
+}
+
+/// Only the read-only report uses this strict provider scan. Boot policy retains
+/// its existing provider_names path and behavior.
+fn diagnostic_provider_names(dir: &Path) -> Result<Vec<String>> {
+    let mut names = Vec::new();
+    for entry in diagnostic_module_entries(dir)? {
+        let name = diagnostic_module_id(&entry)?;
+        if provider_id(&name) {
+            names.push(name);
+            continue;
+        }
+        let bytes = match read_limited(&entry.path().join("module.prop"), 8192) {
+            Ok(bytes) => bytes,
+            Err(error)
+                if error
+                    .downcast_ref::<io::Error>()
+                    .is_some_and(|e| e.kind() == io::ErrorKind::NotFound) =>
+            {
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        if std::str::from_utf8(&bytes)?
+            .lines()
+            .filter_map(|line| line.strip_prefix("id="))
+            .any(provider_id)
+        {
+            names.push(name);
+        }
+    }
+    Ok(names)
+}
+
+fn diagnostic_provider_inventory(primary: &Path, pending: &Path) -> Result<Vec<String>> {
+    let mut names = diagnostic_provider_names(primary)?;
+    names.extend(diagnostic_provider_names(pending)?);
+    Ok(names)
+}
+
+/// Installed payloads are inventory, not evidence of module callbacks.
+fn installed_zygisk_modules(dir: &Path) -> Result<Vec<String>> {
+    let mut names = Vec::new();
+    for entry in diagnostic_module_entries(dir)? {
+        let metadata = match fs::metadata(entry.path().join("zygisk")) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.into()),
+        };
+        if metadata.is_dir() {
+            names.push(diagnostic_module_id(&entry)?);
+        }
+    }
+    Ok(names)
+}
+
+/// An error produces no authoritative inventory key, so old clients also keep
+/// the result unknown instead of treating a partial/failed scan as an empty set.
+fn diagnostic_inventory_line(key: &str, result: Result<Vec<String>>) -> String {
+    match result {
+        Ok(mut names) => {
+            names.sort();
+            names.dedup();
+            format!("{key}={}", names.join(" "))
+        }
+        Err(_) => format!("{key}_error=unavailable"),
+    }
 }
 
 fn describe_file(path: &Path) -> String {
@@ -266,7 +359,7 @@ fn config_listener() -> Result<UnixListener> {
 
 fn runtime(desired: Config) -> Runtime {
     if monitor_ready() {
-        let reported = read_limited(&Path::new(RUNTIME_DIR).join("module.prop"), 16_384)
+        let reported = read_runtime_status(Path::new(RUNTIME_DIR))
             .ok()
             .and_then(|data| String::from_utf8(data).ok())
             .is_some_and(|text| {
@@ -310,12 +403,15 @@ fn diagnostics(desired: Config) -> String {
     lines.push(format!("safe_mode={}", u8::from(utils::is_safe_mode())));
     lines.push(format!("magisk={}", u8::from(utils::has_magisk())));
 
-    let mut providers = provider_names(defs::MODULE_DIR).unwrap_or_default();
-    providers.extend(provider_names(defs::MODULE_UPDATE_DIR).unwrap_or_default());
-    lines.push(format!("providers={}", providers.join(" ")));
-
-    let installed = installed_zygisk_modules();
-    lines.push(format!("installed={}", installed.join(" ")));
+    let providers = diagnostic_provider_inventory(
+        Path::new(defs::MODULE_DIR),
+        Path::new(defs::MODULE_UPDATE_DIR),
+    );
+    lines.push(diagnostic_inventory_line("providers", providers));
+    lines.push(diagnostic_inventory_line(
+        "installed",
+        installed_zygisk_modules(Path::new(defs::MODULE_DIR)),
+    ));
 
     let engine_files = [
         ("tracer", Path::new(PRIVATE_DIR).join("bin/zygisk-ptrace64")),
@@ -351,6 +447,17 @@ fn diagnostics(desired: Config) -> String {
     lines.join("\n")
 }
 
+// Diagnostics are one complete snapshot, never a prefix of a larger report.
+fn write_diagnostics_reply(writer: &mut impl Write, body: &[u8]) -> Result<()> {
+    if body.len() > MAX_DETAIL {
+        writer.write_all(&detail_header(STATUS_UNAVAILABLE, 0))?;
+        return Ok(());
+    }
+    writer.write_all(&detail_header(STATUS_OK, body.len()))?;
+    writer.write_all(body)?;
+    Ok(())
+}
+
 fn serve_one(mut stream: UnixStream) -> Result<()> {
     let peer = socket_peercred(&stream)?.uid.as_raw();
     let appid = csucalls::get_manager_appid()?;
@@ -364,10 +471,8 @@ fn serve_one(mut stream: UnixStream) -> Result<()> {
         // The settings screen wants the module list, which only the runtime
         // status file knows. It is root-readable, so the daemon reads it here
         // instead of handing out a path the manager cannot open.
-        let detail = fs::read(Path::new(RUNTIME_DIR).join("module.prop")).map(|bytes| {
-            let len = bytes.len().min(MAX_DETAIL);
-            bytes[..len].to_vec()
-        });
+        // Oversized or unsafe files are unavailable, never partially valid JSON.
+        let detail = read_runtime_status(Path::new(RUNTIME_DIR));
         return match detail {
             Ok(bytes) => {
                 stream.write_all(&detail_header(STATUS_OK, bytes.len()))?;
@@ -382,11 +487,7 @@ fn serve_one(mut stream: UnixStream) -> Result<()> {
     }
     if matches!(request, Some(Request::ReadDiagnostics)) {
         let text = diagnostics(config().unwrap_or_default());
-        let body = text.as_bytes();
-        let len = body.len().min(MAX_DETAIL);
-        stream.write_all(&detail_header(STATUS_OK, len))?;
-        stream.write_all(&body[..len])?;
-        return Ok(());
+        return write_diagnostics_reply(&mut stream, text.as_bytes());
     }
     let mut desired = match config() {
         Ok(config) => config,

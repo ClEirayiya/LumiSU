@@ -1,0 +1,19 @@
+<resources>
+    <string name="zygisk_diagnostics_monitor_stop_reason">Monitor stop reason</string>
+    <string name="zygisk_diagnostics_daemon_error">64-bit daemon error</string>
+    <string name="zygisk_diagnostics_modules_enumerated">Engine-enumerated modules (not callback results)</string>
+    <string name="zygisk_diagnostics_modules_empty">The engine report contains an empty module list. Module callback results are not reported here.</string>
+    <string name="zygisk_diagnostics_modules_unavailable">No module-enumeration report is available. The module count and callback results are unknown.</string>
+    <string name="zygisk_diagnostics_modules_invalid">The module-enumeration report is incomplete or invalid. The module count and callback results are unknown.</string>
+    <string name="zygisk_diagnostics_modules_not_enumerated">Installed payloads absent from the engine report</string>
+    <string name="zygisk_diagnostics_modules_comparison_hint">This compares installed payload IDs with the module list reported by the engine. Enumeration does not confirm callback execution; absence does not establish a failure cause.</string>
+    <string name="zygisk_diagnostics_modules_comparison_unavailable">A complete module list and installed-payload inventory are required for comparison. No unlisted modules can be inferred from unavailable data.</string>
+    <string name="zygisk_diagnostics_report_unavailable">The diagnostics report is unavailable. This alone does not establish that the daemon is outdated or identify the failure cause.</string>
+    <string name="zygisk_diagnostics_connection_failed">Configuration connection failed</string>
+    <string name="zygisk_diagnostics_connection_failed_detail">The configuration socket connection failed. This alone does not establish that the daemon is missing or identify the cause.</string>
+    <string name="zygisk_diagnostics_communication_failed">Configuration exchange interrupted</string>
+    <string name="zygisk_diagnostics_communication_failed_detail">An I/O error occurred after the configuration connection opened. The final outcome is unconfirmed; a sent request alone establishes neither a failed change nor an applied change.</string>
+    <string name="zygisk_diagnostics_invalid_response">Invalid configuration response</string>
+    <string name="zygisk_diagnostics_invalid_response_detail">The response did not match the supported configuration protocol. A format error does not establish that the peer has the wrong identity.</string>
+    <string name="zygisk_diagnostics_inventory_unavailable">Inventory unavailable</string>
+</resources>

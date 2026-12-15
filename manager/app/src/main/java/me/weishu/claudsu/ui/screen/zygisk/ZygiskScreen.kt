@@ -20,7 +20,10 @@ private fun BuiltinZygiskBlocker.labelRes(): Int = when (this) {
     BuiltinZygiskBlocker.KernelTooOld -> R.string.builtin_zygisk_blocker_kernel_old
     BuiltinZygiskBlocker.LateLoad -> R.string.builtin_zygisk_blocker_late_load
     BuiltinZygiskBlocker.UapiMismatch -> R.string.builtin_zygisk_blocker_uapi
-    BuiltinZygiskBlocker.NoService -> R.string.builtin_zygisk_blocker_no_service
+    BuiltinZygiskBlocker.NoService,
+    BuiltinZygiskBlocker.ConnectionFailed -> R.string.zygisk_diagnostics_connection_failed
+    BuiltinZygiskBlocker.CommunicationFailed -> R.string.zygisk_diagnostics_communication_failed
+    BuiltinZygiskBlocker.InvalidResponse -> R.string.zygisk_diagnostics_invalid_response
     BuiltinZygiskBlocker.RejectedPeer -> R.string.builtin_zygisk_blocker_peer
 }
 
@@ -29,7 +32,10 @@ private fun BuiltinZygiskBlocker.detailRes(): Int = when (this) {
     BuiltinZygiskBlocker.KernelTooOld -> R.string.builtin_zygisk_blocker_kernel_old_detail
     BuiltinZygiskBlocker.LateLoad -> R.string.builtin_zygisk_blocker_late_load_detail
     BuiltinZygiskBlocker.UapiMismatch -> R.string.builtin_zygisk_blocker_uapi_detail
-    BuiltinZygiskBlocker.NoService -> R.string.builtin_zygisk_blocker_no_service_detail
+    BuiltinZygiskBlocker.NoService,
+    BuiltinZygiskBlocker.ConnectionFailed -> R.string.zygisk_diagnostics_connection_failed_detail
+    BuiltinZygiskBlocker.CommunicationFailed -> R.string.zygisk_diagnostics_communication_failed_detail
+    BuiltinZygiskBlocker.InvalidResponse -> R.string.zygisk_diagnostics_invalid_response_detail
     BuiltinZygiskBlocker.RejectedPeer -> R.string.builtin_zygisk_blocker_peer_detail
 }
 
@@ -42,6 +48,26 @@ private fun runtimeRes(runtime: BuiltinZygiskRuntime?): Int = when (runtime) {
     BuiltinZygiskRuntime.Skipped -> R.string.builtin_zygisk_runtime_skipped
     BuiltinZygiskRuntime.Failed -> R.string.builtin_zygisk_runtime_failed
     null -> R.string.builtin_zygisk_detail_unknown
+}
+
+/** Missing or failed scans are unknown, not a successful empty provider list. */
+internal fun providerInventoryRow(
+    diagnostics: Map<String, String>,
+    label: String,
+    none: String,
+    unavailable: String,
+): ZygiskFactRow {
+    val providers = diagnostics["providers"]
+    if (providers == null || "providers_error" in diagnostics) {
+        return ZygiskFactRow(label, unavailable)
+    }
+    return ZygiskFactRow(label, providers.ifBlank { none }, problem = providers.isNotBlank())
+}
+
+/** Null means unavailable; only an explicit successful empty value means zero installed payloads. */
+internal fun installedPayloadInventory(diagnostics: Map<String, String>): List<String>? {
+    if ("installed_error" in diagnostics) return null
+    return diagnostics["installed"]?.split(' ')?.filter { it.isNotBlank() }
 }
 
 @Composable
@@ -58,14 +84,20 @@ internal fun ZygiskScreen(model: BuiltinZygiskSettingsModel = viewModel()) {
     val status = runtimeStatus(ui.detail)
     val environment = runtimeStatus(ui.diagnostics)
     val contested = config?.runtime == BuiltinZygiskRuntime.Conflict
-    val loaded = runtimeModules(status)
+    val moduleReport = runtimeModuleReport(status)
+    val enumerated = moduleReport.modules
 
-    val facts = buildList {
-        status["monitor_status"]?.let { add(stringResource(R.string.builtin_zygisk_detail_monitor) to it) }
-        status["zygote_64_status"]?.let { add(stringResource(R.string.builtin_zygisk_detail_zygote) to it) }
-        status["daemon_64_status"]?.let { add(stringResource(R.string.builtin_zygisk_detail_daemon_state) to it) }
-        status["root_implementation"]?.let { add(stringResource(R.string.builtin_zygisk_detail_root) to it) }
-        status["device_abi"]?.let { add(stringResource(R.string.builtin_zygisk_detail_abi) to it) }
+    val facts = runtimeDiagnosticDetails(status).map { (key, value) ->
+        val label = when (key) {
+            "monitor_status" -> R.string.builtin_zygisk_detail_monitor
+            "monitor_stop_reason" -> R.string.zygisk_diagnostics_monitor_stop_reason
+            "zygote_64_status" -> R.string.builtin_zygisk_detail_zygote
+            "daemon_64_status" -> R.string.builtin_zygisk_detail_daemon_state
+            "daemon_64_error" -> R.string.zygisk_diagnostics_daemon_error
+            "root_implementation" -> R.string.builtin_zygisk_detail_root
+            else -> R.string.builtin_zygisk_detail_abi
+        }
+        stringResource(label) to value
     }
 
     val yes = stringResource(R.string.builtin_zygisk_value_yes)
@@ -78,15 +110,12 @@ internal fun ZygiskScreen(model: BuiltinZygiskSettingsModel = viewModel()) {
     }
 
     val envRows = buildList {
-        environment["providers"]?.let {
-            add(
-                ZygiskFactRow(
-                    label = stringResource(R.string.builtin_zygisk_env_providers),
-                    value = it.ifBlank { stringResource(R.string.builtin_zygisk_value_none) },
-                    problem = it.isNotBlank(),
-                )
-            )
-        }
+        add(providerInventoryRow(
+            environment,
+            stringResource(R.string.builtin_zygisk_env_providers),
+            stringResource(R.string.builtin_zygisk_value_none),
+            stringResource(R.string.zygisk_diagnostics_inventory_unavailable),
+        ))
         flag(environment["magisk"])?.let {
             add(
                 ZygiskFactRow(
@@ -150,16 +179,16 @@ internal fun ZygiskScreen(model: BuiltinZygiskSettingsModel = viewModel()) {
         }
     }
 
-    val bootRows = buildList {
-        flag(environment["boot_locked"])?.let {
-            add(ZygiskFactRow(stringResource(R.string.builtin_zygisk_boot_locked), it))
-        }
-        flag(environment["boot_attempted"])?.let {
-            add(ZygiskFactRow(stringResource(R.string.builtin_zygisk_boot_attempted), it, problem = it == yes))
-        }
-    }
-
-    val idle = idleModules(loaded, environment["installed"].orEmpty().split(' ').filter { it.isNotBlank() })
+    val bootRows = bootDiagnosticRows(
+        environment,
+        stringResource(R.string.builtin_zygisk_boot_locked),
+        stringResource(R.string.builtin_zygisk_boot_attempted),
+        yes,
+        no,
+    )
+    val installed = installedPayloadInventory(environment)
+    val canCompareModules = moduleReport.availability == ModuleReportAvailability.Available && installed != null
+    val idle = if (installed == null) emptyList() else idleModules(moduleReport, installed)
 
     val noticeRes = when {
         blocker != null -> blocker.detailRes()
@@ -184,9 +213,13 @@ internal fun ZygiskScreen(model: BuiltinZygiskSettingsModel = viewModel()) {
         runtimeIsProblem = config?.runtime == BuiltinZygiskRuntime.Failed ||
             config?.runtime == BuiltinZygiskRuntime.Conflict,
         facts = facts,
-        modules = loaded,
-        modulesSection = stringResource(R.string.builtin_zygisk_section_modules),
-        modulesEmpty = stringResource(R.string.builtin_zygisk_modules_empty),
+        modules = enumerated,
+        modulesSection = stringResource(R.string.zygisk_diagnostics_modules_enumerated),
+        modulesEmpty = stringResource(when (moduleReport.availability) {
+            ModuleReportAvailability.Missing -> R.string.zygisk_diagnostics_modules_unavailable
+            ModuleReportAvailability.Invalid -> R.string.zygisk_diagnostics_modules_invalid
+            ModuleReportAvailability.Available -> R.string.zygisk_diagnostics_modules_empty
+        }),
         notice = noticeRes?.let { stringResource(it) },
         noticeIsError = noticeRes != null,
         environmentSection = stringResource(R.string.builtin_zygisk_section_environment),
@@ -195,11 +228,15 @@ internal fun ZygiskScreen(model: BuiltinZygiskSettingsModel = viewModel()) {
         engineFiles = engineRows,
         bootSection = stringResource(R.string.builtin_zygisk_section_boot),
         bootFacts = bootRows,
-        idleSection = stringResource(R.string.builtin_zygisk_section_idle),
-        idleHint = stringResource(R.string.builtin_zygisk_idle_hint),
+        idleSection = stringResource(R.string.zygisk_diagnostics_modules_not_enumerated),
+        idleHint = stringResource(if (canCompareModules) {
+            R.string.zygisk_diagnostics_modules_comparison_hint
+        } else {
+            R.string.zygisk_diagnostics_modules_comparison_unavailable
+        }),
         idleModules = idle,
         staleHint = if (ui.config != null && ui.diagnostics.isNullOrBlank()) {
-            stringResource(R.string.builtin_zygisk_value_stale)
+            stringResource(R.string.zygisk_diagnostics_report_unavailable)
         } else {
             null
         },

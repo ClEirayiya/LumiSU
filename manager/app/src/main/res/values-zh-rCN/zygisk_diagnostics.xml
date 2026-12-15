@@ -1,0 +1,19 @@
+<resources>
+    <string name="zygisk_diagnostics_monitor_stop_reason">监控停止原因</string>
+    <string name="zygisk_diagnostics_daemon_error">64 位守护进程错误</string>
+    <string name="zygisk_diagnostics_modules_enumerated">引擎已枚举模块（非回调结果）</string>
+    <string name="zygisk_diagnostics_modules_empty">引擎报告的模块列表为空；此处未报告模块回调执行结果。</string>
+    <string name="zygisk_diagnostics_modules_unavailable">模块枚举报告不可用，模块数量及回调执行结果未知。</string>
+    <string name="zygisk_diagnostics_modules_invalid">模块枚举报告不完整或格式错误，模块数量及回调执行结果未知。</string>
+    <string name="zygisk_diagnostics_modules_not_enumerated">引擎报告中未列出的已安装载荷</string>
+    <string name="zygisk_diagnostics_modules_comparison_hint">此处仅比较已安装载荷标识与引擎报告的模块列表。已枚举不代表回调已执行；未列出也不能确定失败原因。</string>
+    <string name="zygisk_diagnostics_modules_comparison_unavailable">需要完整的模块列表和已安装载荷清单才能比较；数据不可用时不推断哪些模块未被列出。</string>
+    <string name="zygisk_diagnostics_report_unavailable">诊断报告不可用；仅凭这一现象不能判定守护进程过旧，也不能确定失败原因。</string>
+    <string name="zygisk_diagnostics_connection_failed">配置连接失败</string>
+    <string name="zygisk_diagnostics_connection_failed_detail">配置套接字连接失败；仅凭这一现象不能判定守护进程缺失，也不能确定失败原因。</string>
+    <string name="zygisk_diagnostics_communication_failed">配置通信中断</string>
+    <string name="zygisk_diagnostics_communication_failed_detail">配置连接建立后发生 I/O 错误，最终结果未确认；请求已发出不代表修改失败，也不代表已应用。</string>
+    <string name="zygisk_diagnostics_invalid_response">配置响应无效</string>
+    <string name="zygisk_diagnostics_invalid_response_detail">响应不符合当前支持的配置协议；格式错误不能证明对端身份不符。</string>
+    <string name="zygisk_diagnostics_inventory_unavailable">清单不可用</string>
+</resources>

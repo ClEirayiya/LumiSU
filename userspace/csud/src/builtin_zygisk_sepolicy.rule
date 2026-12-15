@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Adapted from the pinned BuiltZygisk policy for a normal ClaudSU boot.
+# Adapted from the pinned NyaZygisk v2.7 policy for a normal ClaudSU boot.
 # No app-domain access wildcard or live system_server attach rules.
-# Match BuiltZygisk's fixed engine socket label. Never broaden app-domain access.
-type zygisk_file file_type
-typeattribute zygisk_file mlstrustedobject
-allow zygote zygisk_file sock_file { read write getattr open }
+# Match unix_listener_from_path: the v2.7 daemon labels its inode zygote_socket.
+# A rule for the former zygisk_file type does not authorize this socket.
+allow zygote zygote_socket sock_file { read write getattr open }
 allow zygote csu dir search
 allow zygote csu { lnk_file file } read
 allow zygote zygote process execmem

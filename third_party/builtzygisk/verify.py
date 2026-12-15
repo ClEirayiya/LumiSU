@@ -54,11 +54,14 @@ def elf(path, machine, version):
 
 
 def embedded(manifest, output):
+    context = socket_policy_contract(None, (REPO / "userspace/csud/src/builtin_zygisk_sepolicy.rule").read_text(encoding="utf-8"), manifest["contracts"])
     version = manifest["rebuild"]["version_string"]
     for arch, (abi, machine) in ABIS.items():
         for name in NAMES:
             path = output / abi / name if output else REPO / "userspace/csud/bin" / arch / "builtin-zygisk" / name
             expected = manifest["embedded"][arch]["builtin-zygisk/" + name]
+            if name == "zygiskd64":
+                require(context.encode() in path.read_bytes(), f"daemon binary socket context differs: {path}")
             require(sha(path) == expected, f"embedded hash mismatch: {path}")
             loads = elf(path, machine, version)
             print(f"PASS {arch}/{name}: sha256={expected}; LOAD align={','.join(hex(n) for n in loads)}")
@@ -71,6 +74,68 @@ def embedded(manifest, output):
         for text in ("/data/system/app_cache", "app.sync.config.v1", "builtin-zygisk/zygisk-ptrace64", "builtin-zygisk/zygiskd64", "builtin-zygisk/libandroid_runtime_ext.so", manifest["upstream_tag"]):
             require(text in wrapper, f"missing csud contract: {text}")
         print("PASS metadata mirror; manager v1 protocol unchanged; csud names/runtime contract")
+
+
+def socket_policy_contract(source, policy, contracts):
+    """Keep the boot policy matched to the socket inode the pinned daemon emits."""
+    context = contracts["engine_socket_file_context"]
+    matched = re.fullmatch(r"u:object_r:([a-zA-Z0-9_]+):s0", context)
+    require(matched is not None, "invalid engine socket file context")
+    label = matched.group(1)
+    if source is not None:
+        # Preserve quoted strings while removing Rust line/block comments.
+        source = re.sub(r'("(?:\\.|[^"\\])*")|/\*.*?\*/|//[^\r\n]*',
+                        lambda m: m.group(1) or "", source, flags=re.S)
+        start = source.find("pub fn unix_listener_from_path(")
+        require(start >= 0, "daemon listener definition not found")
+        opening = source.find("{", start)
+        require(opening >= 0, "daemon listener body not found")
+        depth, end = 0, None
+        for token in re.finditer(r'"(?:\\.|[^"\\])*"|[{}]', source[opening:]):
+            if token.group() == "{":
+                depth += 1
+            elif token.group() == "}":
+                depth -= 1
+                if depth == 0:
+                    end = opening + token.end()
+                    break
+        require(end is not None, "daemon listener definition is incomplete")
+        listener = source[opening:end]
+        calls = re.findall(r'Command\s*::\s*new\s*\(\s*"chcon"\s*\)', listener)
+        labels = re.findall(r'Command\s*::\s*new\s*\(\s*"chcon"\s*\)\s*\.arg\(\s*"(u:object_r:[a-zA-Z0-9_]+:s0)"\s*\)\s*\.arg\(\s*path\s*\)\s*\.status\(\s*\)', listener)
+        require(len(calls) == 1 and labels == [context], "daemon socket label differs from boot policy contract")
+    matching = []
+    for raw in policy.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        tokens = re.findall(r"[{}]|[^\s{}]+", line)
+        if tokens[0] != "allow":
+            continue
+        fields, pos = [], 1
+        for _ in range(4):
+            require(pos < len(tokens), "incomplete boot policy allow rule")
+            if tokens[pos] == "{":
+                pos += 1
+                values = set()
+                while pos < len(tokens) and tokens[pos] != "}":
+                    require(tokens[pos] != "{", "nested boot policy set")
+                    values.add(tokens[pos])
+                    pos += 1
+                require(pos < len(tokens) and values, "unclosed or empty boot policy set")
+                pos += 1
+            else:
+                require(tokens[pos] != "}", "unexpected boot policy close brace")
+                values = {tokens[pos]}
+                pos += 1
+            fields.append(values)
+        require(pos == len(tokens), "unexpected boot policy allow fields")
+        domains, targets, classes, permissions = fields
+        if (label in targets or "*" in targets) and ("sock_file" in classes or "*" in classes):
+            matching.append((domains, targets, classes, permissions))
+    expected = [({"zygote"}, {label}, {"sock_file"}, {"read", "write", "getattr", "open"})]
+    require(matching == expected, "boot policy must grant only the expected zygote socket-file access")
+    return context
 
 
 def unpack(archive, dest):
@@ -107,7 +172,8 @@ def patch_check(manifest):
         require('prop_path_ = zygiskd::GetTmpPath() + "/runtime_status";' in (root / "loader/src/ptracer/monitor_impl.cpp").read_text(encoding="utf-8"), "runtime status path changed")
         require('SOCKET_NAME[] = "app_sync"' in (root / "loader/src/ptracer/monitor.hpp").read_text(encoding="utf-8"), "monitor socket changed")
         require('LP_SELECT("app32", "app64")' in (root / "loader/src/include/daemon.hpp").read_text(encoding="utf-8"), "daemon socket changed")
-        print("PASS clean source + all pinned submodules: git apply --check/apply; ClaudSU UAPI/magic/runtime naming")
+        socket_policy_contract((root / "zygiskd/src/utils.rs").read_text(encoding="utf-8"), (REPO / "userspace/csud/src/builtin_zygisk_sepolicy.rule").read_text(encoding="utf-8"), manifest["contracts"])
+        print("PASS clean source + all pinned submodules: git apply --check/apply; ClaudSU UAPI/magic/runtime naming; engine socket policy")
 
 
 def main():

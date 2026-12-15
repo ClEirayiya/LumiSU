@@ -1,9 +1,13 @@
 package me.weishu.claudsu.ui.screen.zygisk
 
 import androidx.compose.runtime.Immutable
-import org.json.JSONArray
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
-/** One module the engine loaded this boot, as the runtime status file reports it. */
+/** One module enumerated by the engine; this is not evidence of a successful module callback. */
 @Immutable
 internal data class ZygiskModule(
     val name: String,
@@ -45,16 +49,11 @@ internal data class ZygiskUiState(
     /** This boot's decision: locked in, attempted, and which PLT engine was written. */
     val bootSection: String,
     val bootFacts: List<ZygiskFactRow>,
-    /** Modules with a zygisk payload that the runtime report did not list. */
+    /** Installed payload IDs absent from a complete module-enumeration report, when available. */
     val idleSection: String,
     val idleHint: String,
     val idleModules: List<String>,
-    /**
-     * Set when the daemon answered the state query but not the diagnostics one:
-     * the binary on disk is newer than the process still holding the socket from
-     * boot. Without this line the missing sections read as "this build has no
-     * diagnostics", which is the wrong conclusion and sends people hunting.
-     */
+    /** A missing diagnostics response is unavailable evidence, not proof of an outdated daemon. */
     val staleHint: String? = null,
 )
 
@@ -80,33 +79,72 @@ internal fun runtimeStatus(text: String?): Map<String, String> {
         .toMap()
 }
 
-internal fun runtimeModules(status: Map<String, String>): List<ZygiskModule> {
-    val raw = status["modules_list"] ?: return emptyList()
-    return try {
-        val array = JSONArray(raw)
-        (0 until array.length()).mapNotNull { index ->
-            val entry = array.optJSONObject(index) ?: return@mapNotNull null
-            val name = entry.optString("name").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-            val companion = entry.optBoolean("companion", false)
-            val target = entry.optString("target").takeIf { it.isNotEmpty() } ?: "zygote"
-            ZygiskModule(name, target, companion)
-        }
+internal enum class ModuleReportAvailability { Missing, Invalid, Available }
+
+/** Missing and invalid reports never imply that the engine enumerated zero modules. */
+@Immutable
+internal data class ZygiskModuleReport(
+    val availability: ModuleReportAvailability,
+    val modules: List<ZygiskModule> = emptyList(),
+)
+
+internal fun runtimeModuleReport(status: Map<String, String>): ZygiskModuleReport {
+    val raw = status["modules_list"] ?: return ZygiskModuleReport(ModuleReportAvailability.Missing)
+    val array = try {
+        Json.parseToJsonElement(raw) as? JsonArray
     } catch (_: Exception) {
-        // A truncated or rewritten file must not take the screen down; the module
-        // list is informative, not authoritative.
-        emptyList()
+        null
+    } ?: return ZygiskModuleReport(ModuleReportAvailability.Invalid)
+
+    val modules = mutableListOf<ZygiskModule>()
+    for (element in array) {
+        val entry = element as? JsonObject ?: return ZygiskModuleReport(ModuleReportAvailability.Invalid)
+        val name = (entry["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            ?.takeIf { it.isNotBlank() } ?: return ZygiskModuleReport(ModuleReportAvailability.Invalid)
+        val companion = if ("companion" in entry) {
+            (entry["companion"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+                ?: return ZygiskModuleReport(ModuleReportAvailability.Invalid)
+        } else false
+        val target = if ("target" in entry) {
+            (entry["target"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                ?: return ZygiskModuleReport(ModuleReportAvailability.Invalid)
+        } else "zygote"
+        modules += ZygiskModule(name, target.ifBlank { "zygote" }, companion)
     }
+    return ZygiskModuleReport(ModuleReportAvailability.Available, modules)
 }
 
-/**
- * Installed modules that carry a payload but never showed up in the runtime
- * report. An installed module that is not listed here either has no zygisk
- * payload, is disabled by a marker file, or never asked for the engine — the
- * idle list is the third case, and the one a user can act on by re-enabling it.
- */
+/** Compatibility projection; UI decisions must use [runtimeModuleReport] to retain availability. */
+internal fun runtimeModules(status: Map<String, String>): List<ZygiskModule> = runtimeModuleReport(status).modules
+
+/** A set difference describes enumeration only, never module load or callback success. */
 internal fun idleModules(loaded: List<ZygiskModule>, installed: List<String>): List<String> {
-    val running = loaded.map { it.name }.toSet()
-    return installed.filterNot { it in running }
+    val enumerated = loaded.map { it.name }.toSet()
+    return installed.filterNot { it in enumerated }
+}
+
+/** Do not classify installed modules when the report is unavailable or only partially valid. */
+internal fun idleModules(report: ZygiskModuleReport, installed: List<String>): List<String> =
+    if (report.availability == ModuleReportAvailability.Available) idleModules(report.modules, installed) else emptyList()
+
+/** Ordered observations, including the raw stop/error text rather than a guessed cause. */
+internal fun runtimeDiagnosticDetails(status: Map<String, String>): List<Pair<String, String>> =
+    listOf("monitor_status", "monitor_stop_reason", "zygote_64_status", "daemon_64_status",
+        "daemon_64_error", "root_implementation", "device_abi").mapNotNull { key ->
+        status[key]?.takeIf { it.isNotBlank() }?.let { key to it }
+    }
+
+/** An attempt is a boot observation, not a failure indicator. Error details have their own rows. */
+internal fun bootDiagnosticRows(
+    diagnostics: Map<String, String>,
+    lockedLabel: String,
+    attemptedLabel: String,
+    yes: String,
+    no: String,
+): List<ZygiskFactRow> = listOf("boot_locked" to lockedLabel, "boot_attempted" to attemptedLabel).mapNotNull { (key, label) ->
+    diagnostics[key]?.let { value ->
+        ZygiskFactRow(label, when (value) { "1" -> yes; "0" -> no; else -> value })
+    }
 }
 
 /** Splits a flat `key=value` report into ordered pairs, dropping blanks. */

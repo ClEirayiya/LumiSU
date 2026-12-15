@@ -112,6 +112,7 @@
     "status_file": "runtime_status"
   },
   "contracts": {
+    "engine_socket_file_context": "u:object_r:zygote_socket:s0",
     "configuration_protocol_version": 1,
     "configuration_protocol_sha256": "b75705ff2cc81f6e97c2b7940fabd197a244693a760c309a2affb2ba9431a809",
     "install_magic1": "0x43535501",

@@ -1,11 +1,26 @@
-## LumiSU 1.0.33-test
+## LumiSU 1.0.36-test
 
-版本代号 1000033，内核版本代码 32743。本次改动：修复所有模块的 WebUI 都打不开、只报 Module asset not found 的问题——
-路径包含检查不再用管理器自己的 UID 去 realpath 只有 root 才能遍历的 /data/adb/modules/<id>/webroot，改由 root shell 解析并校验真实路径，目录穿越与指向外部的符号链接仍被拒绝；
-同时补上经真实资源路由的回归测试。内核模块与守护进程随新源码指纹重编，管理器测试 71 个 suite / 449 个用例全部通过。
+管理器版本代码 1000036，内核版本代码 32746。
 
-### 校验
+### 本轮修复
+- 修复内置 Zygisk v2.7 引擎 socket 标签与启动策略的集成错配；保持既有调用者身份校验、正常启动路径及权限集合。
+- 加入源码、引擎资产和启动策略一致性校验，以及 15 项变异回归。
+- 配置连接区分建连失败、通信中断、身份拒绝和非法回复，不再一概显示服务未运行。
+- 运行状态读取使用 runtime_status；模块清单缺失或扫描失败显示未知，不将已枚举误报为模块已执行。
+- 保留此前的 SUSFS 首次修补资格、可关闭警告弹窗、平板导航位置及设备身份显示配置功能。
 
-version_code: 1000033
-sha256: 255a653e91e65ffc8df90a69ec731ab409ced4a2b6f03c0a0d11cfcb20eafe42
-size: 10563609
+### 验证与验收
+- 用户于 2026-12-15 确认 1.0.36 可用并要求推送仓库；这是用户验收记录，不是新增的自动化真机日志。
+- Manager 全量：88 suites / 562 tests，0 failures / errors / skipped。
+- 28 项 Rust 夹具、3 项 Python 驱动及 15 项 socket 契约回归通过。
+- 16 个 KMI/架构模块、双 csuinit、双 csud 已重编；来源、签名、APK 内指纹与 16 KB ELF 对齐核验通过。
+- Android cargo check 通过；全仓 Clippy 仍有 163 errors / 74 warnings，全仓格式检查仍未通过，不标为全绿。
+- 1.0.34 故障候选及 1.0.35 诊断候选已由本版替代。
+- 本次更新主分支和仓库发布文件，不创建标签或 GitHub Release。
+
+### APK 校验
+
+version_code: 1000036
+sha256: 1005064e6b4aace3bafdda6141f102d4b8735bc0ce4ed8ba64f11ea342d47e27
+size: 10814677
+source_fingerprint: 969b9d91da1e895960b02c33f7aded7d9dc57008e03be3c20bb968da582a0650

@@ -5,8 +5,8 @@ import android.net.LocalSocketAddress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.weishu.claudsu.Natives
-import java.io.DataInputStream
-import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 
 /** This client does not launch csud, su, shell commands, or module installation. */
 internal class BuiltinZygiskClient {
@@ -32,35 +32,7 @@ internal class BuiltinZygiskClient {
 
     private suspend fun readBody(request: ByteArray): String? = withContext(Dispatchers.IO) {
         if (localBlocker() != null) return@withContext null
-        try {
-            LocalSocket().use { socket ->
-                try {
-                    socket.connect(
-                        LocalSocketAddress(
-                            BuiltinZygiskProtocol.SOCKET,
-                            LocalSocketAddress.Namespace.ABSTRACT,
-                        )
-                    )
-                } catch (_: IOException) {
-                    return@withContext null
-                }
-                if (socket.peerCredentials.uid != 0) return@withContext null
-                socket.soTimeout = 1500
-                socket.outputStream.write(request)
-                socket.outputStream.flush()
-                val input = DataInputStream(socket.inputStream)
-                val header = ByteArray(BuiltinZygiskProtocol.REPLY_SIZE)
-                input.readFully(header)
-                if (header[0].toInt() != BuiltinZygiskProtocol.STATUS_OK) return@withContext null
-                val length = BuiltinZygiskProtocol.detailLength(header)
-                if (length <= 0) return@withContext null
-                val body = ByteArray(length)
-                input.readFully(body)
-                body.toString(Charsets.UTF_8)
-            }
-        } catch (_: IOException) {
-            null
-        }
+        BuiltinZygiskExchange.readBody(request, ::LocalConnection)
     }
 
     /**
@@ -77,41 +49,34 @@ internal class BuiltinZygiskClient {
 
     private suspend fun exchange(request: ByteArray): BuiltinZygiskResult = withContext(Dispatchers.IO) {
         localBlocker()?.let { return@withContext BuiltinZygiskResult.Blocked(it) }
-        try {
-            LocalSocket().use { socket ->
-                try {
-                    socket.connect(
-                        LocalSocketAddress(
-                            BuiltinZygiskProtocol.SOCKET,
-                            LocalSocketAddress.Namespace.ABSTRACT,
-                        )
-                    )
-                } catch (_: IOException) {
-                    // Nothing bound: userspace is absent or still booting. This is
-                    // distinguishable from a rejected peer, and it is the case the
-                    // missing /data/adb/csud used to produce.
-                    return@withContext BuiltinZygiskResult.Blocked(BuiltinZygiskBlocker.NoService)
-                }
-                // SO_PEERCRED is checked on both ends. A fake listener can't set state.
-                if (socket.peerCredentials.uid != 0) {
-                    return@withContext BuiltinZygiskResult.Blocked(BuiltinZygiskBlocker.RejectedPeer)
-                }
-                socket.soTimeout = 1500
-                socket.outputStream.write(request)
-                socket.outputStream.flush()
-                val reply = ByteArray(BuiltinZygiskProtocol.REPLY_SIZE)
-                DataInputStream(socket.inputStream).readFully(reply)
-                val decoded = BuiltinZygiskProtocol.decode(reply)
-                    ?: return@withContext BuiltinZygiskResult.Blocked(BuiltinZygiskBlocker.RejectedPeer)
-                BuiltinZygiskResult.Answered(decoded)
-            }
-        } catch (_: IOException) {
-            BuiltinZygiskResult.Blocked(BuiltinZygiskBlocker.NoService)
+        BuiltinZygiskExchange.exchange(request, ::LocalConnection)
+    }
+
+    private class LocalConnection : BuiltinZygiskConnection {
+        private val socket = LocalSocket()
+
+        override fun connect() {
+            socket.connect(
+                LocalSocketAddress(
+                    BuiltinZygiskProtocol.SOCKET,
+                    LocalSocketAddress.Namespace.ABSTRACT,
+                )
+            )
         }
+
+        override val peerUid: Int get() = socket.peerCredentials.uid
+        override val inputStream: InputStream get() = socket.inputStream
+        override val outputStream: OutputStream get() = socket.outputStream
+
+        override fun setReadTimeout(timeoutMillis: Int) {
+            socket.soTimeout = timeoutMillis
+        }
+
+        override fun close() = socket.close()
     }
 
     private companion object {
-        /** First kernel version with the built-in engine (`MIN_KERNEL` in csud). */
+        /** Manager-side compatibility threshold, independent of the csud minimum. */
         const val MIN_KERNEL = 32740
     }
 }
