@@ -644,29 +644,78 @@ fn cmdline_of(pid: u32) -> String {
 /// the activity reads the pending request from disk. When the app has been force-stopped
 /// by its owner Android refuses the start as well; the gate then times out and refuses,
 /// which is the same answer as a person saying no.
+/// Start the manager once and say whether it took the request. A start that Android
+/// refuses prints its reason and can still exit 0, so the status alone is not enough;
+/// the reason is kept in the log because a card that never opened must not read like
+/// an owner who stayed silent.
+fn launch_activity(program: &str, args: &[String], id: &str) -> bool {
+    let output = match std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => {
+            log::warn!("could not start {program} for request {id}: {error}");
+            return false;
+        }
+    };
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let detail = format!("{} {}", stdout.trim(), stderr.trim());
+    let detail = detail.trim();
+    let refused = detail.contains("Error type")
+        || detail.contains("Exception occurred")
+        || detail.contains("Error:")
+        || detail.to_ascii_lowercase().contains("unknown option");
+    if output.status.success() && !refused {
+        log::info!("asked the manager to show request {id} through {program}");
+        true
+    } else {
+        log::warn!(
+            "{program} did not take request {id}: {}: {detail}",
+            output.status
+        );
+        false
+    }
+}
+
 fn launch_prompt(id: &str) {
     let component = format!(
         "{}/.ui.consent.ConsentActivity",
         crate::defs::DEFAULT_PACKAGE_NAME
     );
-    let outcome = std::process::Command::new("/system/bin/am")
-        .args([
-            "start",
-            "-n",
-            &component,
-            "--es",
-            "request_id",
-            id,
-            "--activity-single-top",
-            "--activity-exclude-from-recents",
-        ])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status();
-    match outcome {
-        Ok(status) if status.success() => log::info!("asked the manager to show request {id}"),
-        Ok(status) => log::warn!("the manager did not take request {id}: am exited with {status}"),
-        Err(e) => log::warn!("could not start the manager for request {id}: {e}"),
+    // cmd is native; am is the long-standing fallback if cmd refuses. Both get
+    // NEW_TASK | RESET_TASK_IF_NEEDED in -f so the card lands above the manager.
+    let cmd_args = vec![
+        "activity".to_string(),
+        "start-activity".to_string(),
+        "-n".to_string(),
+        component.clone(),
+        "--es".to_string(),
+        "request_id".to_string(),
+        id.to_string(),
+        "--activity-single-top".to_string(),
+        "--activity-exclude-from-recents".to_string(),
+        "-f".to_string(),
+        "0x10200000".to_string(),
+    ];
+    let am_args = vec![
+        "start".to_string(),
+        "-n".to_string(),
+        component,
+        "--es".to_string(),
+        "request_id".to_string(),
+        id.to_string(),
+        "--activity-single-top".to_string(),
+        "--activity-exclude-from-recents".to_string(),
+        "-f".to_string(),
+        "0x10200000".to_string(),
+    ];
+    for (program, args) in [("/system/bin/cmd", cmd_args), ("/system/bin/am", am_args)] {
+        if launch_activity(program, &args, id) {
+            return;
+        }
     }
 }
 

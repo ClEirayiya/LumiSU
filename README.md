@@ -39,24 +39,36 @@ Upstream license, attribution and endpoint references are preserved.
 
 The generated `*.ko`, `libcsud.so` and `csuinit` files are not committed and
 must be built locally. Their directories also contain tracked metadata and
-third-party assets. `releases/` contains the signed `1.0.36-test` APK and matching
-release notes. This build adds the pre-execution script review stack (kernel
+third-party assets. `releases/` contains the signed `1.0.38-test` APK and matching
+release notes. This build adds selectable script-review strategies (kernel
 execution gate, csud broker, manager panels and configurable AI protocols). The
-gate is disabled by default (settings schema 2); legacy enabled configs migrate
-to disabled in memory. Explicit enablement starts a detached broker and waits
-for kernel registration. Opening the security center never starts the broker, and
-broker exit or termination clears the kernel gate and cancels pending requests so
-a dead broker cannot leave a permanent shell/exec denial. While the gate is enabled,
-the kernel also lets an invocation proceed unjudged when the broker is not live or the
-pending queue is full (degraded mode; the manager keeps reporting `broker_online=0`).
-Origin tracking limits degrade coverage without failing native clone/fork/vfork.
-A complete report whose risk is `safe` or `low` is auto-approved without a prompt by
-default (`auto_allow_safe`); incomplete reports and `medium`/`high`/`critical`/`unknown`
-still require explicit consent. The exec guard defers paths whose open fails with
+gate is off by default (settings schema 2, `strategy` = `off`); legacy configs
+without `strategy` derive it from `enabled`/`auto_allow_safe` (`enabled=false` → `off`,
+`enabled=true` with `auto_allow_safe=false` → `strict`, other `enabled=true` → `smart`),
+and legacy configs without schema 2 migrate to `off` in memory. The strategies are
+`off` (no interception, prompt or record), `observe` (record covered executions and
+let them run without prompting; explicit source-deny policies still apply), `smart`
+(auto-approve complete `safe`/`low` reports, prompt for the rest and reuse valid
+temporary grants) and `strict` (prompt every time, no temporary-grant reuse). A
+non-`off` strategy starts a detached broker and waits for kernel registration.
+Opening the security center never starts the broker, and broker exit or termination
+clears the kernel gate and cancels pending requests so a dead broker cannot leave a
+permanent shell/exec denial. While the gate is enabled, the kernel also lets an
+invocation proceed unjudged when the broker is not live or the pending queue is full
+(degraded mode; the manager keeps reporting `broker_online=0`). Origin tracking limits
+degrade coverage without failing native clone/fork/vfork. In the prompting strategies,
+incomplete reports and `medium`/`high`/`critical`/`unknown` still require explicit
+consent. The exec guard defers paths whose open fails with
 `ENOENT`/`ENOTDIR`/`ENAMETOOLONG`/`ELOOP` to the remaining exec hooks and the original
 syscall, so the virtual `sucompat` path `/system/bin/su` (intentionally absent) is no
 longer queued as an unknown script that blocked root apps and Manager. Other open
-failures stay fail-closed.
+failures stay fail-closed. The script-review card and the block-guard consent card
+now launch the Manager with flags the platform accepts (`-f 0x10200000`,
+`NEW_TASK | RESET_TASK_IF_NEEDED`): the old script-review `--activity-new-task` was
+rejected by `Intent.parseCommandArgs` with `Unknown option`, so the card never
+opened and requests hit the 90-second timeout. Both launchers now capture the
+output and exit status of `cmd`/`am`, log a refused start with its reason, and fall
+back to `am start` when `cmd` is unavailable or refuses.
 Device-side end-to-end validation of this fix has not been recorded. Updating the
 repository does not create a GitHub Release.
 
@@ -105,16 +117,16 @@ python3 scripts/verify_lkm_provenance.py --root . --print-hash
 python3 scripts/check_consistency.py
 ```
 
-The `1.0.36-test` build (manager version code 1000036, kernel version code 32746)
-was built from `4327a8449e4e7d8a6fb234c9cfa1a0d3af02d614ef5b71feaea0f93c1d270025`.
-The signed APK is 11,112,465 bytes with SHA-256
-`7ed1fbf02a832e3b5d14482a3ab32f37997b4378f311f690fa6b674b240b4130`.
+The `1.0.38-test` build (manager version code 1000038, kernel version code 32748)
+was built from `be274b73ac9d7ec00f6eaba807d983f5b9f7a70eaa5d285064cd3e6e8d28b23c`.
+The signed APK is 11,120,149 bytes with SHA-256
+`8c3b5d14589fbb38a533a271a5c0351c780a7001b4652c5d10a77718e9fc2951`.
 All 16 KMI/architecture combinations, both csuinit loaders and both native daemon variants were rebuilt.
-Local verification passed 618 manager tests (93 suites), 34 Rust authorization fixtures,
+Local verification passed 620 manager tests (93 suites), 43 Rust authorization fixtures,
 12 analyzer fixtures and 18 block-guard tests. `cargo fmt --all -- --check` and Android
-cargo check passed; full-tree Clippy still reports 149 existing deny-level lints in
+cargo check passed; full-tree Clippy still reports 152 existing deny-level lints in
 untouched code and is not claimed to pass. Target-device installation, kernel loading
-and end-to-end Zygisk/script-gate verification are not yet verified for this fix.
+and end-to-end Zygisk/script-gate verification are not yet verified for this build.
 The earlier `1.0.34-test` candidate remains superseded after its Zygisk failure report.
 Every module records its source hash in `.modinfo` as `claudsu_source_hash`, the daemon reports it
 through `CSU_IOCTL_GET_BUILD_INFO`, and the manager compares the running hash with the
@@ -153,8 +165,8 @@ See `SECURITY.md`.
 ## 中文简介
 
 LumiSU 是基于 KernelSU 的 Android root 管理器：内核模块 + Rust 守护进程 + Kotlin 管理器。
-内核模块、守护进程需本地构建；`releases/` 提供 1.0.36 签名 APK 与对应说明，包含脚本执行前审查（默认关闭，显式开启才启动独立 broker，broker 退出自动解除内核门禁，克隆追踪失败不阻断 fork）、sucompat 虚拟 `/system/bin/su` 不再被当作未知脚本误拦的修复，以及 Zygisk v2.7 socket/启动策略匹配修复。
-本次修复后的真机安装与端到端验收尚未记录；仅推送仓库，不自动创建标签或 GitHub Release。
+内核模块、守护进程需本地构建；`releases/` 提供 1.0.38 签名 APK 与对应说明，包含脚本执行前审查的可选策略（关闭 / 仅记录 / 智能 / 严格，默认关闭，非关闭策略才启动独立 broker，broker 退出自动解除内核门禁，克隆追踪失败不阻断 fork）、策略选择面板与旧配置兼容推导、修复脚本审查与分区写确认弹窗因非法启动参数而永不显示的问题（改用 `-f 0x10200000`、捕获并记录启动失败原因、`am` 回退），以及此前 sucompat 虚拟 `/system/bin/su` 不再被当作未知脚本误拦、Zygisk v2.7 socket/启动策略匹配修复。
+本次构建的真机安装与端到端验收尚未记录；仅推送仓库，不自动创建标签或 GitHub Release。
 内核侧防护由模块注册的 LSM 钩子实现；若目标内核镜像缺少这些钩子，设备仍可启动，
 但对应防护会静默失效。构建前置、源码指纹与签名参数见上文英文部分。
 

@@ -92,31 +92,105 @@ fn content_json(report: &Report) -> Value {
     Value::Array(report.sources.iter().map(|s|json!({"path":s.path,"kind":s.kind,"digest":s.digest,"status":s.status,"bytes":s.bytes,"text":s.text})).collect())
 }
 
-fn show_prompt(id: &str, uid: Option<u32>) {
+/// One start command and the program that runs it, so the launch can be observed
+/// instead of vanishing into a null stdio. The program is started directly: `cmd` is
+/// native, and an intermediate shell would be another execution this gate has to review.
+pub(crate) struct PromptLaunch {
+    pub(crate) program: &'static str,
+    pub(crate) args: Vec<String>,
+}
+
+/// Commands that put the review card on screen, in order.
+///
+/// `start-activity` has no `--activity-new-task` option: it rejects the whole command
+/// with "Unknown option", so the card never opened and every request that needed a
+/// person ran into the timeout. NEW_TASK | RESET_TASK_IF_NEEDED travel in
+/// `-f 0x10200000`. `am` is the long-standing fallback if `cmd` is missing or refuses.
+pub(crate) fn prompt_launches(id: &str, uid: Option<u32>) -> Vec<PromptLaunch> {
     let component = format!(
         "{}/.ui.screen.scriptreview.ScriptReviewActivity",
         crate::defs::DEFAULT_PACKAGE_NAME
     );
     let user = uid.map_or(0, |u| u / 100_000).to_string();
-    // cmd is native. Do not launch an intermediate shell that could recursively ask for review.
-    let _ = Command::new("/system/bin/cmd")
-        .args([
-            "activity",
-            "start-activity",
-            "--user",
-            &user,
-            "-n",
-            &component,
-            "--es",
-            "request_id",
-            id,
-            "--activity-new-task",
-            "--activity-exclude-from-recents",
-        ])
+    let cmd_args = vec![
+        "activity".to_string(),
+        "start-activity".to_string(),
+        "--user".to_string(),
+        user,
+        "-n".to_string(),
+        component.clone(),
+        "--es".to_string(),
+        "request_id".to_string(),
+        id.to_string(),
+        "-f".to_string(),
+        "0x10200000".to_string(),
+    ];
+    let am_args = vec![
+        "start".to_string(),
+        "-n".to_string(),
+        component,
+        "--es".to_string(),
+        "request_id".to_string(),
+        id.to_string(),
+        "--activity-single-top".to_string(),
+        "--activity-exclude-from-recents".to_string(),
+        "-f".to_string(),
+        "0x10200000".to_string(),
+    ];
+    vec![
+        PromptLaunch {
+            program: "/system/bin/cmd",
+            args: cmd_args,
+        },
+        PromptLaunch {
+            program: "/system/bin/am",
+            args: am_args,
+        },
+    ]
+}
+
+/// Start one program and decide from its own answer whether the card got taken. A
+/// refused start prints an error to stdout or stderr and can still exit 0, so both
+/// the status and the text count; the failure is logged here because a manager that
+/// never showed the card must not look like an owner who never answered.
+fn launch_activity(program: &str, args: &[String], id: &str) -> bool {
+    let output = match Command::new(program)
+        .args(args)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn();
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => {
+            log::warn!("could not run {program} to show script review request {id}: {error}");
+            return false;
+        }
+    };
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let detail = format!("{} {}", stdout.trim(), stderr.trim());
+    let detail = detail.trim();
+    let refused = detail.contains("Error type")
+        || detail.contains("Exception occurred")
+        || detail.contains("Error:")
+        || detail.to_ascii_lowercase().contains("unknown option");
+    if output.status.success() && !refused {
+        log::info!("asked the manager to show script review request {id} through {program}");
+        true
+    } else {
+        log::warn!(
+            "{program} did not show script review request {id}: {}: {detail}",
+            output.status
+        );
+        false
+    }
+}
+
+fn show_prompt(id: &str, uid: Option<u32>) {
+    for launch in prompt_launches(id, uid) {
+        if launch_activity(launch.program, &launch.args, id) {
+            return;
+        }
+    }
 }
 
 fn annotate_incomplete(report: &mut Report, reason: String) {
@@ -133,9 +207,31 @@ fn verify_captured_sources(report: &Report) -> Result<(), String> {
     collector::verify_sources(&captured)
 }
 
+/// Strategy decoding for raw settings payloads and direct host tests. The store
+/// always normalizes strategy; an unrecognized value fails closed to strict.
+fn strategy_of(settings: &Value) -> &str {
+    match settings.get("strategy").and_then(Value::as_str) {
+        Some(s @ ("off" | "observe" | "smart" | "strict")) => s,
+        Some(_) => "strict",
+        None => match settings["enabled"].as_bool() {
+            Some(false) => "off",
+            Some(true) if settings["auto_allow_safe"].as_bool() == Some(false) => "strict",
+            Some(true) => "smart",
+            None => "strict",
+        },
+    }
+}
+
+/// Off and observe never deny: off returns immediately, observe records and lets
+/// the call through. Observe still honors explicit per-source deny policies.
+fn bypasses_blocking(settings: &Value) -> bool {
+    matches!(strategy_of(settings), "off" | "observe")
+}
+
 struct ReviewDecision {
     allowed_request: Option<Value>,
     temporary_seconds: Option<u64>,
+    verify_sources: bool,
 }
 
 impl ReviewDecision {
@@ -143,17 +239,33 @@ impl ReviewDecision {
         Self {
             allowed_request: None,
             temporary_seconds: None,
+            verify_sources: true,
         }
     }
     fn approved(request: Value, temporary_seconds: Option<u64>) -> Self {
         Self {
             allowed_request: Some(request),
             temporary_seconds,
+            verify_sources: true,
+        }
+    }
+    /// Used by off/observe: the call runs without a user decision, so sources
+    /// captured for the report are informational and never re-checked at handoff.
+    fn approved_unverified(request: Value) -> Self {
+        Self {
+            allowed_request: Some(request),
+            temporary_seconds: None,
+            verify_sources: false,
         }
     }
 }
 
 fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<ReviewDecision> {
+    let strategy = strategy_of(settings);
+    if strategy == "off" {
+        // The gate is not armed: pass through without publishing or recording.
+        return Ok(ReviewDecision::approved_unverified(request));
+    }
     let uid = request["source"]["uid"].as_u64();
     let digest = request["digest"]
         .as_str()
@@ -165,17 +277,23 @@ fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<
             Some("safe" | "low" | "medium")
         );
     let denied = db.denied_source(uid)?;
-    let remembered = eligible && db.has_grant(uid, &digest)?;
-    // Judge-and-run: clean, complete reports are auto-approved unless the
-    // setting explicitly opts out. Problematic or unjudgeable reports still
-    // prompt for consent.
-    let auto_allow = settings["auto_allow_safe"].as_bool().unwrap_or(true)
+    // Only smart mode reuses temporary grants and auto-approves clean reports.
+    // Strict mode asks for every covered execution, including safe complete ones.
+    let remembered = strategy == "smart" && eligible && db.has_grant(uid, &digest)?;
+    let auto_allow = strategy == "smart"
         && request["report"]["complete"] == true
         && matches!(request["report"]["risk"].as_str(), Some("safe" | "low"));
     let id = db.publish(request, &content_json(report))?;
     if denied {
         db.finish(&id, "deny", "source_policy_denied")?;
         return Ok(ReviewDecision::denied());
+    }
+    if strategy == "observe" {
+        // Record the execution and let the original syscall run; explicit
+        // source-deny policies above still win.
+        let pending = db.request(&id)?;
+        db.finish(&id, "allow", "observe_logged_handoff_unconfirmed")?;
+        return Ok(ReviewDecision::approved_unverified(pending));
     }
     if remembered {
         let pending = db.request(&id)?;
@@ -252,7 +370,9 @@ fn complete_decision(
     };
     // Source verification and identity reads can take time. Expiry is checked last,
     // immediately before handoff, including the fallback without a kernel deadline.
-    verify_captured_sources(report).map_err(anyhow::Error::msg)?;
+    if decision.verify_sources {
+        verify_captured_sources(report).map_err(anyhow::Error::msg)?;
+    }
     ensure!(
         process::request_process_alive(&request),
         "process changed before handoff"
@@ -365,7 +485,9 @@ fn review_kernel(capture: kernel::Captured) -> Result<()> {
         .saturating_duration_since(Instant::now())
         .as_secs();
     if left == 0 {
-        return kernel::answer(capture.id, false);
+        // A deadline that already elapsed cannot be extended; observe/off still
+        // answer allow so a slow analysis never blocks those strategies.
+        return kernel::answer(capture.id, bypasses_blocking(&settings));
     }
     request["expires_at"] = json!(store::now() + left);
     request["kernel"] = capture.kernel_metadata;
@@ -435,14 +557,26 @@ fn run_daemon_loop(db: &Store) -> Result<()> {
                     .name("script-review".into())
                     .spawn(move || {
                         if let Err(error) = review_kernel(capture) {
-                            let _ = kernel::answer(id, false);
-                            log::warn!("script review denied after broker error: {error}");
+                            // Off/observe must never block because the broker failed; other
+                            // strategies keep the fail-closed deny.
+                            let allow = database()
+                                .ok()
+                                .and_then(|db| db.settings().ok())
+                                .is_some_and(|s| bypasses_blocking(&s));
+                            let _ = kernel::answer(id, allow);
+                            if allow {
+                                log::warn!(
+                                    "script review allowed after broker error in observe/off mode: {error}"
+                                );
+                            } else {
+                                log::warn!("script review denied after broker error: {error}");
+                            }
                         }
                         ACTIVE.fetch_sub(1, Ordering::SeqCst);
                     });
                 if started.is_err() {
                     ACTIVE.fetch_sub(1, Ordering::SeqCst);
-                    let _ = kernel::answer(id, false);
+                    let _ = kernel::answer(id, bypasses_blocking(&settings));
                 }
             }
         }
@@ -838,5 +972,87 @@ mod gate_tests {
         );
         assert_eq!(db.grants().unwrap().len(), 1);
         assert!(db.has_grant(Some(10123), &digest).unwrap());
+    }
+    #[test]
+    fn observe_strategy_logs_without_prompting() {
+        let (_dir, db, report, mut request, mut settings) = fixture();
+        settings["strategy"] = json!("observe");
+        request["report"]["risk"] = json!("high");
+        request["report"]["complete"] = json!(false);
+        assert!(submit_fixture(&db, request, &report, &settings).unwrap());
+        assert!(db.pending().unwrap().is_empty());
+        let history = db.history().unwrap();
+        assert_eq!(history[0]["decision"], "allow");
+        assert_eq!(history[0]["outcome"], "observe_logged_handoff_unconfirmed");
+        assert!(db.grants().unwrap().is_empty());
+    }
+    #[test]
+    fn observe_strategy_still_honors_source_deny() {
+        let (_dir, db, report, request, mut settings) = fixture();
+        settings["strategy"] = json!("observe");
+        db.source_policy(10123, "deny").unwrap();
+        assert!(!submit_fixture(&db, request, &report, &settings).unwrap());
+        let history = db.history().unwrap();
+        assert_eq!(history[0]["decision"], "deny");
+        assert_eq!(history[0]["outcome"], "source_policy_denied");
+    }
+    #[test]
+    fn strict_strategy_never_auto_approves_even_safe_reports() {
+        let (_dir, db, report, mut request, mut settings) = fixture();
+        settings["strategy"] = json!("strict");
+        request["report"]["risk"] = json!("safe");
+        request["report"]["complete"] = json!(true);
+        let worker_db = db.clone();
+        let worker =
+            std::thread::spawn(move || submit_fixture(&worker_db, request, &report, &settings));
+        let (id, digest) = waiting_request(&db);
+        assert_eq!(
+            db.history().unwrap().len(),
+            0,
+            "strict must wait for the owner"
+        );
+        db.answer(&id, "allow", &digest, 300, false).unwrap();
+        assert!(worker.join().unwrap().unwrap());
+        assert_eq!(
+            db.history().unwrap()[0]["outcome"],
+            "consent_recorded_handoff_unconfirmed"
+        );
+    }
+    #[test]
+    fn strict_strategy_ignores_temporary_grants() {
+        let (_dir, db, report, request, mut settings) = fixture();
+        settings["strategy"] = json!("strict");
+        let digest = request["digest"].as_str().unwrap().to_owned();
+        db.grant(&request, 60).unwrap();
+        assert!(db.has_grant(Some(10123), &digest).unwrap());
+        let worker_db = db.clone();
+        let worker = std::thread::spawn(move || {
+            submit_fixture(&worker_db, request, &report, &settings).unwrap()
+        });
+        let (id, answer_digest) = waiting_request(&db);
+        assert_eq!(answer_digest, digest);
+        db.answer(&id, "deny", &answer_digest, 300, false).unwrap();
+        assert!(!worker.join().unwrap());
+        assert_eq!(db.history().unwrap()[0]["outcome"], "user_denied");
+    }
+    #[test]
+    fn smart_strategy_still_revalidates_temporary_grants_without_prompting() {
+        let (_dir, db, report, request, mut settings) = fixture();
+        settings["strategy"] = json!("smart");
+        db.grant(&request, 60).unwrap();
+        assert!(submit_fixture(&db, request, &report, &settings).unwrap());
+        assert!(db.pending().unwrap().is_empty());
+        assert_eq!(
+            db.history().unwrap()[0]["outcome"],
+            "temporary_grant_revalidated_handoff_unconfirmed"
+        );
+    }
+    #[test]
+    fn off_strategy_passes_through_without_recording() {
+        let (_dir, db, report, request, mut settings) = fixture();
+        settings["strategy"] = json!("off");
+        assert!(submit_fixture(&db, request, &report, &settings).unwrap());
+        assert!(db.history().unwrap().is_empty());
+        assert!(db.pending().unwrap().is_empty());
     }
 }

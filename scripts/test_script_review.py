@@ -37,6 +37,34 @@ mod integration {
     #[test] fn temporary_grants_match_uid_and_digest(){let (_t,s)=fixture();let r=request("safe",true);s.grant(&r,30).unwrap();assert!(s.has_grant(Some(10123),&"d".repeat(64)).unwrap());assert!(!s.has_grant(Some(10124),&"d".repeat(64)).unwrap());assert!(!s.has_grant(Some(10123),&"e".repeat(64)).unwrap());let id=s.grants().unwrap()[0]["id"].as_str().unwrap().to_owned();s.revoke(&id).unwrap();assert!(s.grants().unwrap().is_empty());}
     #[test] fn corrupt_config_is_not_default_allow(){let (t,s)=fixture();let path=t.path().join("config.json");fs::write(&path,b"{}").unwrap();fs::set_permissions(path,fs::Permissions::from_mode(0o600)).unwrap();assert!(s.settings().is_err());}
     #[test] fn unsafe_directories_are_rejected(){let t=tempfile::tempdir().unwrap();fs::set_permissions(t.path(),fs::Permissions::from_mode(0o777)).unwrap();assert!(Store::open(t.path()).is_err());}
+    #[test] fn prompt_launch_uses_only_supported_flags(){
+        let launches=crate::script_review::prompt_launches("rid",Some(10123));
+        assert_eq!(launches.len(),2);
+        let cmd=&launches[0];
+        assert_eq!(cmd.program,"/system/bin/cmd");
+        assert_eq!(cmd.args[0],"activity");
+        assert_eq!(cmd.args[1],"start-activity");
+        let at=|key:&str| cmd.args.iter().position(|a| a==key).map(|i| cmd.args[i+1].as_str());
+        assert_eq!(at("--user"),Some("0"));
+        assert_eq!(at("-n"),Some("fixture/.ui.screen.scriptreview.ScriptReviewActivity"));
+        assert_eq!(at("--es"),Some("request_id"));
+        assert_eq!(at("-f"),Some("0x10200000"));
+        assert!(cmd.args.iter().any(|a| a=="rid"));
+        assert!(cmd.args.iter().all(|a| !a.contains("new-task")));
+        let am=&launches[1];
+        assert_eq!(am.program,"/system/bin/am");
+        assert_eq!(am.args[0],"start");
+        assert!(am.args.iter().all(|a| !a.contains("new-task")));
+        assert!(am.args.iter().any(|a| a=="0x10200000"));
+    }
+    #[test] fn prompt_launch_user_follows_uid(){
+        let launches=crate::script_review::prompt_launches("x",Some(2010123));
+        let at=launches[0].args.iter().position(|a| a=="--user").unwrap();
+        assert_eq!(launches[0].args[at+1],"20");
+        let launches=crate::script_review::prompt_launches("x",None);
+        let at=launches[0].args.iter().position(|a| a=="--user").unwrap();
+        assert_eq!(launches[0].args[at+1],"0");
+    }
 }
 '''
 

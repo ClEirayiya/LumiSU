@@ -74,6 +74,10 @@ class ScriptReviewRepository(
     }
 
     suspend fun setEnabled(enabled: Boolean) { execute("config", "enabled=" + if (enabled) "1" else "0") }
+    suspend fun setStrategy(strategy: String) {
+        require(strategy in ScriptReviewStrategy.ALL) { "Unknown script review strategy" }
+        execute("config", "strategy=$strategy")
+    }
     suspend fun setDirectConfirm(enabled: Boolean) { execute("config", "direct_confirm=" + if (enabled) "1" else "0") }
     suspend fun setTimeout(seconds: Int) {
         require(seconds in 5..120) { "Review timeout must be 5..120 seconds" }

@@ -88,12 +88,12 @@ class ScriptReviewRenderTest : RenderTestBase(widthDp = 424, heightDp = 2100) {
     @Test fun panelKeepsUnavailableAndInactiveStatesDistinct() {
         var actions = 0
         val state = ScriptReviewPanelState(loading = false, error = "pending: csud unavailable", config = ScriptReviewConfig(
-            enabled = true, directConfirm = true, kernelSupported = true, kernelActive = false,
+            enabled = true, strategy = "smart", directConfirm = true, kernelSupported = true, kernelActive = false,
             kernelDetail = "ioctl unavailable", coverage = listOf("shell payloads"),
             limitations = listOf("Native executable internals are outside this gate")))
         paparazzi.snapshot(name = "script_review_partial_panel") {
             Frame(UiSkin.Classic, ColorMode.LIGHT) {
-                ScriptReviewPanelBody(state, onRefresh = { actions++ }, onEnabled = { actions++ },
+                ScriptReviewPanelBody(state, onRefresh = { actions++ }, onStrategy = { actions++ },
                     onDirectConfirm = { actions++ }, onTimeout = { actions++ }, onOpen = { actions++ },
                     onRevoke = { actions++ }, onPolicy = { _, _ -> actions++ })
             }

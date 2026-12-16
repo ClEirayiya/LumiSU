@@ -85,6 +85,21 @@ class ScriptReviewModelsTest {
         assertEquals("disk unavailable", config.settingsError)
         assertEquals("ioctl refused", config.kernelDetail)
         assertFalse(ScriptReviewJson.config("{}").enabled)
+        assertEquals(ScriptReviewStrategy.OFF, ScriptReviewJson.config("{}").effectiveStrategy)
+    }
+
+    @Test fun strategyIsReadFromTheDaemonAndLegacyConfigsDeriveIt() {
+        val observe = ScriptReviewJson.config("""{"enabled":true,"strategy":"observe"}""")
+        assertTrue(observe.enabled)
+        assertEquals("observe", observe.effectiveStrategy)
+        val strict = ScriptReviewJson.config("""{"enabled":true,"strategy":"strict"}""")
+        assertEquals(ScriptReviewStrategy.STRICT, strict.effectiveStrategy)
+        val legacyOn = ScriptReviewJson.config("""{"enabled":true}""")
+        assertEquals(ScriptReviewStrategy.SMART, legacyOn.effectiveStrategy)
+        val legacyOff = ScriptReviewJson.config("""{"enabled":false}""")
+        assertEquals(ScriptReviewStrategy.OFF, legacyOff.effectiveStrategy)
+        val unknown = ScriptReviewJson.config("""{"enabled":true,"strategy":"sideways"}""")
+        assertEquals(ScriptReviewStrategy.SMART, unknown.effectiveStrategy)
     }
 
     @Test fun malformedRepliesRemainErrorsInsteadOfEmptySuccess() {

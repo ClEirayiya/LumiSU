@@ -28,10 +28,12 @@ import me.weishu.claudsu.data.scriptreview.ScriptReviewGrant
 import me.weishu.claudsu.data.scriptreview.ScriptReviewJson
 import me.weishu.claudsu.data.scriptreview.ScriptReviewRepository
 import me.weishu.claudsu.data.scriptreview.ScriptReviewRequest
+import me.weishu.claudsu.data.scriptreview.ScriptReviewStrategy
 import me.weishu.claudsu.ui.component.material.ExpressiveButton
 import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 import me.weishu.claudsu.ui.component.material.ExpressiveTextField
 import me.weishu.claudsu.ui.screen.scriptreview.ai.ScriptAiSettingsPanel
+import me.weishu.claudsu.ui.workspace.WorkspaceChoice
 import me.weishu.claudsu.ui.workspace.WorkspaceToggle
 import me.weishu.claudsu.ui.workspace.probe
 
@@ -79,7 +81,7 @@ fun ScriptReviewPanel(repository: ScriptReviewRepository = ScriptReviewRepositor
     ScriptReviewPanelBody(
         state = state,
         onRefresh = { act {} },
-        onEnabled = { enabled -> act { repository.setEnabled(enabled) } },
+        onStrategy = { strategy -> act { repository.setStrategy(strategy) } },
         onDirectConfirm = { enabled -> act { repository.setDirectConfirm(enabled) } },
         onTimeout = { seconds -> act { repository.setTimeout(seconds) } },
         onOpen = { id -> context.startActivity(ScriptReviewActivity.intent(context, id)) },
@@ -95,7 +97,7 @@ fun ScriptReviewPanel(repository: ScriptReviewRepository = ScriptReviewRepositor
 fun ScriptReviewPanelBody(
     state: ScriptReviewPanelState,
     onRefresh: () -> Unit,
-    onEnabled: (Boolean) -> Unit,
+    onStrategy: (String) -> Unit,
     onDirectConfirm: (Boolean) -> Unit,
     onTimeout: (Int) -> Unit,
     onOpen: (String) -> Unit,
@@ -122,12 +124,14 @@ fun ScriptReviewPanelBody(
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.then(probe("review.error"))) }
         config?.settingsError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (config != null) {
-            WorkspaceToggle(stringResource(R.string.script_review_enabled), stringResource(R.string.script_review_enabled_description),
-                checked = config.enabled, enabled = enabled, onChange = onEnabled)
+            WorkspaceChoice(stringResource(R.string.script_review_strategy), stringResource(strategySummary(config.effectiveStrategy)),
+                choices = ScriptReviewStrategy.ALL.map { stringResource(strategyLabel(it)) },
+                selected = ScriptReviewStrategy.ALL.indexOf(config.effectiveStrategy).coerceAtLeast(0),
+                enabled = enabled, onSelect = { onStrategy(ScriptReviewStrategy.ALL[it]) })
             WorkspaceToggle(stringResource(R.string.script_review_direct), stringResource(R.string.script_review_direct_description),
                 checked = config.directConfirm, enabled = enabled, onChange = onDirectConfirm)
         } else {
-            ReviewField(stringResource(R.string.script_review_enabled), unknown)
+            ReviewField(stringResource(R.string.script_review_strategy), unknown)
             ReviewField(stringResource(R.string.script_review_direct), unknown)
         }
         ReviewField(stringResource(R.string.script_review_kernel), if (config == null) unknown else
@@ -199,4 +203,18 @@ fun ScriptReviewPanelBody(
         if (showAi) aiSettings()
         HorizontalDivider()
     }
+}
+
+private fun strategyLabel(strategy: String): Int = when (strategy) {
+    ScriptReviewStrategy.OBSERVE -> R.string.script_review_strategy_observe
+    ScriptReviewStrategy.SMART -> R.string.script_review_strategy_smart
+    ScriptReviewStrategy.STRICT -> R.string.script_review_strategy_strict
+    else -> R.string.script_review_strategy_off
+}
+
+private fun strategySummary(strategy: String): Int = when (strategy) {
+    ScriptReviewStrategy.OBSERVE -> R.string.script_review_strategy_observe_description
+    ScriptReviewStrategy.SMART -> R.string.script_review_strategy_smart_description
+    ScriptReviewStrategy.STRICT -> R.string.script_review_strategy_strict_description
+    else -> R.string.script_review_strategy_off_description
 }

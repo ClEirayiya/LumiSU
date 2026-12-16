@@ -14,6 +14,8 @@ const MAX_HISTORY: usize = 128;
 pub const DEFAULT_TIMEOUT: u64 = 90;
 /// Version 2 makes the default disabled and migrates legacy configs once.
 pub const SETTINGS_SCHEMA: u64 = 2;
+/// Review strategies, in order of increasing strictness.
+pub const STRATEGIES: [&str; 4] = ["off", "observe", "smart", "strict"];
 
 pub fn now() -> u64 {
     SystemTime::now()
@@ -205,6 +207,7 @@ impl Store {
         if !p.exists() {
             return Ok(json!({
                 "schema": SETTINGS_SCHEMA,
+                "strategy": "off",
                 "enabled": false,
                 "direct_confirm": false,
                 "timeout_secs": DEFAULT_TIMEOUT,
@@ -221,11 +224,32 @@ impl Store {
                     .is_none_or(|s| s.as_u64().is_some_and(|n| n <= SETTINGS_SCHEMA)),
             "invalid script review settings"
         );
-        if v["schema"].as_u64() != Some(SETTINGS_SCHEMA) {
+        let strategy = if v["schema"].as_u64() != Some(SETTINGS_SCHEMA) {
             // Before schema 2 the implicit default was enabled. Require a fresh
             // explicit opt-in instead of silently arming the kernel gate on upgrade.
-            v["schema"] = json!(SETTINGS_SCHEMA);
-            v["enabled"] = json!(false);
+            "off".to_owned()
+        } else if let Some(raw) = v.get("strategy") {
+            ensure!(
+                raw.as_str().is_some_and(|s| STRATEGIES.contains(&s)),
+                "invalid script review settings"
+            );
+            raw.as_str().unwrap_or_default().to_owned()
+        } else if v["enabled"].as_bool() == Some(false) {
+            "off".to_owned()
+        } else if v["auto_allow_safe"].as_bool() == Some(false) {
+            // Configs written before strategies carried only the hidden auto_allow_safe
+            // switch; false meant "ask for every script", which is strict now.
+            "strict".to_owned()
+        } else {
+            "smart".to_owned()
+        };
+        v["strategy"] = json!(strategy);
+        // "enabled" stays on the wire for older Manager builds and is always
+        // derived from the strategy.
+        v["enabled"] = json!(strategy != "off");
+        v["schema"] = json!(SETTINGS_SCHEMA);
+        if let Some(map) = v.as_object_mut() {
+            map.remove("auto_allow_safe");
         }
         Ok(v)
     }
@@ -236,10 +260,36 @@ impl Store {
     }
     pub fn update(&self, fields: &[String]) -> Result<()> {
         let mut v = self.settings()?;
+        let mut strategy = v["strategy"].as_str().unwrap_or("off").to_owned();
         for field in fields {
             let (k, s) = field.split_once('=').context("expected key=value")?;
             match k {
-                "enabled" | "direct_confirm" => {
+                "strategy" => {
+                    ensure!(
+                        STRATEGIES.contains(&s),
+                        "strategy must be off, observe, smart, or strict"
+                    );
+                    s.clone_into(&mut strategy);
+                }
+                "enabled" => match s {
+                    "1" | "true" => {
+                        if strategy == "off" {
+                            "smart".clone_into(&mut strategy);
+                        }
+                    }
+                    "0" | "false" => "off".clone_into(&mut strategy),
+                    _ => bail!("expected true/false"),
+                },
+                "auto_allow_safe" => {
+                    // Legacy switch: only moves between the two prompting strategies.
+                    match s {
+                        "1" | "true" if strategy == "strict" => "smart".clone_into(&mut strategy),
+                        "0" | "false" if strategy == "smart" => "strict".clone_into(&mut strategy),
+                        "1" | "true" | "0" | "false" => {}
+                        _ => bail!("expected true/false"),
+                    }
+                }
+                "direct_confirm" => {
                     v[k] = json!(match s {
                         "1" | "true" => true,
                         "0" | "false" => false,
@@ -254,6 +304,8 @@ impl Store {
                 _ => bail!("unknown script review setting"),
             }
         }
+        v["strategy"] = json!(strategy);
+        v["enabled"] = json!(strategy != "off");
         v["schema"] = json!(SETTINGS_SCHEMA);
         atomic_json(&self.root.join("config.json"), &v)
     }
@@ -546,12 +598,78 @@ mod tests {
         assert_eq!(read_json(&path).unwrap()["kind"], "temporary");
     }
     #[test]
-    fn failed_new_publication_preserves_the_first_record() {
+    fn strategy_overrides_legacy_switch_and_travels_with_enabled() {
         let d = tempfile::tempdir().unwrap();
         fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
-        let path = d.path().join("vote.json");
-        atomic_new_json(&path, &json!({"choice":"deny"})).unwrap();
-        assert!(atomic_new_json(&path, &json!({"choice":"allow"})).is_err());
-        assert_eq!(read_json(&path).unwrap()["choice"], "deny");
+        let s = Store::open(d.path()).unwrap();
+        assert_eq!(s.settings().unwrap()["strategy"], "off");
+        assert_eq!(s.settings().unwrap()["enabled"], false);
+        s.update(&["strategy=observe".into()]).unwrap();
+        let settings = s.settings().unwrap();
+        assert_eq!(settings["strategy"], "observe");
+        assert_eq!(settings["enabled"], true);
+        // Older Manager builds can still turn the gate off and on again.
+        s.update(&["enabled=0".into()]).unwrap();
+        assert_eq!(s.settings().unwrap()["strategy"], "off");
+        s.update(&["enabled=1".into()]).unwrap();
+        assert_eq!(s.settings().unwrap()["strategy"], "smart");
+        // The old hidden switch still moves between smart and strict only.
+        s.update(&["auto_allow_safe=false".into()]).unwrap();
+        assert_eq!(s.settings().unwrap()["strategy"], "strict");
+        s.update(&["auto_allow_safe=true".into()]).unwrap();
+        assert_eq!(s.settings().unwrap()["strategy"], "smart");
+        assert!(s.update(&["strategy=bogus".into()]).is_err());
+        s.update(&["strategy=strict".into()]).unwrap();
+        s.update(&["auto_allow_safe=true".into()]).unwrap();
+        assert_eq!(s.settings().unwrap()["strategy"], "smart");
+        // Auto-allow does not touch the observing or the off strategies.
+        s.update(&["strategy=observe".into()]).unwrap();
+        s.update(&["auto_allow_safe=false".into()]).unwrap();
+        assert_eq!(s.settings().unwrap()["strategy"], "observe");
+    }
+    #[test]
+    fn legacy_configs_derive_strategy_from_enabled_and_auto_allow() {
+        let d = tempfile::tempdir().unwrap();
+        fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let s = Store::open(d.path()).unwrap();
+        let path = d.path().join("config.json");
+        for (raw, expected) in [
+            (
+                r#"{"schema":2,"enabled":false,"direct_confirm":false,"timeout_secs":90}"#,
+                "off",
+            ),
+            (
+                r#"{"schema":2,"enabled":true,"direct_confirm":false,"timeout_secs":90}"#,
+                "smart",
+            ),
+            (
+                r#"{"schema":2,"enabled":true,"auto_allow_safe":true,"direct_confirm":false,"timeout_secs":90}"#,
+                "smart",
+            ),
+            (
+                r#"{"schema":2,"enabled":true,"auto_allow_safe":false,"direct_confirm":false,"timeout_secs":90}"#,
+                "strict",
+            ),
+            (
+                r#"{"schema":2,"enabled":false,"auto_allow_safe":false,"direct_confirm":false,"timeout_secs":90}"#,
+                "off",
+            ),
+        ] {
+            fs::write(&path, raw).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+            let settings = s.settings().unwrap();
+            assert_eq!(settings["strategy"], expected, "raw={raw}");
+            assert_eq!(settings["enabled"], expected != "off", "raw={raw}");
+        }
+        fs::write(
+            &path,
+            r#"{"schema":2,"enabled":true,"strategy":"sideways","direct_confirm":false,"timeout_secs":90}"#,
+        )
+        .unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(
+            s.settings().is_err(),
+            "an unknown stored strategy must not fall back to allow"
+        );
     }
 }

@@ -17,6 +17,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 @Serializable
 data class ScriptReviewConfig(
     val enabled: Boolean = false,
+    val strategy: String = "",
     @SerialName("direct_confirm") val directConfirm: Boolean = false,
     @SerialName("timeout_secs") val timeoutSeconds: Int = 90,
     @SerialName("kernel_supported") val kernelSupported: Boolean = false,
@@ -26,7 +27,20 @@ data class ScriptReviewConfig(
     @SerialName("source_policies") val sourcePolicies: List<ScriptReviewSourcePolicy> = emptyList(),
     @SerialName("settings_error") val settingsError: String? = null,
     @SerialName("kernel_detail") val kernelDetail: String = "",
-)
+) {
+    val effectiveStrategy: String
+        get() = strategy.takeIf { it in ScriptReviewStrategy.ALL }
+            ?: if (enabled) ScriptReviewStrategy.SMART else ScriptReviewStrategy.OFF
+}
+
+/** Off and observe never block; smart auto-allows complete safe/low reports; strict asks every time. */
+object ScriptReviewStrategy {
+    const val OFF = "off"
+    const val OBSERVE = "observe"
+    const val SMART = "smart"
+    const val STRICT = "strict"
+    val ALL = listOf(OFF, OBSERVE, SMART, STRICT)
+}
 
 @Serializable
 data class ScriptReviewSourcePolicy(val uid: Int = -1, val policy: String = "ask")

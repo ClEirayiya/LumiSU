@@ -80,6 +80,22 @@ class ScriptReviewRepositoryTest {
         assertEquals(2, calls.size)
     }
 
+    @Test fun strategySelectionUsesTheExplicitConfigCommandAndRejectsUnknownValues() {
+        val calls = mutableListOf<List<String>>()
+        val repo = ScriptReviewRepository { args -> calls += args; ScriptReviewCommandResult(true, "{}") }
+        runBlocking {
+            repo.setStrategy(ScriptReviewStrategy.OFF)
+            repo.setStrategy(ScriptReviewStrategy.OBSERVE)
+            repo.setStrategy(ScriptReviewStrategy.SMART)
+            repo.setStrategy(ScriptReviewStrategy.STRICT)
+        }
+        assertEquals(listOf(
+            listOf("config", "strategy=off"), listOf("config", "strategy=observe"),
+            listOf("config", "strategy=smart"), listOf("config", "strategy=strict")), calls)
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { repo.setStrategy("allow-all") } }
+        assertEquals(4, calls.size)
+    }
+
     @Test fun invalidPoliciesTimeoutsAndFailuresAreNotSilent() {
         val repo = ScriptReviewRepository { ScriptReviewCommandResult(false, "", "daemon refused") }
         assertThrows(IOException::class.java) { runBlocking { repo.pending() } }
