@@ -57,11 +57,7 @@ fun ScriptReviewPanel(repository: ScriptReviewRepository = ScriptReviewRepositor
         suspend fun <T> fetch(label: String, block: suspend () -> T): T? = try { block() }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { errors += "$label: ${error.message ?: error.javaClass.simpleName}"; null }
-        var config = fetch("config") { repository.config() }
-        if (config?.enabled == true && config.kernelSupported && !config.kernelActive) {
-            // The requested setting is already explicit; reconcile it with a lost/new broker.
-            config = fetch("broker") { repository.ensureDaemon() }
-        }
+        val config = fetch("config") { repository.config() }
         val pending = fetch("pending") { repository.pending() }
         val history = fetch("history") { repository.history() }
         val grants = fetch("grants") { repository.grants() }

@@ -12,6 +12,8 @@ use serde_json::{Value, json};
 const MAX_RECORD: usize = 2 * 1024 * 1024;
 const MAX_HISTORY: usize = 128;
 pub const DEFAULT_TIMEOUT: u64 = 90;
+/// Version 2 makes the default disabled and migrates legacy configs once.
+pub const SETTINGS_SCHEMA: u64 = 2;
 
 pub fn now() -> u64 {
     SystemTime::now()
@@ -201,19 +203,30 @@ impl Store {
     pub fn settings(&self) -> Result<Value> {
         let p = self.root.join("config.json");
         if !p.exists() {
-            return Ok(
-                json!({"enabled":true,"direct_confirm":false,"timeout_secs":DEFAULT_TIMEOUT}),
-            );
+            return Ok(json!({
+                "schema": SETTINGS_SCHEMA,
+                "enabled": false,
+                "direct_confirm": false,
+                "timeout_secs": DEFAULT_TIMEOUT,
+            }));
         }
-        let v = read_json(&p)?;
+        let mut v = read_json(&p)?;
         ensure!(
             v["enabled"].is_boolean()
                 && v["direct_confirm"].is_boolean()
                 && v["timeout_secs"]
                     .as_u64()
-                    .is_some_and(|n| (5..=120).contains(&n)),
+                    .is_some_and(|n| (5..=120).contains(&n))
+                && v.get("schema")
+                    .is_none_or(|s| s.as_u64().is_some_and(|n| n <= SETTINGS_SCHEMA)),
             "invalid script review settings"
         );
+        if v["schema"].as_u64() != Some(SETTINGS_SCHEMA) {
+            // Before schema 2 the implicit default was enabled. Require a fresh
+            // explicit opt-in instead of silently arming the kernel gate on upgrade.
+            v["schema"] = json!(SETTINGS_SCHEMA);
+            v["enabled"] = json!(false);
+        }
         Ok(v)
     }
     pub fn config(&self) -> Result<Value> {
@@ -241,6 +254,7 @@ impl Store {
                 _ => bail!("unknown script review setting"),
             }
         }
+        v["schema"] = json!(SETTINGS_SCHEMA);
         atomic_json(&self.root.join("config.json"), &v)
     }
     pub fn publish(&self, mut request: Value, content: &Value) -> Result<String> {
@@ -456,10 +470,35 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let s = Store::open(d.path()).unwrap();
-        assert_eq!(s.settings().unwrap()["direct_confirm"], false);
+        let defaults = s.settings().unwrap();
+        assert_eq!(defaults["direct_confirm"], false);
+        assert_eq!(defaults["enabled"], false);
+        assert_eq!(defaults["schema"], SETTINGS_SCHEMA);
         s.update(&["direct_confirm=true".into()]).unwrap();
         assert_eq!(s.settings().unwrap()["direct_confirm"], true);
+        assert_eq!(s.settings().unwrap()["enabled"], false);
         assert!(s.update(&["timeout_secs=0".into()]).is_err());
+    }
+    #[test]
+    fn legacy_enabled_config_requires_opt_in() {
+        let d = tempfile::tempdir().unwrap();
+        fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let s = Store::open(d.path()).unwrap();
+        let path = d.path().join("config.json");
+        fs::write(
+            &path,
+            br#"{"enabled":true,"direct_confirm":true,"timeout_secs":45}"#,
+        )
+        .unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        let migrated = s.settings().unwrap();
+        assert_eq!(migrated["enabled"], false);
+        assert_eq!(migrated["direct_confirm"], true);
+        assert_eq!(migrated["timeout_secs"], 45);
+        assert_eq!(migrated["schema"], SETTINGS_SCHEMA);
+        s.update(&["enabled=1".into()]).unwrap();
+        assert_eq!(s.settings().unwrap()["enabled"], true);
+        assert_eq!(s.settings().unwrap()["schema"], SETTINGS_SCHEMA);
     }
     #[test]
     fn symlink_records_are_rejected() {

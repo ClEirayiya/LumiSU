@@ -93,8 +93,10 @@ csud script-review check 'getprop ro.product.model'
 - Static analysis assumes standard command semantics unless explicit environment/alias or unknown executable information makes it incomplete. It does not simulate all external programs, network replies, devices or conditional runtime states.
 - A process already orphaned before origin tracking was enabled may have no recoverable source evidence. Such coverage must not be claimed retroactively.
 - Revalidating argv, source files and identity is not an immutable execution snapshot. Runtime changes, inherited environment and dependency races remain limits.
-- Enabling or refreshing a supported but inactive gate explicitly reconciles the saved setting with the broker. Startup waits for actual kernel registration and reports a bounded startup error; a requested toggle is not presented as an active gate.
-- The dedicated broker keeps its main polling thread alive. Main-thread exit or a non-leader exec that replaces its leader marks the broker offline and denies pending requests; surviving secondary threads alone do not preserve registration.
+- The gate is disabled by default (settings schema 2). Legacy configs without schema 2 are migrated in memory to disabled and require a fresh explicit opt-in; opening the security center or diagnostics never starts or arms the broker.
+- Enabling a supported gate explicitly spawns a detached broker (double-fork into the init process group and cgroup, not bound to the Manager root shell or init boot child), waits for actual kernel registration and reports a bounded startup error; a requested toggle is not presented as an active gate.
+- The dedicated broker keeps its main polling thread alive. Main-thread exit, a non-leader exec that replaces its leader, or broker termination marks it offline, cancels pending requests and clears the kernel enabled state, so a dead broker cannot leave a permanent fail-closed shell/exec gate. Surviving secondary threads alone do not preserve registration.
+- Origin tracking/capacity exhaustion degrades provenance coverage but never fails a native clone/fork/vfork; only an actual supported script exec through a live enabled gate blocks.
 - Root can intentionally disable the feature, edit policy, or replace the monitor. This mechanism does not contain unrestricted root code.
 - Candidate source/test success alone does not prove target-device boot, kernel hook coverage, UI launch permission or end-to-end interception. Those require matching-device validation.
 

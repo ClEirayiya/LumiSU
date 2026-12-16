@@ -208,7 +208,7 @@ int csu_script_guard_prepare_grant(u32 source_uid, struct csu_script_origin **re
     int error;
 
     *reserved = NULL;
-    if (!READ_ONCE(script_tracking_ready))
+    if (!READ_ONCE(script_enabled) || !READ_ONCE(script_tracking_ready))
         return 0;
     spin_lock_irqsave(&script_origin_lock, irq);
     existing = script_origin_find(current);
@@ -248,8 +248,8 @@ void csu_script_guard_commit_grant(struct csu_script_origin *reserved)
         return;
     spin_lock_irqsave(&script_origin_lock, irq);
     if (hlist_unhashed(&reserved->node)) {
-        discard = !script_tracking_ready || script_stopping ||
-                  script_origin_find(reserved->task) != NULL;
+        discard = !READ_ONCE(script_enabled) || !script_tracking_ready ||
+                  script_stopping || script_origin_find(reserved->task) != NULL;
         if (discard)
             script_origin_count--;
         else
@@ -325,6 +325,8 @@ static void script_task_fork(void *unused, struct task_struct *parent, struct ta
     bool inherited;
 
     (void)unused;
+    if (!READ_ONCE(script_enabled))
+        return;
     if (!(child->flags & PF_KTHREAD) && script_source(parent, &uid, &inherited)) {
         spin_lock_irqsave(&script_origin_lock, irq);
         source = script_origin_find(parent);
@@ -384,6 +386,8 @@ static void script_task_exit(void *unused, struct task_struct *task)
     script_origin_dispose(origin);
     spin_lock_irqsave(&script_lock, irq);
     if (script_broker == task_pid(task)) {
+        /* A dead broker must not leave a permanent fail-closed exec gate behind. */
+        WRITE_ONCE(script_enabled, false);
         script_broker_dead = true;
         script_cancel_locked();
     }
@@ -392,41 +396,45 @@ static void script_task_exit(void *unused, struct task_struct *task)
 
 long csu_script_guard_clone(int orig_nr, const struct pt_regs *regs)
 {
-    struct csu_script_origin *source, *parent_reserved = NULL, *child_reserved;
+    struct csu_script_origin *source, *parent_reserved = NULL, *child_reserved = NULL;
     unsigned long irq;
     u32 uid;
     bool inherited;
     long ret;
 
-    if (!READ_ONCE(script_tracking_ready) || (current->flags & PF_KTHREAD) ||
+    if (!READ_ONCE(script_enabled) || !READ_ONCE(script_tracking_ready) ||
+        (current->flags & PF_KTHREAD) ||
         !script_source(current, &uid, &inherited))
         return csu_syscall_table[orig_nr](regs);
     if (!try_module_get(THIS_MODULE))
-        return -ESHUTDOWN;
+        return csu_syscall_table[orig_nr](regs);
     ret = csu_script_guard_prepare_grant(uid, &parent_reserved);
-    if (ret)
-        goto out;
+    if (ret) {
+        /* Capacity/tracking limits are observability limits, not clone failures. */
+        WRITE_ONCE(script_origin_degraded, true);
+        goto run;
+    }
     csu_script_guard_commit_grant(parent_reserved);
     child_reserved = script_origin_reserve(NULL, uid, true, GFP_KERNEL);
     if (IS_ERR(child_reserved)) {
-        ret = PTR_ERR(child_reserved);
-        goto out;
+        child_reserved = NULL;
+        WRITE_ONCE(script_origin_degraded, true);
+        goto run;
     }
     spin_lock_irqsave(&script_origin_lock, irq);
     source = script_origin_find(current);
-    if (!source || source->fork_reserved || !script_tracking_ready) {
-        ret = -ESHUTDOWN;
-    } else {
+    if (source && !source->fork_reserved &&
+        READ_ONCE(script_tracking_ready) && READ_ONCE(script_enabled)) {
         source->fork_reserved = child_reserved;
         child_reserved = NULL;
-        ret = 0;
+    } else {
+        WRITE_ONCE(script_origin_degraded, true);
     }
     spin_unlock_irqrestore(&script_origin_lock, irq);
     if (child_reserved)
         script_origin_release_reserved(child_reserved);
-    if (ret)
-        goto out;
 
+run:
     /* No lock is held across clone/vfork. The child may exec and exit before
      * vfork returns: only the parent's unconsumed reservation is reclaimed. */
     ret = csu_syscall_table[orig_nr](regs);
@@ -437,7 +445,6 @@ long csu_script_guard_clone(int orig_nr, const struct pt_regs *regs)
         source->fork_reserved = NULL;
     spin_unlock_irqrestore(&script_origin_lock, irq);
     script_origin_release_reserved(child_reserved);
-out:
     module_put(THIS_MODULE);
     return ret;
 }

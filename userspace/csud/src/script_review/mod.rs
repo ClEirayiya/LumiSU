@@ -381,11 +381,26 @@ pub fn run_daemon() -> Result<()> {
         "script review broker already active"
     );
     db.sweep()?;
+    // Do not inherit the lifetime of the spawning init boot-completed child or
+    // the Manager root shell: both can tear down their process group/cgroup.
+    #[cfg(target_os = "android")]
+    crate::utils::daemonize_with(true, || Ok::<(), anyhow::Error>(()))?;
+    let result = run_daemon_loop(&db);
+    if let Err(error) = &result {
+        // Best effort on kernels without the broker-exit tracepoint disarm.
+        let _ = kernel::configure(false, store::DEFAULT_TIMEOUT);
+        log::warn!("script review broker stopped: {error:#}");
+    }
+    drop(lock);
+    result
+}
+
+fn run_daemon_loop(db: &Store) -> Result<()> {
     let mut applied = None;
     loop {
         let settings = db.settings()?;
         let desired = (
-            settings["enabled"].as_bool().unwrap_or(true),
+            settings["enabled"].as_bool().unwrap_or(false),
             settings["timeout_secs"]
                 .as_u64()
                 .unwrap_or(store::DEFAULT_TIMEOUT),
@@ -419,7 +434,6 @@ pub fn run_daemon() -> Result<()> {
         std::thread::sleep(Duration::from_millis(100));
     }
 }
-
 fn broker_start_error(log: &Path, fallback: &str) -> anyhow::Error {
     let mut bytes = Vec::new();
     if let Ok(file) = fs::File::open(log) {
@@ -464,22 +478,27 @@ pub fn ensure_daemon() -> Result<()> {
         .stdout(Stdio::null())
         .stderr(Stdio::from(log))
         .spawn()?;
+    let mut exited_ok = false;
     for _ in 0..50 {
         if kernel::status().is_ok_and(|s| s.broker_online != 0) {
             return Ok(());
         }
-        if child.try_wait()?.is_some() {
-            return Err(broker_start_error(
-                &log_path,
-                "daemon exited before kernel registration",
-            ));
+        if !exited_ok && let Some(status) = child.try_wait()? {
+            if !status.success() {
+                let reason = format!("daemon exited before kernel registration: {status}");
+                return Err(broker_start_error(&log_path, &reason));
+            }
+            // A detached daemon's intermediate parent exits 0 after spawning it.
+            exited_ok = true;
         }
         std::thread::sleep(Duration::from_millis(100));
     }
     if kernel::status().is_ok_and(|s| s.broker_online != 0) {
         return Ok(());
     }
-    let _ = child.kill();
+    if !exited_ok {
+        let _ = child.kill();
+    }
     let _ = child.wait();
     Err(broker_start_error(
         &log_path,
