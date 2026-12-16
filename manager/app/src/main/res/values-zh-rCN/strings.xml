@@ -414,13 +414,13 @@
     <string name="settings_ui_mode_flclash">FlClash</string>
     <string name="block_guard_forget">清除本次开机的允许</string>
     <string name="block_guard_mode_block">全部拒绝</string>
-    <string name="block_guard_title">写入分区</string>
+    <string name="block_guard_title">分区读写</string>
     <string name="block_guard_mode_off">关闭</string>
-    <string name="block_guard_install_summary">拦住所有写分区的 dd，执行前先问你。管理器自己走同一道门。</string>
-    <string name="block_guard_mode">发生写入时</string>
+    <string name="block_guard_install_summary">拦住所有读写分区的命令，执行前先问你。管理器自己走同一道门。</string>
+    <string name="block_guard_mode">访问分区时</string>
     <string name="block_guard_mode_ask">询问</string>
     <string name="block_guard_mode_ask_summary">卡片会写清分区、范围与数据源，并等 90 秒的回答。</string>
-    <string name="block_guard_mode_block_summary">不弹卡、也没有同意的入口：任何写块设备的操作都失败，包括本应用自己的。</string>
+    <string name="block_guard_mode_block_summary">不弹卡、也没有同意的入口：任何读写块设备的操作都失败，包括本应用自己的。</string>
     <string name="block_guard_mode_off_summary">完全不管。只在你随时能重新刷机的设备上这么做。</string>
     <string name="block_guard_mode_summary">询问会弹出卡片；全部拒绝从不执行；终止会连进程一起结束并隔离程序；关闭则完全放行。</string>
     <string name="block_guard_mode_kill">终止并隔离</string>
@@ -439,7 +439,7 @@
     <string name="ws_collapse">收起</string>
     <string name="ws_partition_mismatch">有 %1$d 个分区在本应用上次写入后发生了变化</string>
     <string name="ws_partition_mismatch_action">安全中心</string>
-    <string name="block_guard_scope">范围：写块设备、加载内核模块、重启与关机命令。</string>
+    <string name="block_guard_scope">范围：读写块设备、加载内核模块、重启与关机命令。</string>
 
 
     <string name="security_mode_label">模式</string>
@@ -496,10 +496,10 @@
 
     <string name="block_guard_apply">应用</string>
     <string name="block_guard_timeout_title">一次请求最多等多久</string>
-    <string name="block_guard_timeout_summary">卡片会一直停着，直到这么多秒过去，然后这次写入被拒绝。最短五秒，最长一小时。</string>
+    <string name="block_guard_timeout_summary">卡片会一直停着，直到这么多秒过去，然后这次访问被拒绝。最短五秒，最长一小时。</string>
     <string name="block_guard_timeout_seconds">秒</string>
     <string name="block_guard_timeout_kill">超时即终止</string>
-    <string name="block_guard_timeout_kill_summary">时间到的时候，除了拒绝写入，还把发起的进程一起停掉。关闭则只拒绝写入，进程继续活着。</string>
+    <string name="block_guard_timeout_kill_summary">时间到的时候，除了拒绝访问，还把发起的进程一起停掉。关闭则只拒绝访问，进程继续活着。</string>
     <string name="block_guard_zero_title">大量写入 0 字节</string>
     <string name="block_guard_zero_summary">把分区灌满 0 的程序不是在刷镜像。内核按分区统计窗口内的全零写入，超过额度就拒绝。填 0 表示不检查。</string>
     <string name="block_guard_zero_budget">字节</string>

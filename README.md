@@ -39,26 +39,34 @@ Upstream license, attribution and endpoint references are preserved.
 
 The generated `*.ko`, `libcsud.so` and `csuinit` files are not committed and
 must be built locally. Their directories also contain tracked metadata and
-third-party assets. `releases/` contains the signed `1.0.38-test` APK and matching
-release notes. This build adds selectable script-review strategies (kernel
-execution gate, csud broker, manager panels and configurable AI protocols). The
-gate is off by default (settings schema 2, `strategy` = `off`); legacy configs
-without `strategy` derive it from `enabled`/`auto_allow_safe` (`enabled=false` → `off`,
-`enabled=true` with `auto_allow_safe=false` → `strict`, other `enabled=true` → `smart`),
-and legacy configs without schema 2 migrate to `off` in memory. The strategies are
-`off` (no interception, prompt or record), `observe` (record covered executions and
-let them run without prompting; explicit source-deny policies still apply), `smart`
-(auto-approve complete `safe`/`low` reports, prompt for the rest and reuse valid
-temporary grants) and `strict` (prompt every time, no temporary-grant reuse). A
-non-`off` strategy starts a detached broker and waits for kernel registration.
+third-party assets. `releases/` contains the signed `1.0.39-test` APK and matching
+release notes. This build adds a runtime behavior guard for commands started through
+`su`, so partition protection no longer depends on script review. The `su` child
+installs a seccomp user-notification filter just before `exec`; every block-device
+open (read or write), destructive block ioctl, module load/unload and restart syscall
+stops in the kernel and is decided by the `su` supervisor. The card and the tiers are
+the same partition guard as before, now with an explicit read/write operation. When
+seccomp user notification is unavailable (old kernel or non-root caller), the guard
+falls back to classifying the command line only.
+Script review keeps its selectable strategies (kernel execution gate, csud broker,
+manager panels and configurable AI protocols). The gate is off by default (settings
+schema 2, `strategy` = `off`); legacy configs without `strategy` derive it from
+`enabled`/`auto_allow_safe` (`enabled=false` → `off`, `enabled=true` with
+`auto_allow_safe=false` → `strict`, other `enabled=true` → `smart`), and legacy
+configs without schema 2 migrate to `off` in memory. The strategies are `off` (no
+recording or prompt), `observe` (record covered executions and let them run without
+prompting; explicit source-deny policies still apply), `smart` (record and let every
+script run; partition behavior is handled by the runtime guard) and `strict` (prompt
+for every covered execution, no temporary-grant reuse). A non-`off` strategy starts a
+detached broker and waits for kernel registration.
 Opening the security center never starts the broker, and broker exit or termination
 clears the kernel gate and cancels pending requests so a dead broker cannot leave a
 permanent shell/exec denial. While the gate is enabled, the kernel also lets an
 invocation proceed unjudged when the broker is not live or the pending queue is full
 (degraded mode; the manager keeps reporting `broker_online=0`). Origin tracking limits
-degrade coverage without failing native clone/fork/vfork. In the prompting strategies,
-incomplete reports and `medium`/`high`/`critical`/`unknown` still require explicit
-consent. The exec guard defers paths whose open fails with
+degrade coverage without failing native clone/fork/vfork. Strict still requires explicit consent for every
+covered execution; `smart` and `observe` never block a script. The exec guard defers
+paths whose open fails with
 `ENOENT`/`ENOTDIR`/`ENAMETOOLONG`/`ELOOP` to the remaining exec hooks and the original
 syscall, so the virtual `sucompat` path `/system/bin/su` (intentionally absent) is no
 longer queued as an unknown script that blocked root apps and Manager. Other open

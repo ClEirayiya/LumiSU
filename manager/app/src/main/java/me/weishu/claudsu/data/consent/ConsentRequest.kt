@@ -1,7 +1,7 @@
 package me.weishu.claudsu.data.consent
 
 /**
- * One command that wants to write a partition, as `csud block-guard pending` prints it.
+ * One command that wants to read or write a partition, as `csud block-guard pending` prints it.
  *
  * The daemon owns the decision; this is only the shape the card is drawn from. Fields
  * the guard could not work out are empty rather than guessed — the card says "unknown"
@@ -21,9 +21,14 @@ data class ConsentRequest(
     val scope: String,
     val uid: Int,
     val timeoutSeconds: Int,
+    /** read or write. Older daemons did not send this key; those cards were all writes. */
+    val operation: String = "write",
 ) {
     /** A fatal partition also needs its name typed out before it can be allowed. */
-    val fatal: Boolean get() = tier == "T0"
+    val fatal: Boolean get() = tier == "T0" && !readOnly
+
+    /** A read is asked about, but it is not a fatal write and needs no typed name. */
+    val readOnly: Boolean get() = operation == "read"
 
     /** What the card calls the target. */
     val target: String get() = sequenceOf(partition, device).firstOrNull { it.isNotBlank() && it != "?" }.orEmpty()
@@ -62,6 +67,7 @@ data class ConsentRequest(
                     scope = fields["scope"].orEmpty(),
                     uid = fields["uid"]?.toIntOrNull() ?: 0,
                     timeoutSeconds = fields["timeout"]?.toIntOrNull() ?: 90,
+                    operation = fields["operation"]?.takeIf { it == "read" } ?: "write",
                 )
                 fields = mutableMapOf()
             }

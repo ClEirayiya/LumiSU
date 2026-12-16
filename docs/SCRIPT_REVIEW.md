@@ -20,8 +20,42 @@ This feature reviews recognized native `execve`/`execveat` script entries before
 5. `collector.rs` reads regular files within the requesting process root/mount view, with byte/file/depth limits and inode/hash revalidation. No script is executed during analysis.
 6. `analysis.rs` parses shell words, quoting, assignments, redirects and supported control/call forms. It reasons about command arguments and targets, not words inside comments or quoted output. Dynamic or unsupported behavior is incomplete.
 7. `store.rs` publishes private nonce requests and atomic one-shot answers, with UID/content/argument digest-scoped, expiring grants and redacted history.
-8. `mod.rs` applies the configured strategy to each request: `off` (no interception, no prompt, no record), `observe` (records the request and lets it run without prompting, while explicit `deny` source policies still block), `smart` (auto-approves a complete report whose risk is `safe` or `low`, and reuses temporary grants), or `strict` (every covered request waits for explicit approval; temporary grants are not reused). It rechecks captured source files before a gated allow, then sends a request-specific allow. A cold manager is opened with an ID only. Full request contents are never placed in the launch intent.
+8. `mod.rs` applies the configured strategy to each request: `off` (no record and no prompt), `observe` (records the request and lets it run without prompting, while explicit `deny` source policies still block), `smart` (records every covered request and lets it run; partition behavior is decided by the runtime behavior guard), or `strict` (every covered request waits for explicit approval; temporary grants are not reused). `smart` and `observe` never block a script. `strict` rechecks captured source files before a gated allow, then sends a request-specific allow. A cold manager is opened with an ID only. Full request contents are never placed in the launch intent.
 9. The manager presents a dynamic report and explicit allow/deny controls. AI has no execution or authorization callback.
+
+## Runtime behavior guard
+
+The partition guard is separate from script review. It is active for a command
+started through `su` when all of these hold: the caller is root, the block-guard
+mode is not `off`, and the kernel supports `SECCOMP_RET_USER_NOTIF` (probed with
+`SECCOMP_GET_ACTION_AVAIL`). Before `exec`, the child installs a seccomp filter
+that sends these calls to the parent `su` process instead of executing them:
+
+- `openat`/`openat2` (and legacy `open`/`creat` on x86_64) when the resolved target
+  is a block device. The operation is `read` for `O_RDONLY` without `O_TRUNC`, and
+  `write` otherwise; `O_PATH` is skipped.
+- `ioctl` for `BLKDISCARD`, `BLKSECDISCARD`, `BLKZEROOUT`, `BLKFLSBUF`, `BLKRRPART`
+  and `BLKPG` when the descriptor is a block device.
+- `init_module`, `finit_module`, `delete_module`, `reboot`, `kexec_load` and
+  `kexec_file_load`.
+
+The parent resolves the path through `/proc/<pid>/root` (and the caller's cwd or
+dirfd for relative paths), applies the existing tier and impact model, and calls
+the same consent card. Allow continues the syscall; deny returns `EPERM`; terminate
+kills the process tree and exits. The filter and supervisor are inherited by every
+child in the script, so `sh /path/x.sh` and a loop over
+`/dev/block/by-name/*` are judged by what they actually open, not by their text.
+
+If notification is unavailable, or the architecture is not `aarch64`/`x86_64`,
+the fallback classifies the command line only and can miss paths built at runtime,
+variables, loops and script contents. The guard covers only processes started
+through `su`; a program that already holds root without that path is outside it
+(the kernel LSM guard still refuses block-device writes, but not reads). A second
+thread can rewrite an `openat` path between the supervisor's read and the kernel's
+use; the notification and path resolution narrow, but do not close, that TOCTOU
+window. `io_uring` open operations and descriptors already open before the filter
+was installed are not covered. These limits are shown as coverage notes in the
+manager.
 
 ## Supported source and lifetime rules
 
@@ -38,7 +72,7 @@ The report separates observed targets/effects from uncertainty. Risk labels are 
 Every request contains source evidence, program/argv, working directory, creation/expiry, content digest, source identities, findings, targets, affected scopes, reasons and limitations. Unknown information stays unknown.
 
 - `allow`: applies to that request only; it never creates a whitelist.
-- Strategies: `off` returns without publishing a request, prompting or writing history. `observe` records the request as `observe_logged_handoff_unconfirmed` and lets it run without a prompt; explicit source-deny policies still apply. `smart` auto-approves a complete report with risk `safe` or `low` and records `risk_auto_approved_handoff_unconfirmed`; it also reuses a still-valid temporary grant as `temporary_grant_revalidated_handoff_unconfirmed`. `strict` asks for every covered execution and ignores temporary grants. Explicit `deny` source policies apply to every strategy that records a request. In the prompting strategies, incomplete reports and `medium`/`high`/`critical`/`unknown` require explicit consent; `medium` may additionally be given a temporary grant.
+- Strategies: `off` returns without publishing a request, prompting or writing history. `observe` records the request as `observe_logged_handoff_unconfirmed` and lets it run without a prompt. `smart` records the request as `smart_logged_handoff_unconfirmed` and lets it run without a prompt. In both, explicit source-deny policies still apply. `strict` asks for every covered execution and ignores temporary grants. Explicit `deny` source policies apply to every strategy that records a request. The runtime behavior guard, not the script strategy, decides whether a partition read or write waits for the owner.
 - `deny`: blocks that invocation. Closing the UI or missing its deadline is not approval.
 - `temporary`: explicit opt-in for complete non-high-risk reports only; binds UID, program/arguments/working directory and source digests, for at most one hour. It is revocable.
 - Source policies are `ask` or `deny`, never an implicit permanent allow. There is no hidden permanent whitelist.

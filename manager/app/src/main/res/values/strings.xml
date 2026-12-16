@@ -423,13 +423,13 @@
     <string name="settings_ui_mode_coui" translatable="false">COUI</string>
     <string name="block_guard_forget">Forget the approvals from this boot</string>
     <string name="block_guard_mode_block">Refuse everything</string>
-    <string name="block_guard_title">Block-device writes</string>
+    <string name="block_guard_title">Block-device access</string>
     <string name="block_guard_mode_off">Off</string>
-    <string name="block_guard_install_summary">Stops every dd that writes a partition and asks you before it runs. The manager is stopped by the same gate.</string>
-    <string name="block_guard_mode">When a write is attempted</string>
+    <string name="block_guard_install_summary">Stops every command that reads or writes a partition and asks you before it runs. The manager is stopped by the same gate.</string>
+    <string name="block_guard_mode">When a partition is opened</string>
     <string name="block_guard_mode_ask">Ask</string>
     <string name="block_guard_mode_ask_summary">The card names the partition, the range and the source, and waits 90 seconds for an answer.</string>
-    <string name="block_guard_mode_block_summary">No card and no way to say yes: every write to a block device fails, including the ones this app would make.</string>
+    <string name="block_guard_mode_block_summary">No card and no way to say yes: every read or write of a block device fails, including the ones this app would make.</string>
     <string name="block_guard_mode_off_summary">Nothing is intercepted. Only use this on a device you can re-flash.</string>
     <string name="block_guard_mode_summary">Ask shows the card. Refuse never runs the command. Terminate also kills the processes and quarantines the program. Off stands aside.</string>
     <string name="block_guard_mode_kill">Terminate</string>
@@ -448,7 +448,7 @@
     <string name="ws_collapse">Collapse</string>
     <string name="ws_partition_mismatch">%1$d partition(s) changed since this app last wrote them</string>
     <string name="ws_partition_mismatch_action">Security center</string>
-    <string name="block_guard_scope">Covers block-device writes, kernel module loads, and restart or power-off commands.</string>
+    <string name="block_guard_scope">Covers reads and writes of block devices, kernel module loads, and restart or power-off commands.</string>
     <string name="security_mode_label">Mode</string>
     <string name="security_mode_observe">Observe</string>
     <string name="security_mode_enforce">Enforce</string>
@@ -503,10 +503,10 @@
 
     <string name="block_guard_apply">Apply</string>
     <string name="block_guard_timeout_title">How long a request may wait</string>
-    <string name="block_guard_timeout_summary">The card stays until this many seconds pass, then the write is refused. Five seconds is the floor and one hour the ceiling.</string>
+    <string name="block_guard_timeout_summary">The card stays until this many seconds pass, then the request is refused. Five seconds is the floor and one hour the ceiling.</string>
     <string name="block_guard_timeout_seconds">Seconds</string>
     <string name="block_guard_timeout_kill">Kill on timeout</string>
-    <string name="block_guard_timeout_kill_summary">When the time runs out, stop the process that asked as well as refusing the write. Off means a refused write and a live process.</string>
+    <string name="block_guard_timeout_kill_summary">When the time runs out, stop the process that asked as well as refusing the access. Off means a refused access and a live process.</string>
     <string name="block_guard_zero_title">Too much zero data</string>
     <string name="block_guard_zero_summary">A program that fills a partition with zeroes is not flashing an image. The kernel counts zero-filled writes per partition inside the window and refuses the ones over the budget. 0 turns the check off.</string>
     <string name="block_guard_zero_budget">Bytes</string>

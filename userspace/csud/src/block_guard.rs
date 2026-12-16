@@ -59,6 +59,11 @@ impl fmt::Display for Tier {
 pub enum Impact {
     WholePartition,
     Range,
+    /// A block device opened for reading by a running program.
+    PartitionRead,
+    /// A block device opened for writing by a running program. The range is not known
+    /// until the program writes, so the card names the access rather than a size.
+    WriteAccess,
     PartitionTable,
     Filesystem,
     /// A reboot, a power-off or anything that asks the kernel to stop the phone.
@@ -74,6 +79,8 @@ impl Impact {
         match self {
             Impact::WholePartition => "overwrites the whole partition",
             Impact::Range => "overwrites part of the partition",
+            Impact::PartitionRead => "reads the contents of the partition",
+            Impact::WriteAccess => "opens the partition for writing",
             Impact::PartitionTable => "rewrites the partition table",
             Impact::Filesystem => "rewrites the filesystem metadata",
             Impact::SystemPower => "restarts or powers off the device",
@@ -113,11 +120,17 @@ impl Verdict {
             .or(self.device.as_deref())
             .unwrap_or("?");
         format!(
-            "{}|{}|{}",
+            "{}|{}|{}{}",
             name,
             self.offset.unwrap_or(0),
-            self.length.unwrap_or(0)
+            self.length.unwrap_or(0),
+            if self.is_read() { "|read" } else { "" }
         )
+    }
+
+    /// A read is a separate approval from a write to the same partition.
+    pub fn is_read(&self) -> bool {
+        self.impact == Impact::PartitionRead
     }
 }
 
@@ -571,6 +584,37 @@ pub fn direct_write(device: &str, length: u64, command: &str) -> Verdict {
         reason: "csud opens the partition and writes it directly".to_string(),
     }
 }
+/// A verdict built from what a running program just asked the kernel for.
+///
+/// Unlike the command-line classifier this is not a guess: the syscall was made, the
+/// descriptor or path was resolved, and the target was confirmed to be a block device.
+/// What the runtime call cannot know (range, image) stays None.
+pub fn runtime_event(
+    command: String,
+    impact: Impact,
+    device: Option<&str>,
+    source: Option<String>,
+    reason: String,
+) -> Verdict {
+    let partition = device.and_then(partition_of);
+    let tier = match device {
+        Some(device) => tier_of(device, partition.as_deref()),
+        None => Tier::Fatal,
+    };
+    Verdict {
+        tier,
+        command,
+        device: device.map(str::to_string),
+        partition,
+        offset: None,
+        length: None,
+        source,
+        impact,
+        indirect: None,
+        reason,
+    }
+}
+
 pub fn partition_of(device: &str) -> Option<String> {
     let path = device.trim_end_matches('/');
     for marker in ["by-name/", "by-partlabel/"] {

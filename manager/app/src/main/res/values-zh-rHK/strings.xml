@@ -327,13 +327,13 @@
     <string name="settings_ui_mode_flclash">FlClash</string>
     <string name="block_guard_forget">清除本次開機的允許</string>
     <string name="block_guard_mode_block">全部拒絕</string>
-    <string name="block_guard_title">寫入分區</string>
+    <string name="block_guard_title">分區讀寫</string>
     <string name="block_guard_mode_off">關閉</string>
-    <string name="block_guard_install_summary">攔住所有寫分區的 dd，執行前先問你。管理器自己走同一道門。</string>
-    <string name="block_guard_mode">發生寫入時</string>
+    <string name="block_guard_install_summary">攔住所有讀寫分區的指令，執行前先問你。管理器自己走同一道門。</string>
+    <string name="block_guard_mode">存取分區時</string>
     <string name="block_guard_mode_ask">詢問</string>
     <string name="block_guard_mode_ask_summary">卡片會寫清分區、範圍與資料來源，並等 90 秒的回答。</string>
-    <string name="block_guard_mode_block_summary">不彈卡、也沒有同意的入口：任何寫塊裝置的操作都失敗，包括本應用自己的。</string>
+    <string name="block_guard_mode_block_summary">不彈卡、也沒有同意的入口：任何讀寫塊裝置的操作都失敗，包括本應用自己的。</string>
     <string name="block_guard_mode_off_summary">完全不管。只在你隨時能重新刷機的裝置上這麼做。</string>
     <string name="block_guard_mode_summary">詢問會彈出卡片；全部拒絕從不執行；終止會連進程一起結束並隔離程式；關閉則完全放行。</string>
     <string name="ws_stale_kernel">該內核使用了已經廢棄的功能。請更新內核！</string>
@@ -354,7 +354,7 @@
     <string name="ws_collapse">收起</string>
     <string name="ws_partition_mismatch">有 %1$d 個分區在本應用上次寫入後發生了變化</string>
     <string name="ws_partition_mismatch_action">安全中心</string>
-    <string name="block_guard_scope">範圍：寫入區塊裝置、載入核心模組、重啟與關機命令。</string>
+    <string name="block_guard_scope">範圍：讀寫區塊裝置、載入核心模組、重啟與關機指令。</string>
 
 
     <string name="security_mode_label">模式</string>

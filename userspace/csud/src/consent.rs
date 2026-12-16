@@ -289,8 +289,13 @@ impl Answer {
 /// is what a terminal, a log or a hand-written answer sees.
 pub fn card(verdict: &Verdict) -> String {
     let mut out = String::new();
+    let verb = if verdict.is_read() {
+        "reading"
+    } else {
+        "writing"
+    };
     out.push_str(&format!(
-        "writing {} ({}), {}\n",
+        "{verb} {} ({}), {}\n",
         verdict
             .partition
             .as_deref()
@@ -309,7 +314,11 @@ pub fn card(verdict: &Verdict) -> String {
         }
         (Some(offset), None) => out.push_str(&format!("  range:   offset {offset}, rest of it\n")),
         (None, Some(length)) => out.push_str(&format!("  range:   first {length} bytes\n")),
-        (None, None) => out.push_str("  range:   whole partition\n"),
+        (None, None) => out.push_str(if verdict.impact == Impact::WholePartition {
+            "  range:   whole partition\n"
+        } else {
+            "  range:   not stated\n"
+        }),
     }
     if let Some(source) = verdict.source.as_deref() {
         out.push_str(&format!("  source:  {source}\n"));
@@ -386,9 +395,10 @@ fn kill_and_exit(verdict: &Verdict, reason: &str, targets: &[String]) -> ! {
     {
         use std::io::Write as _;
         let mut err = std::io::stderr();
+        let nothing = if verdict.is_read() { "read" } else { "written" };
         let _ = writeln!(
             err,
-            "refused: {reason}. Nothing was written.\n  {}\n{}",
+            "refused: {reason}. Nothing was {nothing}.\n  {}\n{}",
             notes.join("\n  "),
             card(verdict)
         );
@@ -432,34 +442,44 @@ pub fn require(verdict: &Verdict) -> Result<()> {
             return Ok(());
         }
         Mode::Block => {
+            let nothing = if verdict.is_read() {
+                "Nothing was read."
+            } else {
+                "Nothing was written."
+            };
             anyhow::bail!(
-                "refused: every write to a block device is blocked by policy. Nothing was written.\n{}",
+                "refused: block-device access is blocked by policy. {nothing}\n{}",
                 card(verdict)
             );
         }
         Mode::Terminate => kill_and_exit(
             verdict,
-            "this write was stopped and the processes behind it were terminated",
+            "this access was stopped and the processes behind it were terminated",
             &[],
         ),
         Mode::Ask => {}
     }
 
     // More than one different target inside a minute is a script walking the disk, not a
-    // person flashing one image.
-    let (targets, names) = note_target(verdict);
-    if targets >= 2 {
-        log::warn!("{targets} different targets within {BULK_WINDOW}s: treating this as a batch");
-        kill_and_exit(
-            verdict,
-            "this is a batch write across several partitions",
-            &names,
-        );
+    // person flashing one image. Reads are exempt: inspecting several partitions is
+    // ordinary diagnosis and must not look like a batch write.
+    if !verdict.is_read() {
+        let (targets, names) = note_target(verdict);
+        if targets >= 2 {
+            log::warn!(
+                "{targets} different targets within {BULK_WINDOW}s: treating this as a batch"
+            );
+            kill_and_exit(
+                verdict,
+                "this is a batch write across several partitions",
+                &names,
+            );
+        }
     }
 
     if approved_in_session(verdict) {
         log::info!(
-            "block write to {} already approved for this session",
+            "block access to {} already approved for this session",
             verdict.partition.as_deref().unwrap_or("?")
         );
         return Ok(());
@@ -475,9 +495,11 @@ pub fn require(verdict: &Verdict) -> Result<()> {
     let _ = fs::remove_file(&answer);
 
     if let Err(e) = write_request(&request, verdict) {
+        let action = if verdict.is_read() { "reads" } else { "writes" };
+        let nothing = if verdict.is_read() { "read" } else { "written" };
         anyhow::bail!(
-            "refused: this command writes {} and the approval request could not be \
-             recorded ({e:#}). Nothing was written.\n{}",
+            "refused: this command {action} {} and the approval request could not be \
+             recorded ({e:#}). Nothing was {nothing}.\n{}",
             verdict.partition.as_deref().unwrap_or("a block device"),
             card(verdict)
         );
@@ -489,7 +511,8 @@ pub fn require(verdict: &Verdict) -> Result<()> {
     launch_prompt(&id);
 
     log::warn!(
-        "waiting for approval to write {} ({})",
+        "waiting for approval to {} {} ({})",
+        if verdict.is_read() { "read" } else { "write" },
         verdict.partition.as_deref().unwrap_or("?"),
         verdict.tier.label()
     );
@@ -518,8 +541,9 @@ pub fn require(verdict: &Verdict) -> Result<()> {
                 );
             }
             anyhow::bail!(
-                "refused: {what} while the write to {} was waiting for approval. Nothing was written.\n{}",
+                "refused: {what} while the access to {} was waiting for approval. Nothing was {}.\n{}",
                 verdict.partition.as_deref().unwrap_or("a block device"),
+                if verdict.is_read() { "read" } else { "written" },
                 card(verdict)
             );
         }
@@ -552,8 +576,14 @@ pub fn require(verdict: &Verdict) -> Result<()> {
                 );
             }
             anyhow::bail!(
-                "refused: writing {} needs your approval. Nothing was written.\n{}",
+                "refused: {} {} needs your approval. Nothing was {}.\n{}",
+                if verdict.is_read() {
+                    "reading"
+                } else {
+                    "writing"
+                },
                 verdict.partition.as_deref().unwrap_or("a block device"),
+                if verdict.is_read() { "read" } else { "written" },
                 card(verdict)
             )
         }
@@ -870,6 +900,10 @@ fn write_request(path: &Path, verdict: &Verdict) -> Result<()> {
         verdict.source.as_deref().unwrap_or("")
     ));
     body.push_str(&format!("impact={}\n", verdict.impact.describe()));
+    body.push_str(&format!(
+        "operation={}\n",
+        if verdict.is_read() { "read" } else { "write" }
+    ));
     body.push_str(&format!("reason={}\n", one_line(&verdict.reason)));
     body.push_str(&format!("scope={}\n", verdict.scope_key()));
     body.push_str(&format!("uid={}\n", unsafe { libc::getuid() }));

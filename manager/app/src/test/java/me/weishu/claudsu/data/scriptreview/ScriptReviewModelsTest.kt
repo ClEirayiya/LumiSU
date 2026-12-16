@@ -135,4 +135,16 @@ class ScriptReviewModelsTest {
         val offsetOnly = ConsentRequest.parse("request=1\noffset=4096\n").single()
         assertEquals("offset 4096, length unknown", offsetOnly.range)
     }
+
+    @Test fun partitionAccessCardCarriesReadAndWriteOperations() {
+        val write = ConsentRequest.parse("request=1\ntier=T0\ndevice=?\n").single()
+        assertEquals("write", write.operation)
+        assertEquals(false, write.readOnly)
+        assertEquals(true, write.fatal)
+        val read = ConsentRequest.parse("request=2\ntier=T0\noperation=read\ndevice=/dev/block/by-name/init_boot_a\npartition=init_boot_a\n").single()
+        assertEquals("read", read.operation)
+        assertEquals(true, read.readOnly)
+        assertEquals(false, read.fatal)
+        assertEquals("init_boot_a", read.target)
+    }
 }

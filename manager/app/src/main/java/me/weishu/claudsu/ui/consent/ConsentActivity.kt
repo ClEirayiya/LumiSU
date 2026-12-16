@@ -50,7 +50,7 @@ import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 import me.weishu.claudsu.ui.component.material.ExpressiveButton
 
 /**
- * The confirmation card for one pending partition write.
+ * The confirmation card for one pending partition access: a read or a write.
  *
  * It deliberately does not decide anything on its own: the command is already blocked
  * in `csud`, and this screen only writes the answer down. Closing it without answering
@@ -161,7 +161,7 @@ private fun ConsentCard(request: ConsentRequest, directConfirm: Boolean, busy: B
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = stringResource(R.string.consent_title),
+            text = stringResource(if (request.readOnly) R.string.consent_title_read else R.string.consent_title),
             style = MaterialTheme.typography.headlineSmall,
             color = tierColor(request.tier),
         )
@@ -187,7 +187,10 @@ private fun ConsentCard(request: ConsentRequest, directConfirm: Boolean, busy: B
         Field(stringResource(R.string.consent_reason), request.reason.ifBlank { unknown })
 
         Text(
-            text = stringResource(R.string.consent_timeout, request.timeoutSeconds),
+            text = stringResource(
+                if (request.readOnly) R.string.consent_timeout_read else R.string.consent_timeout,
+                request.timeoutSeconds,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

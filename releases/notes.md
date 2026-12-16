@@ -1,4 +1,25 @@
-## LumiSU 1.0.38-test（2026-12-17 修复脚本审查与分区写确认弹窗不显示）
+## LumiSU 1.0.39-test（2026-12-17 分区保护与脚本审查解耦，改为运行时行为守卫）
+
+管理器版本代码 1000039，内核版本代码 32749。同版本号就地更新，替换本目录 APK。
+
+- 修复「关闭脚本审查会连分区保护一起失效」：1.0.36 起 `su.rs` 用 `script_review::before_su_exec` 替换了原有的 `block_guard::inspect` + `consent::require`，脚本审查关闭后 `su` 路径上的分区检查不再执行。1.0.39 在 `su.rs` 恢复一条独立的分区保护路径，脚本审查策略不再决定分区保护是否工作。
+- 新增运行时行为守卫（`userspace/csud/src/behavior_guard.rs`）：`su` 子进程在 `exec` 前安装 seccomp user-notification 滤镜，由父进程 `su` 监督。拦截脚本及其子进程对块设备的 `openat`/`openat2`（读与写分别成卡）、破坏性块设备 `ioctl`（BLKDISCARD/BLKSECDISCARD/BLKZEROOUT/BLKFLSBUF/BLKRRPART/BLKPG）、模块加载/卸载与 `reboot`/`kexec`。不再按脚本文本猜测，因此 `sh x.sh`、变量、循环里的分区路径也会在实际打开时被拦下。
+- 分区确认卡新增读/写语义：`operation=read|write`、读操作不要求输入目标名、读多个分区不触发批量终止；同时保留写分区的原有严格规则。`consent.xml` 新增读卡标题/超时/通知（英文、简中、繁中）。
+- 脚本审查策略语义调整：`smart` 只记录并放行脚本，不再因静态分析风险弹窗或阻止脚本；分区行为交给运行时守卫。`observe` 仍记录放行，`strict` 仍逐次确认。这样智能模式不再误拦正常脚本。
+- 界面与文案：脚本审查面板的策略说明、分区保护标题/范围/超时文案改为「读写」与「运行时行为」；`ConsentRequest` 增加 `operation`（缺省 `write`，兼容旧守护）与 `readOnly`，读操作不按 T0 强制输入目标名。
+- 验证：Manager 93 suites / 621 tests / 0 failures（`--rerun`，2026-12-16T21:02:10Z 的 XML）；宿主 `test_script_review.py` 43 passed、`test_script_analysis.py` 12 groups OK；Android `cargo ndk check` exit 0；`cargo fmt --all --check` exit 0；WSL root 运行时矩阵（探针同意桩）覆盖读、写、相对路径、`by-name` 链接、`BLKFLSBUF`/`BLKRRPART`、模块加载、`kexec_load`，allow 放行与 deny EPERM 均实测。全crate clippy 仍为既有 178 条 deny lint（本轮新增文件中的 pedantic 风格项未单独清零）。
+- 重建：16 个 KMI 模块（aarch64/x86_64 各 8）、双架构 `csuinit` 与 `libcsud.so` 全部带新指纹并 16 KB 对齐；provenance `aarch64=8, x86_64=8`。
+- 未验证：真机 GU8LQCD6C6MNCURO 未在线。安装 1.0.39、替换匹配 KMI 的内核模块、在真实 `su` 脚本中触发读/写分区卡片与拒绝的端到端流程尚未实测；旧内核无 seccomp user notification 时只走命令行回退，覆盖范围变小。
+
+### APK 校验
+
+- 文件：`LumiSU_1.0.39-test_1000039-release.apk`
+- size: 11127293
+- sha256: fdf46ef7fd859640ee4cdb71198f1dd2f2898b7d053fffbf70f8f537f3cb6b73
+- source_fingerprint: 6802ae9033cbbc3cd8a47c687c2a2671f60afab6ca568f23ffa87882852807cc
+- 签名：APK Signature Scheme v2，证书 SHA-256 `edb08b5206b57dc665e8221078b2a93ae3941634a7c8b5580e9b66e158754e49`
+
+## LumiSU 1.0.38-test（已被 1.0.39 取代：脚本审查弹窗修复）
 
 管理器版本代码 1000038，内核版本代码 32748。
 

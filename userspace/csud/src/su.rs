@@ -333,7 +333,7 @@ pub fn root_shell() -> Result<()> {
     // WARNING!!! This cause some root shell hang forever!
     // command = command.process_group(0);
 
-    command.args(args).arg0(arg0);
+    command.args(args.clone()).arg0(arg0);
     umask(0o22);
     utils::switch_cgroups();
 
@@ -354,6 +354,13 @@ pub fn root_shell() -> Result<()> {
     if let Some(context) = selinux_context.as_deref() {
         set_selinux_context(context).with_context(|| format!("setcontext {context}"))?;
     }
+    // The runtime guard owns block-device access, module loads and restarts made by
+    // this shell and its children. It hands the child's exit code back; when it is not
+    // active the command line fallback still asks before an obvious write.
+    if let Some(code) = crate::behavior_guard::supervise(&mut command)? {
+        std::process::exit(code);
+    }
+    crate::behavior_guard::static_fallback(executable, &args)?;
     Err(command.exec().into())
 }
 

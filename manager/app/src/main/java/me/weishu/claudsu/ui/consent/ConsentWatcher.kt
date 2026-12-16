@@ -74,7 +74,9 @@ object ConsentWatcher {
             ConsentActivity.intent(context, request.id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val title = context.getString(R.string.consent_notification_title)
+        val title = context.getString(
+            if (request.readOnly) R.string.consent_notification_title_read else R.string.consent_notification_title,
+        )
         val text = context.getString(
             R.string.consent_notification_text,
             request.tier,

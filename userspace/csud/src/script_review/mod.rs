@@ -222,10 +222,10 @@ fn strategy_of(settings: &Value) -> &str {
     }
 }
 
-/// Off and observe never deny: off returns immediately, observe records and lets
-/// the call through. Observe still honors explicit per-source deny policies.
+/// Off, observe and smart never deny: off returns immediately, observe and smart
+/// record and let the call through. Explicit per-source deny policies still win.
 fn bypasses_blocking(settings: &Value) -> bool {
-    matches!(strategy_of(settings), "off" | "observe")
+    matches!(strategy_of(settings), "off" | "observe" | "smart")
 }
 
 struct ReviewDecision {
@@ -271,51 +271,26 @@ fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<
         .as_str()
         .context("missing review digest")?
         .to_owned();
-    let eligible = request["report"]["complete"] == true
-        && matches!(
-            request["report"]["risk"].as_str(),
-            Some("safe" | "low" | "medium")
-        );
     let denied = db.denied_source(uid)?;
-    // Only smart mode reuses temporary grants and auto-approves clean reports.
-    // Strict mode asks for every covered execution, including safe complete ones.
-    let remembered = strategy == "smart" && eligible && db.has_grant(uid, &digest)?;
-    let auto_allow = strategy == "smart"
-        && request["report"]["complete"] == true
-        && matches!(request["report"]["risk"].as_str(), Some("safe" | "low"));
     let id = db.publish(request, &content_json(report))?;
     if denied {
         db.finish(&id, "deny", "source_policy_denied")?;
         return Ok(ReviewDecision::denied());
     }
-    if strategy == "observe" {
-        // Record the execution and let the original syscall run; explicit
-        // source-deny policies above still win.
+    // Off, observe and smart never stop a script from starting: the script-level
+    // classification is advisory, and the runtime behaviour guard is what asks or
+    // refuses the actual partition access, module load or restart. Strict is the one
+    // strategy that pauses a script before its first instruction; it does not reuse
+    // temporary grants either.
+    if matches!(strategy, "observe" | "smart") {
         let pending = db.request(&id)?;
-        db.finish(&id, "allow", "observe_logged_handoff_unconfirmed")?;
+        let outcome = if strategy == "observe" {
+            "observe_logged_handoff_unconfirmed"
+        } else {
+            "smart_logged_handoff_unconfirmed"
+        };
+        db.finish(&id, "allow", outcome)?;
         return Ok(ReviewDecision::approved_unverified(pending));
-    }
-    if remembered {
-        let pending = db.request(&id)?;
-        if verify_captured_sources(report).is_err() {
-            db.finish(&id, "deny", "sources_changed")?;
-            return Ok(ReviewDecision::denied());
-        }
-        db.finish(
-            &id,
-            "allow",
-            "temporary_grant_revalidated_handoff_unconfirmed",
-        )?;
-        return Ok(ReviewDecision::approved(pending, None));
-    }
-    if auto_allow {
-        let pending = db.request(&id)?;
-        if verify_captured_sources(report).is_err() {
-            db.finish(&id, "deny", "sources_changed")?;
-            return Ok(ReviewDecision::denied());
-        }
-        db.finish(&id, "allow", "risk_auto_approved_handoff_unconfirmed")?;
-        return Ok(ReviewDecision::approved(pending, None));
     }
     show_prompt(&id, uid.and_then(|u| u32::try_from(u).ok()));
     let deadline = Duration::from_secs(
@@ -948,7 +923,7 @@ mod gate_tests {
     #[test]
     fn medium_risk_still_requires_explicit_consent() {
         let (_dir, db, report, mut request, mut settings) = fixture();
-        settings.as_object_mut().unwrap().remove("auto_allow_safe");
+        settings["strategy"] = json!("strict");
         request["report"]["risk"] = json!("medium");
         let worker_db = db.clone();
         let worker =
@@ -1036,16 +1011,15 @@ mod gate_tests {
         assert_eq!(db.history().unwrap()[0]["outcome"], "user_denied");
     }
     #[test]
-    fn smart_strategy_still_revalidates_temporary_grants_without_prompting() {
+    fn smart_strategy_logs_without_prompting_even_with_a_grant() {
         let (_dir, db, report, request, mut settings) = fixture();
         settings["strategy"] = json!("smart");
         db.grant(&request, 60).unwrap();
         assert!(submit_fixture(&db, request, &report, &settings).unwrap());
         assert!(db.pending().unwrap().is_empty());
-        assert_eq!(
-            db.history().unwrap()[0]["outcome"],
-            "temporary_grant_revalidated_handoff_unconfirmed"
-        );
+        let history = db.history().unwrap();
+        assert_eq!(history[0]["decision"], "allow");
+        assert_eq!(history[0]["outcome"], "smart_logged_handoff_unconfirmed");
     }
     #[test]
     fn off_strategy_passes_through_without_recording() {

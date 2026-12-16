@@ -14,6 +14,8 @@
 mod apk_sign;
 mod assets;
 mod avb;
+#[cfg(target_os = "android")]
+mod behavior_guard;
 mod block_guard;
 mod boot_patch;
 #[cfg(target_os = "android")]
