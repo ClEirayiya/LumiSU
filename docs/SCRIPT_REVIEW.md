@@ -20,7 +20,7 @@ This feature reviews recognized native `execve`/`execveat` script entries before
 5. `collector.rs` reads regular files within the requesting process root/mount view, with byte/file/depth limits and inode/hash revalidation. No script is executed during analysis.
 6. `analysis.rs` parses shell words, quoting, assignments, redirects and supported control/call forms. It reasons about command arguments and targets, not words inside comments or quoted output. Dynamic or unsupported behavior is incomplete.
 7. `store.rs` publishes private nonce requests and atomic one-shot answers, with UID/content/argument digest-scoped, expiring grants and redacted history.
-8. `mod.rs` waits for explicit approval, rechecks captured source files, and only then sends a request-specific allow. A cold manager is opened with an ID only. Full request contents are never placed in the launch intent.
+8. `mod.rs` auto-approves a complete report whose risk is `safe` or `low` unless `auto_allow_safe` is off; every other report waits for explicit approval. It rechecks captured source files, then sends a request-specific allow. A cold manager is opened with an ID only. Full request contents are never placed in the launch intent.
 9. The manager presents a dynamic report and explicit allow/deny controls. AI has no execution or authorization callback.
 
 ## Supported source and lifetime rules
@@ -38,6 +38,7 @@ The report separates observed targets/effects from uncertainty. Risk labels are 
 Every request contains source evidence, program/argv, working directory, creation/expiry, content digest, source identities, findings, targets, affected scopes, reasons and limitations. Unknown information stays unknown.
 
 - `allow`: applies to that request only; it never creates a whitelist.
+- Auto-allow: with `auto_allow_safe` on (default), a complete report with risk `safe` or `low` is approved without a prompt and recorded as `risk_auto_approved_handoff_unconfirmed`. It creates no grant. Incomplete reports and `medium`/`high`/`critical`/`unknown` still require explicit consent; `medium` may additionally be given a temporary grant.
 - `deny`: blocks that invocation. Closing the UI or missing its deadline is not approval.
 - `temporary`: explicit opt-in for complete non-high-risk reports only; binds UID, program/arguments/working directory and source digests, for at most one hour. It is revocable.
 - Source policies are `ask` or `deny`, never an implicit permanent allow. There is no hidden permanent whitelist.
@@ -97,6 +98,7 @@ csud script-review check 'getprop ro.product.model'
 - The gate is disabled by default (settings schema 2). Legacy configs without schema 2 are migrated in memory to disabled and require a fresh explicit opt-in; opening the security center or diagnostics never starts or arms the broker.
 - Enabling a supported gate explicitly spawns a detached broker (double-fork into the init process group and cgroup, not bound to the Manager root shell or init boot child), waits for actual kernel registration and reports a bounded startup error; a requested toggle is not presented as an active gate.
 - The dedicated broker keeps its main polling thread alive. Main-thread exit, a non-leader exec that replaces its leader, or broker termination marks it offline, cancels pending requests and clears the kernel enabled state, so a dead broker cannot leave a permanent fail-closed shell/exec gate. Surviving secondary threads alone do not preserve registration.
+- Degraded mode: while the gate is enabled, an exec that reaches the queue when the broker is not live, or when the 32-slot pending queue is full, is deferred to the original syscall unjudged instead of blocking. The kernel status keeps reporting `broker_online=0` and the manager's limitation list names this case; enforcement coverage is reduced, not guaranteed.
 - Origin tracking/capacity exhaustion degrades provenance coverage but never fails a native clone/fork/vfork; only an actual supported script exec through a live enabled gate blocks.
 - Root can intentionally disable the feature, edit policy, or replace the monitor. This mechanism does not contain unrestricted root code.
 - Candidate source/test success alone does not prove target-device boot, kernel hook coverage, UI launch permission or end-to-end interception. Those require matching-device validation.
@@ -110,5 +112,7 @@ cd manager
 ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --offline
 ./gradlew :app:testDebugUnitTest --offline --rerun
 ```
+
+The `1.0.36-test` candidate passed 618 manager tests (93 suites), 34 Rust authorization fixtures, 12 analyzer fixtures and 18 block-guard tests; full-tree Android Clippy still fails on pre-existing deny-level lints in untouched files and is not claimed to pass.
 
 The final validation report must distinguish host tests, Android-target compile, kernel builds, signed APK verification and actual device acceptance. No target device acceptance is recorded yet.

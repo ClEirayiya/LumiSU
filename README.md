@@ -46,12 +46,17 @@ gate is disabled by default (settings schema 2); legacy enabled configs migrate
 to disabled in memory. Explicit enablement starts a detached broker and waits
 for kernel registration. Opening the security center never starts the broker, and
 broker exit or termination clears the kernel gate and cancels pending requests so
-a dead broker cannot leave a permanent shell/exec denial. Origin tracking limits
-degrade coverage without failing native clone/fork/vfork. The exec guard now
-defers paths whose open fails with `ENOENT`/`ENOTDIR`/`ENAMETOOLONG`/`ELOOP` to the
-remaining exec hooks and the original syscall, so the virtual `sucompat` path
-`/system/bin/su` (intentionally absent) is no longer queued as an unknown script
-that blocked root apps and Manager. Other open failures stay fail-closed.
+a dead broker cannot leave a permanent shell/exec denial. While the gate is enabled,
+the kernel also lets an invocation proceed unjudged when the broker is not live or the
+pending queue is full (degraded mode; the manager keeps reporting `broker_online=0`).
+Origin tracking limits degrade coverage without failing native clone/fork/vfork.
+A complete report whose risk is `safe` or `low` is auto-approved without a prompt by
+default (`auto_allow_safe`); incomplete reports and `medium`/`high`/`critical`/`unknown`
+still require explicit consent. The exec guard defers paths whose open fails with
+`ENOENT`/`ENOTDIR`/`ENAMETOOLONG`/`ELOOP` to the remaining exec hooks and the original
+syscall, so the virtual `sucompat` path `/system/bin/su` (intentionally absent) is no
+longer queued as an unknown script that blocked root apps and Manager. Other open
+failures stay fail-closed.
 Device-side end-to-end validation of this fix has not been recorded. Updating the
 repository does not create a GitHub Release.
 
@@ -101,13 +106,13 @@ python3 scripts/check_consistency.py
 ```
 
 The `1.0.36-test` build (manager version code 1000036, kernel version code 32746)
-was built from `c6a4a895d297db4129f68f754ad596d83b8466f15394419e64b22d11a68f5513`.
-The signed APK is 11,112,053 bytes with SHA-256
-`e29e42b1103f52e2a0236c487269df41788a1c6a6714441261861bfa01543d12`.
+was built from `4327a8449e4e7d8a6fb234c9cfa1a0d3af02d614ef5b71feaea0f93c1d270025`.
+The signed APK is 11,112,465 bytes with SHA-256
+`7ed1fbf02a832e3b5d14482a3ab32f37997b4378f311f690fa6b674b240b4130`.
 All 16 KMI/architecture combinations, both csuinit loaders and both native daemon variants were rebuilt.
-Local verification passed 618 manager tests (93 suites), 31 Rust authorization fixtures,
+Local verification passed 618 manager tests (93 suites), 34 Rust authorization fixtures,
 12 analyzer fixtures and 18 block-guard tests. `cargo fmt --all -- --check` and Android
-cargo check passed; full-tree Clippy still reports 152 existing deny-level lints in
+cargo check passed; full-tree Clippy still reports 149 existing deny-level lints in
 untouched code and is not claimed to pass. Target-device installation, kernel loading
 and end-to-end Zygisk/script-gate verification are not yet verified for this fix.
 The earlier `1.0.34-test` candidate remains superseded after its Zygisk failure report.

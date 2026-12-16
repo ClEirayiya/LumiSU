@@ -792,12 +792,23 @@ int csu_script_guard_exec(const struct pt_regs *regs, bool execveat)
         pending->request.flags |= CSU_SCRIPT_F_ORIGIN_INHERITED;
     init_waitqueue_head(&pending->wait);
     spin_lock_irqsave(&script_lock, irq);
-    if (!script_enabled || script_stopping || !script_broker_live_locked()) {
-        ret = -EACCES;
+    if (!script_enabled || script_stopping) {
+        ret = 0;
+        goto unlock;
+    }
+    if (!script_broker_live_locked()) {
+        /*
+         * Degraded mode: no broker is running so nothing can be judged.
+         * Defer to the original syscall instead of blocking every script;
+         * script_status() keeps reporting broker_online=0 so the manager can
+         * surface that enforcement is currently unavailable.
+         */
+        ret = 0;
         goto unlock;
     }
     if (script_count >= CSU_SCRIPT_QUEUE_MAX || script_next_id == U64_MAX) {
-        ret = -EBUSY;
+        /* Queue capacity is observability, not authorization. */
+        ret = 0;
         goto unlock;
     }
     pending->request.id = ++script_next_id;

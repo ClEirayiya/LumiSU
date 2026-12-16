@@ -166,6 +166,12 @@ fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<
         );
     let denied = db.denied_source(uid)?;
     let remembered = eligible && db.has_grant(uid, &digest)?;
+    // Judge-and-run: clean, complete reports are auto-approved unless the
+    // setting explicitly opts out. Problematic or unjudgeable reports still
+    // prompt for consent.
+    let auto_allow = settings["auto_allow_safe"].as_bool().unwrap_or(true)
+        && request["report"]["complete"] == true
+        && matches!(request["report"]["risk"].as_str(), Some("safe" | "low"));
     let id = db.publish(request, &content_json(report))?;
     if denied {
         db.finish(&id, "deny", "source_policy_denied")?;
@@ -182,6 +188,15 @@ fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<
             "allow",
             "temporary_grant_revalidated_handoff_unconfirmed",
         )?;
+        return Ok(ReviewDecision::approved(pending, None));
+    }
+    if auto_allow {
+        let pending = db.request(&id)?;
+        if verify_captured_sources(report).is_err() {
+            db.finish(&id, "deny", "sources_changed")?;
+            return Ok(ReviewDecision::denied());
+        }
+        db.finish(&id, "allow", "risk_auto_approved_handoff_unconfirmed")?;
         return Ok(ReviewDecision::approved(pending, None));
     }
     show_prompt(&id, uid.and_then(|u| u32::try_from(u).ok()));
@@ -599,7 +614,8 @@ mod gate_tests {
         let invocation = Invocation::Command("echo ordinary query".into());
         let report = collector::analyze(&invocation, dir.path());
         let source = process::capture(std::process::id(), Some(10123));
-        let settings = json!({"enabled":true,"direct_confirm":false,"timeout_secs":5});
+        let settings =
+            json!({"enabled":true,"direct_confirm":false,"timeout_secs":5,"auto_allow_safe":false});
         let request = request_json(
             &invocation,
             dir.path(),
@@ -767,6 +783,45 @@ mod gate_tests {
         fs::remove_file(&grants).unwrap();
         let reopened = Store::open(dir.path()).unwrap();
         assert!(reopened.grants().unwrap().is_empty());
+    }
+    #[test]
+    fn safe_report_is_auto_approved_without_prompt() {
+        let (dir, db, report, request, mut settings) = fixture();
+        settings["auto_allow_safe"] = json!(true);
+        let output = dir.path().join("effect");
+        let effect = output.clone();
+        let worker_db = db.clone();
+        let worker = std::thread::spawn(move || {
+            if submit_fixture(&worker_db, request, &report, &settings).unwrap() {
+                fs::write(effect, b"allowed").unwrap();
+            }
+        });
+        worker.join().unwrap();
+        assert!(db.pending().unwrap().is_empty());
+        assert_eq!(db.history().unwrap()[0]["decision"], "allow");
+        assert_eq!(fs::read(output).unwrap(), b"allowed");
+        assert!(db.grants().unwrap().is_empty());
+    }
+    #[test]
+    fn missing_auto_allow_key_defaults_to_auto_approve() {
+        let (_dir, db, report, request, mut settings) = fixture();
+        settings.as_object_mut().unwrap().remove("auto_allow_safe");
+        assert!(submit_fixture(&db, request, &report, &settings).unwrap());
+        assert!(db.pending().unwrap().is_empty());
+        assert_eq!(db.history().unwrap()[0]["decision"], "allow");
+        assert!(db.grants().unwrap().is_empty());
+    }
+    #[test]
+    fn medium_risk_still_requires_explicit_consent() {
+        let (_dir, db, report, mut request, mut settings) = fixture();
+        settings.as_object_mut().unwrap().remove("auto_allow_safe");
+        request["report"]["risk"] = json!("medium");
+        let worker_db = db.clone();
+        let worker =
+            std::thread::spawn(move || submit_fixture(&worker_db, request, &report, &settings));
+        let (id, digest) = waiting_request(&db);
+        db.answer(&id, "allow", &digest, 300, false).unwrap();
+        assert!(worker.join().unwrap().unwrap());
     }
     #[test]
     fn temporary_consent_is_published_only_after_successful_handoff() {

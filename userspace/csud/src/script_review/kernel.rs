@@ -218,6 +218,7 @@ pub fn limitations() -> Vec<&'static str> {
         "Static analysis cannot predict downloaded/generated code, runtime expansions or every branch",
         "Arguments and captured files are rechecked; files or dependencies can still change after release (TOCTOU)",
         "Full-root code can alter the reviewer; this is not isolation against a root adversary",
+        "A dead broker lets tracked scripts run unjudged (degraded) instead of blocking all exec; the manager still reports broker_online=0",
         "An allowed exec handoff is not proof of the command's exit status or successful completion",
     ]
 }
