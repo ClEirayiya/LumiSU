@@ -61,6 +61,7 @@ claudsu-objs += feature/boot_state_spoof.o
 claudsu-objs += feature/susfs_flag.o
 claudsu-objs += feature/security_guard.o
 claudsu-objs += feature/block_guard.o
+claudsu-objs += feature/script_guard.o
 
 ifdef KBUILD_EXTMOD
 ifeq ($(CONFIG_CSU_DISABLE_MANAGER),y)

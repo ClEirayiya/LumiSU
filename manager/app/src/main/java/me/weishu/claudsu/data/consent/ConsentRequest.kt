@@ -26,14 +26,15 @@ data class ConsentRequest(
     val fatal: Boolean get() = tier == "T0"
 
     /** What the card calls the target. */
-    val target: String get() = partition.ifEmpty { device.ifEmpty { "?" } }
+    val target: String get() = sequenceOf(partition, device).firstOrNull { it.isNotBlank() && it != "?" }.orEmpty()
+    val confirmationToken: String get() = target.ifBlank { "ALLOW" }
 
     val range: String
         get() = when {
             offset != null && length != null -> "offset $offset, length $length"
-            offset != null -> "offset $offset, rest of the partition"
-            length != null -> "first $length bytes"
-            else -> "the whole partition"
+            offset != null -> "offset $offset, length unknown"
+            length != null -> "offset unknown, length $length"
+            else -> "unknown"
         }
 
     companion object {

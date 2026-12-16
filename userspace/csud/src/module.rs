@@ -87,7 +87,6 @@ pub fn get_common_script_envs(module_id: Option<&str>) -> Vec<(&'static str, Str
         }
     }
 
-
     envs
 }
 

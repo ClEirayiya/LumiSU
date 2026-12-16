@@ -85,8 +85,7 @@ impl Config {
              hide_adb={}\nhide_developer_options={}\n",
             self.hide_adb as u8, self.hide_developer_options as u8
         );
-        fs::write(CONFIG_PATH, text)
-            .with_context(|| format!("Failed to write {CONFIG_PATH}"))?;
+        fs::write(CONFIG_PATH, text).with_context(|| format!("Failed to write {CONFIG_PATH}"))?;
         Ok(())
     }
 
@@ -478,8 +477,7 @@ fn write_preserving(path: &Path, content: &str) -> Result<()> {
     }
 
     fs::File::open(&tmp)?.sync_all()?;
-    fs::rename(&tmp, path)
-        .with_context(|| format!("Failed to replace {}", path.display()))?;
+    fs::rename(&tmp, path).with_context(|| format!("Failed to replace {}", path.display()))?;
     // Make the rename itself durable, otherwise a crash can resurrect the old file.
     fs::File::open(dir)?.sync_all()?;
     Ok(())

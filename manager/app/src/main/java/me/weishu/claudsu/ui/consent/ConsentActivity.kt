@@ -7,7 +7,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
@@ -25,14 +24,13 @@ import androidx.compose.material3.MaterialTheme
 import me.weishu.claudsu.ui.component.material.ExpressiveTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,6 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import me.weishu.claudsu.data.scriptreview.ScriptReviewRepository
+import me.weishu.claudsu.ui.screen.scriptreview.ScriptReviewTheme
 import me.weishu.claudsu.R
 import me.weishu.claudsu.data.consent.ConsentRepository
 import me.weishu.claudsu.data.consent.ConsentRequest
@@ -56,6 +57,8 @@ import me.weishu.claudsu.ui.component.material.ExpressiveButton
  * is the same as refusing — the daemon times out and reports that nothing was written.
  */
 class ConsentActivity : ComponentActivity() {
+    private var answering by mutableStateOf(false)
+    private var requestId by mutableStateOf<String?>(null)
 
     companion object {
         private const val EXTRA_ID = "request_id"
@@ -68,17 +71,22 @@ class ConsentActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val id = intent.getStringExtra(EXTRA_ID)
-        if (id == null) {
+        requestId = intent.getStringExtra(EXTRA_ID)
+        if (requestId.isNullOrBlank()) {
             finish()
             return
         }
         setContent {
-            MaterialTheme(
-                colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
-            ) {
-                var loaded by remember { mutableStateOf(false) }
-                val request by produceState<ConsentRequest?>(initialValue = null) {
+            val id = requestId.orEmpty()
+            ScriptReviewTheme {
+                var directConfirm by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    try { directConfirm = ScriptReviewRepository.shared.config().directConfirm }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { directConfirm = false }
+                }
+                var loaded by remember(id) { mutableStateOf(false) }
+                val request by produceState<ConsentRequest?>(initialValue = null, key1 = id) {
                     value = ConsentRepository.find(id)
                     loaded = true
                 }
@@ -99,7 +107,7 @@ class ConsentActivity : ComponentActivity() {
                             shadowElevation = 12.dp,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            ConsentCard(request!!) { word -> answer(id, word) }
+                            ConsentCard(request!!, directConfirm, answering) { word -> answer(id, word) }
                         }
                     }
                 }
@@ -107,13 +115,25 @@ class ConsentActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        requestId = intent.getStringExtra(EXTRA_ID)
+        if (requestId.isNullOrBlank()) finish()
+    }
+
     private fun answer(id: String, word: String) {
+        if (answering) return
+        answering = true
         lifecycleScope.launch {
             // Closing the card after a write that never happened would look like consent
             // was recorded. Keep it up and say what went wrong instead.
-            val recorded = ConsentRepository.answer(id, word)
+            val recorded = try { ConsentRepository.answer(id, word) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { false }
+                finally { answering = false }
             if (recorded) {
-                finish()
+                if (requestId == id) finish()
             } else {
                 Toast.makeText(
                     this@ConsentActivity,
@@ -126,11 +146,12 @@ class ConsentActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ConsentCard(request: ConsentRequest, onAnswer: (String) -> Unit) {
-    var typed by remember { mutableStateOf("") }
+private fun ConsentCard(request: ConsentRequest, directConfirm: Boolean, busy: Boolean, onAnswer: (String) -> Unit) {
+    var typed by rememberSaveable(request.id) { mutableStateOf("") }
     // A fatal partition is the one where a misread card costs the device, so the name has
     // to be typed out. Everything else is one tap.
-    val canAllow = !request.fatal || typed.trim() == request.target
+    val canAllow = !busy && (!request.fatal || directConfirm || typed.trim() == request.confirmationToken)
+    val unknown = stringResource(R.string.script_review_unknown)
 
     Column(
         modifier = Modifier
@@ -145,20 +166,25 @@ private fun ConsentCard(request: ConsentRequest, onAnswer: (String) -> Unit) {
             color = tierColor(request.tier),
         )
         Text(
-            text = "${tierLabel(request.tier)} · ${request.target}",
+            text = "${tierLabel(request.tier)} · ${request.target.ifBlank { unknown }}",
             style = MaterialTheme.typography.titleMedium,
             color = tierColor(request.tier),
         )
 
         Field(stringResource(R.string.consent_command), request.command, mono = true)
-        Field(stringResource(R.string.consent_target), request.device.ifEmpty { request.target })
-        Field(stringResource(R.string.consent_range), request.range)
+        Field(stringResource(R.string.consent_target), request.device.takeUnless { it.isBlank() || it == "?" } ?: request.target.ifBlank { unknown })
+        Field(stringResource(R.string.consent_range), when {
+            request.offset != null && request.length != null -> stringResource(R.string.script_review_offset_length, request.offset, request.length)
+            request.offset != null -> stringResource(R.string.script_review_offset_only, request.offset)
+            request.length != null -> stringResource(R.string.script_review_length_only, request.length)
+            else -> unknown
+        })
         Field(
             stringResource(R.string.consent_source),
             request.source.ifEmpty { stringResource(R.string.consent_unknown) },
         )
-        Field(stringResource(R.string.consent_impact), request.impact)
-        Field(stringResource(R.string.consent_reason), request.reason)
+        Field(stringResource(R.string.consent_impact), request.impact.ifBlank { unknown })
+        Field(stringResource(R.string.consent_reason), request.reason.ifBlank { unknown })
 
         Text(
             text = stringResource(R.string.consent_timeout, request.timeoutSeconds),
@@ -166,12 +192,13 @@ private fun ConsentCard(request: ConsentRequest, onAnswer: (String) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        if (request.fatal) {
+        if (request.fatal && !directConfirm) {
             ExpressiveTextField(
                 value = typed,
                 onValueChange = { typed = it },
                 singleLine = true,
-                label = stringResource(R.string.consent_typed_label, request.target),
+                label = stringResource(R.string.consent_typed_label, request.confirmationToken),
+                enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -183,7 +210,7 @@ private fun ConsentCard(request: ConsentRequest, onAnswer: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ExpressiveTextButton(text = stringResource(R.string.consent_deny), onClick = { onAnswer("deny") }, modifier = Modifier.weight(1f), maxLines = 1)
+            ExpressiveTextButton(text = stringResource(R.string.consent_deny), onClick = { onAnswer("deny") }, enabled = !busy, modifier = Modifier.weight(1f), maxLines = 1)
             ExpressiveButton(
                 text = stringResource(R.string.consent_allow_once),
                 onClick = { onAnswer("allow") },

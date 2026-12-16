@@ -15,6 +15,7 @@
 #include "klog.h" // IWYU pragma: keep
 #include "hook/syscall_hook_manager.h"
 #include "feature/security_guard.h"
+#include "feature/script_guard.h"
 #include "hook/tp_marker.h"
 #include "feature/sucompat.h"
 #include "hook/setuid_hook.h"
@@ -23,6 +24,37 @@
 #if defined(__riscv)
 #include "hook/riscv64/syscall_regs.h"
 #endif
+
+static bool csu_syscall_tracepoint_ready;
+static bool csu_required_hooks_ready;
+
+static void csu_register_required_hook(int nr, csu_syscall_hook_fn hook)
+{
+    if (csu_register_syscall_hook(nr, hook))
+        csu_required_hooks_ready = false;
+}
+
+bool csu_syscall_hook_manager_ready(void)
+{
+    if (!READ_ONCE(csu_syscall_tracepoint_ready) || !READ_ONCE(csu_required_hooks_ready) ||
+        csu_dispatcher_nr < 0 ||
+        !csu_has_syscall_hook(__NR_execve) || !csu_has_syscall_hook(__NR_execveat) ||
+        !csu_has_syscall_hook(__NR_setresuid) || !csu_has_syscall_hook(__NR_clone))
+        return false;
+#ifdef __NR_clone3
+    if (!csu_has_syscall_hook(__NR_clone3))
+        return false;
+#endif
+#ifdef __NR_fork
+    if (!csu_has_syscall_hook(__NR_fork))
+        return false;
+#endif
+#ifdef __NR_vfork
+    if (!csu_has_syscall_hook(__NR_vfork))
+        return false;
+#endif
+    return true;
+}
 
 #ifdef CONFIG_KRETPROBES
 
@@ -136,10 +168,22 @@ void __init csu_syscall_hook_manager_init(void)
     syscall_unregfunc_rp = init_kretprobe("syscall_unregfunc", syscall_unregfunc_handler);
 #endif
 
+    // Record the real registration result, not merely a non-empty hook slot.
+    csu_required_hooks_ready = true;
     // Register syscall hooks via dispatcher
-    csu_register_syscall_hook(__NR_setresuid, csu_hook_setresuid);
-    csu_register_syscall_hook(__NR_execve, csu_hook_execve);
-    csu_register_syscall_hook(__NR_execveat, csu_hook_execveat);
+    csu_register_required_hook(__NR_setresuid, csu_hook_setresuid);
+    csu_register_required_hook(__NR_execve, csu_hook_execve);
+    csu_register_required_hook(__NR_execveat, csu_hook_execveat);
+    csu_register_required_hook(__NR_clone, csu_script_guard_clone);
+#ifdef __NR_clone3
+    csu_register_required_hook(__NR_clone3, csu_script_guard_clone);
+#endif
+#ifdef __NR_fork
+    csu_register_required_hook(__NR_fork, csu_script_guard_clone);
+#endif
+#ifdef __NR_vfork
+    csu_register_required_hook(__NR_vfork, csu_script_guard_clone);
+#endif
     csu_register_syscall_hook(__NR_newfstatat, csu_hook_newfstatat);
     csu_register_syscall_hook(__NR_faccessat, csu_hook_faccessat);
     // Module loads and power commands: the console's enforcement lives behind these three.
@@ -158,6 +202,7 @@ void __init csu_syscall_hook_manager_init(void)
     if (ret) {
         pr_err("hook_manager: failed to register sys_enter tracepoint: %d\n", ret);
     } else {
+        WRITE_ONCE(csu_syscall_tracepoint_ready, true);
         pr_info("hook_manager: sys_enter tracepoint registered\n");
     }
 #endif
@@ -168,6 +213,8 @@ void __init csu_syscall_hook_manager_init(void)
 
 void __exit csu_syscall_hook_manager_exit(void)
 {
+    WRITE_ONCE(csu_syscall_tracepoint_ready, false);
+    WRITE_ONCE(csu_required_hooks_ready, false);
     pr_info("hook_manager: csu_hook_manager_exit called\n");
 #ifdef CONFIG_HAVE_SYSCALL_TRACEPOINTS
     unregister_trace_sys_enter(csu_sys_enter_handler, NULL);
@@ -183,6 +230,16 @@ void __exit csu_syscall_hook_manager_exit(void)
     csu_unregister_syscall_hook(__NR_setresuid);
     csu_unregister_syscall_hook(__NR_execve);
     csu_unregister_syscall_hook(__NR_execveat);
+    csu_unregister_syscall_hook(__NR_clone);
+#ifdef __NR_clone3
+    csu_unregister_syscall_hook(__NR_clone3);
+#endif
+#ifdef __NR_fork
+    csu_unregister_syscall_hook(__NR_fork);
+#endif
+#ifdef __NR_vfork
+    csu_unregister_syscall_hook(__NR_vfork);
+#endif
     csu_unregister_syscall_hook(__NR_newfstatat);
     csu_unregister_syscall_hook(__NR_faccessat);
     csu_unregister_syscall_hook(__NR_init_module);

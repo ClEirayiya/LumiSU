@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 
 use crate::block_guard::{Impact, Tier, Verdict};
 
@@ -131,11 +131,17 @@ pub fn settings_text() -> String {
     let settings = settings();
     let mut out = format!("mode: {}\n", settings.mode.label());
     out.push_str(&format!("timeout: {}\n", settings.timeout_secs));
-    out.push_str(&format!("timeout_kills: {}\n", u8::from(settings.timeout_kills)));
+    out.push_str(&format!(
+        "timeout_kills: {}\n",
+        u8::from(settings.timeout_kills)
+    ));
     out.push_str(&format!("zero_budget: {}\n", settings.zero_budget));
     out.push_str(&format!("zero_window: {}\n", settings.zero_window_secs));
     out.push_str(&format!("spoof_mask: {}\n", settings.spoof_mask));
-    out.push_str(&format!("spoof_ignore: {}\n", settings.ignored_spoof.join(",")));
+    out.push_str(&format!(
+        "spoof_ignore: {}\n",
+        settings.ignored_spoof.join(",")
+    ));
     out
 }
 
@@ -150,10 +156,15 @@ pub fn apply_setting(text: &str) -> Result<()> {
     let mut settings = settings();
     match key.trim() {
         "timeout" => {
-            let secs: u64 = value.trim().parse().map_err(|_| anyhow!("timeout needs a number of seconds"))?;
+            let secs: u64 = value
+                .trim()
+                .parse()
+                .map_err(|_| anyhow!("timeout needs a number of seconds"))?;
             settings.timeout_secs = secs.clamp(MIN_TIMEOUT_SECS, MAX_TIMEOUT_SECS);
         }
-        "timeout_kills" => settings.timeout_kills = matches!(value.trim(), "1" | "on" | "true" | "yes"),
+        "timeout_kills" => {
+            settings.timeout_kills = matches!(value.trim(), "1" | "on" | "true" | "yes")
+        }
         "zero_budget" => {
             settings.zero_budget = value
                 .trim()
@@ -171,7 +182,10 @@ pub fn apply_setting(text: &str) -> Result<()> {
             let mask = if let Some(hex) = value.trim().strip_prefix("0x") {
                 u32::from_str_radix(hex, 16).map_err(|_| anyhow!("spoof_mask needs 0x bits"))?
             } else {
-                value.trim().parse().map_err(|_| anyhow!("spoof_mask needs a number"))?
+                value
+                    .trim()
+                    .parse()
+                    .map_err(|_| anyhow!("spoof_mask needs a number"))?
             };
             settings.spoof_mask = mask & 0x3f;
         }
@@ -194,17 +208,22 @@ pub fn save_settings(settings: &Settings) -> Result<()> {
     fs::create_dir_all(DIR).with_context(|| format!("create {DIR}"))?;
     let mut text = format!("mode={}\n", settings.mode.label());
     text.push_str(&format!("timeout={}\n", settings.timeout_secs));
-    text.push_str(&format!("timeout_kills={}\n", u8::from(settings.timeout_kills)));
+    text.push_str(&format!(
+        "timeout_kills={}\n",
+        u8::from(settings.timeout_kills)
+    ));
     text.push_str(&format!("zero_budget={}\n", settings.zero_budget));
     text.push_str(&format!("zero_window={}\n", settings.zero_window_secs));
     text.push_str(&format!("spoof_mask={}\n", settings.spoof_mask & 0x3f));
     if !settings.ignored_spoof.is_empty() {
-        text.push_str(&format!("spoof_ignore={}\n", settings.ignored_spoof.join(",")));
+        text.push_str(&format!(
+            "spoof_ignore={}\n",
+            settings.ignored_spoof.join(",")
+        ));
     }
     fs::write(CONFIG, text).with_context(|| format!("write {CONFIG}"))?;
     let _ = fs::set_permissions(CONFIG, std::os::unix::fs::PermissionsExt::from_mode(0o600));
-    crate::security_guard::sync_kernel()
-        .with_context(|| "push the guard policy to the kernel")
+    crate::security_guard::sync_kernel().with_context(|| "push the guard policy to the kernel")
 }
 
 pub fn set_mode(mode: Mode) -> Result<()> {
@@ -272,7 +291,10 @@ pub fn card(verdict: &Verdict) -> String {
     let mut out = String::new();
     out.push_str(&format!(
         "writing {} ({}), {}\n",
-        verdict.partition.as_deref().unwrap_or("an unnamed block device"),
+        verdict
+            .partition
+            .as_deref()
+            .unwrap_or("an unnamed block device"),
         verdict.tier.label(),
         verdict.impact.describe()
     ));
@@ -489,7 +511,11 @@ pub fn require(verdict: &Verdict) -> Result<()> {
             let _ = fs::remove_file(&request);
             crate::security::recheck(verdict);
             if settings.timeout_kills || watch.is_rude() {
-                kill_and_exit(verdict, &format!("the waiting process kept writing: {what}"), &[]);
+                kill_and_exit(
+                    verdict,
+                    &format!("the waiting process kept writing: {what}"),
+                    &[],
+                );
             }
             anyhow::bail!(
                 "refused: {what} while the write to {} was waiting for approval. Nothing was written.\n{}",
@@ -518,7 +544,10 @@ pub fn require(verdict: &Verdict) -> Result<()> {
             if started.elapsed() >= deadline && settings.timeout_kills {
                 kill_and_exit(
                     verdict,
-                    &format!("no answer within {} s and this gate kills on timeout", settings.timeout_secs),
+                    &format!(
+                        "no answer within {} s and this gate kills on timeout",
+                        settings.timeout_secs
+                    ),
                     &[],
                 );
             }
@@ -771,7 +800,10 @@ fn write_request(path: &Path, verdict: &Verdict) -> Result<()> {
     let mut body = String::new();
     body.push_str(&format!("tier={}\n", verdict.tier.label()));
     body.push_str(&format!("command={}\n", one_line(&verdict.command)));
-    body.push_str(&format!("device={}\n", verdict.device.as_deref().unwrap_or("")));
+    body.push_str(&format!(
+        "device={}\n",
+        verdict.device.as_deref().unwrap_or("")
+    ));
     body.push_str(&format!(
         "partition={}\n",
         verdict.partition.as_deref().unwrap_or("")
@@ -784,7 +816,10 @@ fn write_request(path: &Path, verdict: &Verdict) -> Result<()> {
         "length={}\n",
         verdict.length.map(|v| v.to_string()).unwrap_or_default()
     ));
-    body.push_str(&format!("source={}\n", verdict.source.as_deref().unwrap_or("")));
+    body.push_str(&format!(
+        "source={}\n",
+        verdict.source.as_deref().unwrap_or("")
+    ));
     body.push_str(&format!("impact={}\n", verdict.impact.describe()));
     body.push_str(&format!("reason={}\n", one_line(&verdict.reason)));
     body.push_str(&format!("scope={}\n", verdict.scope_key()));

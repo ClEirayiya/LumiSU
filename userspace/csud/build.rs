@@ -24,7 +24,10 @@ fn bindgen_cross_args() -> Vec<String> {
         } else {
             "aarch64-linux-android"
         };
-        args.push(format!("-I{}", sysroot.join("usr/include").join(triple).display()));
+        args.push(format!(
+            "-I{}",
+            sysroot.join("usr/include").join(triple).display()
+        ));
         args.push(format!("-I{}", sysroot.join("usr/include").display()));
     }
     args
@@ -102,8 +105,7 @@ fn configure_bindgen() {
     // to unsigned so the same struct layout works on both architectures.
     let path = out_path.join("bindings.rs");
     let text = fs::read_to_string(&path).expect("Couldn't read bindings");
-    fs::write(&path, text.replace("c_char", "c_uchar"))
-        .expect("Couldn't rewrite bindings");
+    fs::write(&path, text.replace("c_char", "c_uchar")).expect("Couldn't rewrite bindings");
 }
 
 fn validate_bootstrap_object(path: &Path) -> io::Result<()> {

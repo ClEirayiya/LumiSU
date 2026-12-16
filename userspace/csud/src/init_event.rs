@@ -271,6 +271,11 @@ pub fn on_boot_completed() {
     crate::partitions::verify_at_boot();
 
     run_stage("boot-completed", ScriptWait::NoWait);
+
+    // Arm only after normal boot; never hold init/OTA/boot maintenance behind a UI.
+    if let Err(error) = crate::script_review::ensure_daemon() {
+        warn!("script review broker start failed: {error:#}");
+    }
 }
 
 fn catch_bootlog(logname: &str, command: &[&str]) -> Result<()> {

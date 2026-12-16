@@ -33,13 +33,41 @@ pub const REALMEBOOTSTATE: u32 = 1 << 5;
 pub const ALL: u32 = 0x3f;
 
 pub const ENTRIES: &[Entry] = &[
-    Entry { key: "androidboot.verifiedbootstate", bad: "orange", mask: VERIFIEDBOOTSTATE },
-    Entry { key: "androidboot.verifiedbootstate", bad: "yellow", mask: VERIFIEDBOOTSTATE },
-    Entry { key: "androidboot.flash.locked", bad: "0", mask: FLASH_LOCKED },
-    Entry { key: "androidboot.vbmeta.device_state", bad: "unlocked", mask: VBMETA_STATE },
-    Entry { key: "androidboot.warranty_bit", bad: "1", mask: WARRANTY_BIT },
-    Entry { key: "androidboot.is_ever_orange", bad: "1", mask: EVER_ORANGE },
-    Entry { key: "androidboot.realmebootstate", bad: "orange", mask: REALMEBOOTSTATE },
+    Entry {
+        key: "androidboot.verifiedbootstate",
+        bad: "orange",
+        mask: VERIFIEDBOOTSTATE,
+    },
+    Entry {
+        key: "androidboot.verifiedbootstate",
+        bad: "yellow",
+        mask: VERIFIEDBOOTSTATE,
+    },
+    Entry {
+        key: "androidboot.flash.locked",
+        bad: "0",
+        mask: FLASH_LOCKED,
+    },
+    Entry {
+        key: "androidboot.vbmeta.device_state",
+        bad: "unlocked",
+        mask: VBMETA_STATE,
+    },
+    Entry {
+        key: "androidboot.warranty_bit",
+        bad: "1",
+        mask: WARRANTY_BIT,
+    },
+    Entry {
+        key: "androidboot.is_ever_orange",
+        bad: "1",
+        mask: EVER_ORANGE,
+    },
+    Entry {
+        key: "androidboot.realmebootstate",
+        bad: "orange",
+        mask: REALMEBOOTSTATE,
+    },
 ];
 
 pub fn label(mask: u32) -> &'static str {
@@ -75,12 +103,27 @@ impl Probe {
         let mut out = String::new();
         out.push_str(&format!(
             "source: {}\n",
-            if self.from_kernel { "running kernel" } else { "boot image" }
+            if self.from_kernel {
+                "running kernel"
+            } else {
+                "boot image"
+            }
         ));
-        out.push_str(&format!("cmdline: {}\n", if self.found_cmdline { "found" } else { "missing" }));
+        out.push_str(&format!(
+            "cmdline: {}\n",
+            if self.found_cmdline {
+                "found"
+            } else {
+                "missing"
+            }
+        ));
         out.push_str(&format!(
             "bootconfig: {}\n",
-            if self.found_bootconfig { "found" } else { "missing" }
+            if self.found_bootconfig {
+                "found"
+            } else {
+                "missing"
+            }
         ));
         out.push_str(&format!("handled: 0x{:02x}\n", self.handled));
         out.push_str(&format!("present: 0x{:02x}\n", self.present));
@@ -180,8 +223,7 @@ pub fn probe_cmdline(cmdline: &str, bootconfig: Option<&str>) -> Probe {
 pub fn probe_image(path: &Path) -> Result<Probe> {
     use std::io::{Seek, SeekFrom};
 
-    let mut file = std::fs::File::open(path)
-        .with_context(|| format!("open {}", path.display()))?;
+    let mut file = std::fs::File::open(path).with_context(|| format!("open {}", path.display()))?;
     let len = file
         .seek(SeekFrom::End(0))
         .with_context(|| format!("seek end of {}", path.display()))? as usize;
@@ -223,7 +265,10 @@ mod tests {
 
     #[test]
     fn a_locked_device_reports_nothing_present() {
-        let probe = probe_cmdline("androidboot.verifiedbootstate=green androidboot.flash.locked=1", None);
+        let probe = probe_cmdline(
+            "androidboot.verifiedbootstate=green androidboot.flash.locked=1",
+            None,
+        );
         assert!(probe.found_cmdline);
         assert_eq!(probe.present, 0);
     }
@@ -242,8 +287,14 @@ mod tests {
 
     #[test]
     fn an_unknown_property_is_named_not_ignored() {
-        let probe = probe_cmdline("androidboot.some_vendor_flag=1 androidboot.flash.locked=0", None);
-        assert_eq!(probe.unknown, vec!["androidboot.some_vendor_flag".to_string()]);
+        let probe = probe_cmdline(
+            "androidboot.some_vendor_flag=1 androidboot.flash.locked=0",
+            None,
+        );
+        assert_eq!(
+            probe.unknown,
+            vec!["androidboot.some_vendor_flag".to_string()]
+        );
         assert!(probe.present & FLASH_LOCKED != 0);
     }
 

@@ -45,15 +45,7 @@ const FORMAT: &str = "v2";
 /// but comparing them would report tampering every single boot, and a warning
 /// that is always on is a warning nobody reads.
 const VOLATILE: &[&str] = &[
-    "userdata",
-    "metadata",
-    "persist",
-    "misc",
-    "frp",
-    "ssd",
-    "devinfo",
-    "keystore",
-    "logfs",
+    "userdata", "metadata", "persist", "misc", "frp", "ssd", "devinfo", "keystore", "logfs",
     "expdb",
 ];
 
@@ -104,7 +96,12 @@ fn fingerprint(path: &Path) -> Result<Entry> {
         }
         None => ("none".to_string(), "-".to_string()),
     };
-    Ok(Entry { name, size, kind, digest })
+    Ok(Entry {
+        name,
+        size,
+        kind,
+        digest,
+    })
 }
 
 /// Every distinct partition behind `/dev/block/by-name`.
@@ -147,9 +144,7 @@ pub fn current() -> Result<Vec<Entry>> {
 }
 
 fn render(entries: &[Entry]) -> String {
-    let mut out = format!(
-        "# claudsu partition fingerprints {FORMAT}\n# name size kind digest\n"
-    );
+    let mut out = format!("# claudsu partition fingerprints {FORMAT}\n# name size kind digest\n");
     for entry in entries {
         out.push_str(&entry.line());
         out.push('\n');
@@ -236,10 +231,9 @@ pub fn verify() -> Result<Vec<String>> {
         }
         match now.iter().find(|e| e.name == old.name) {
             None => out.push(format!("{}: missing", old.name)),
-            Some(entry) if entry.size != old.size => out.push(format!(
-                "{}: size {} -> {}",
-                old.name, old.size, entry.size
-            )),
+            Some(entry) if entry.size != old.size => {
+                out.push(format!("{}: size {} -> {}", old.name, old.size, entry.size))
+            }
             Some(entry) if entry.digest != old.digest => {
                 out.push(format!("{}: contents changed", old.name))
             }
@@ -298,7 +292,10 @@ pub fn verify_at_boot() {
             if ok {
                 log::info!("partitions: all fingerprints match");
             } else {
-                log::warn!("partitions: {} fingerprint(s) differ from the baseline", found.len());
+                log::warn!(
+                    "partitions: {} fingerprint(s) differ from the baseline",
+                    found.len()
+                );
                 for line in &found {
                     log::warn!("partitions:   {line}");
                 }
@@ -339,7 +336,14 @@ pub fn forget() -> Result<()> {
 }
 
 pub fn print_status() {
-    println!("baseline: {}", if load_baseline().is_empty() { "none" } else { BASELINE });
+    println!(
+        "baseline: {}",
+        if load_baseline().is_empty() {
+            "none"
+        } else {
+            BASELINE
+        }
+    );
     println!("state: {}", if is_mismatch() { "mismatch" } else { "ok" });
     let lines = mismatch_lines();
     if !lines.is_empty() {

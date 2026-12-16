@@ -66,6 +66,8 @@ mod resetprop;
 #[cfg(target_os = "android")]
 mod restorecon;
 #[cfg(target_os = "android")]
+mod script_review;
+#[cfg(target_os = "android")]
 mod security;
 mod security_guard;
 #[cfg(target_os = "android")]

@@ -18,6 +18,7 @@
 #include "selinux/selinux.h"
 #include "infra/su_mount_ns.h"
 #include "hook/tp_marker.h"
+#include "feature/script_guard.h"
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0)
 static struct group_info root_groups = { .usage = REFCOUNT_INIT(2) };
@@ -130,6 +131,8 @@ int escape_with_root_profile(void)
     struct task_struct *t;
     struct root_profile *profile = NULL;
     struct user_struct *new_user;
+    u32 script_source_uid = current_uid().val;
+    struct csu_script_origin *script_origin = NULL;
 
     cred = prepare_creds();
     if (!cred) {
@@ -202,7 +205,12 @@ int escape_with_root_profile(void)
     setup_groups(profile, cred);
     setup_selinux(profile->selinux_domain, cred);
 
+    ret = csu_script_guard_prepare_grant(script_source_uid, &script_origin);
+    if (ret)
+        goto out_abort_creds;
     commit_creds(cred);
+    csu_script_guard_commit_grant(script_origin);
+    script_origin = NULL;
 
     disable_seccomp();
 
@@ -219,6 +227,7 @@ int escape_with_root_profile(void)
     return 0;
 
 out_abort_creds:
+    csu_script_guard_abort_grant(script_origin);
     if (profile)
         csu_put_root_profile(profile);
     abort_creds(cred);

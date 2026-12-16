@@ -223,8 +223,8 @@ const TOOLS: &[(&str, Impact)] = &[
 
 /// Things that run other things. Seeing one means the real command is somewhere else.
 const RUNNERS: &[&str] = &[
-    "sh", "bash", "dash", "mksh", "zsh", "ash", "busybox", "toybox", "python", "python3",
-    "perl", "ruby", "node", "adb", "su", "xargs", "eval", "env", "nice", "setsid", "nohup",
+    "sh", "bash", "dash", "mksh", "zsh", "ash", "busybox", "toybox", "python", "python3", "perl",
+    "ruby", "node", "adb", "su", "xargs", "eval", "env", "nice", "setsid", "nohup",
 ];
 
 /// Returns `None` when the command cannot touch a partition.
@@ -261,45 +261,8 @@ pub fn inspect(command: &str) -> Option<Verdict> {
         return None;
     }
 
-    if let Some(runner) = unreadable_runner(&tokens) {
-        // `bash flash.sh` — we cannot read the script from here, and an unreadable
-        // script is exactly the case the owner wants to see.
-        return Some(Verdict {
-            tier: Tier::Fatal,
-            command: command.to_string(),
-            device: None,
-            partition: None,
-            offset: None,
-            length: None,
-            source: None,
-            impact: Impact::Unknown,
-            indirect: Some(truncate(command, 120)),
-            reason: format!("{runner} runs a command this guard cannot read"),
-        });
-    }
-
-    None
-}
-
-/// A runner that was actually given something to run.
-///
-/// `su -v` and a bare `sh` are not writes — there is nothing for them to execute — and
-/// reporting them would teach people to ignore the card. `bash flash.sh` and
-/// `su 1000 something` are commands this guard genuinely cannot read.
-fn unreadable_runner(tokens: &[String]) -> Option<String> {
-    let mut index = 0;
-    while index < tokens.len() {
-        let name = tokens[index].rsplit('/').next().unwrap_or(&tokens[index]);
-        if RUNNERS.contains(&name) {
-            let has_payload = tokens[index + 1..]
-                .iter()
-                .any(|arg| !arg.starts_with('-'));
-            if has_payload {
-                return Some(name.to_string());
-            }
-        }
-        index += 1;
-    }
+    // A script with unreadable content is not evidence of a partition write.
+    // script_review owns that execution gate and reports incomplete analysis.
     None
 }
 
@@ -350,7 +313,9 @@ fn power_command(tokens: &[String], command: &str) -> Option<Verdict> {
         || has("poweroff")
         || has("halt")
         || (has("svc") && has("power"))
-        || tokens.iter().any(|t| t.contains("android.intent.action.REBOOT"))
+        || tokens
+            .iter()
+            .any(|t| t.contains("android.intent.action.REBOOT"))
         || (has("setprop") && tokens.iter().any(|t| t.starts_with("sys.powerctl")));
     if !is_power {
         return None;
@@ -381,7 +346,12 @@ fn driver_load(tokens: &[String], command: &str) -> Option<Verdict> {
     })?;
     let module = tokens[position + 1..]
         .iter()
-        .find(|token| !token.starts_with('-') && token.ends_with(".ko"))
+        .find(|token| {
+            !token.starts_with('-')
+                && std::path::Path::new(token)
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("ko"))
+        })
         .cloned();
     Some(Verdict {
         tier: Tier::Fatal,
@@ -403,19 +373,25 @@ fn inspect_tokens(tokens: &[String], command: &str) -> Option<Verdict> {
     }
     if let Some(verdict) = driver_load(tokens, command) {
         return Some(verdict);
-    }    let mut index = 0;
+    }
+    let mut index = 0;
     while index < tokens.len() {
         let token = tokens[index].as_str();
 
-        if token == "dd" || token.ends_with("/dd") {
-            if let Some(verdict) = from_dd(&tokens[index + 1..], command) {
-                return Some(verdict);
-            }
+        if (token == "dd" || token.ends_with("/dd"))
+            && let Some(verdict) = from_dd(&tokens[index + 1..], command)
+        {
+            return Some(verdict);
         }
 
         if let Some(impact) = tool_impact(token) {
             if let Some(target) = tool_target(&tokens[index + 1..]) {
-                return Some(build(command, target, impact, format!("{token} writes a device")));
+                return Some(build(
+                    command,
+                    target,
+                    impact,
+                    format!("{token} writes a device"),
+                ));
             }
             // A bare `wipefs -a` with no path still deserves a look when a device is
             // mentioned anywhere on the line.
@@ -431,9 +407,7 @@ fn inspect_tokens(tokens: &[String], command: &str) -> Option<Verdict> {
             // word, and the write happens over USB where this kernel has no say.
             if is_external_flasher(token) {
                 let partition = flasher_partition(&tokens[index + 1..]);
-                let tier = partition
-                    .as_deref()
-                    .map_or(Tier::Fatal, tier_of_name);
+                let tier = partition.as_deref().map_or(Tier::Fatal, tier_of_name);
                 return Some(Verdict {
                     tier,
                     command: command.to_string(),
@@ -444,9 +418,7 @@ fn inspect_tokens(tokens: &[String], command: &str) -> Option<Verdict> {
                     source: None,
                     impact,
                     indirect: None,
-                    reason: format!(
-                        "{token} writes a device over USB; there is no kernel to ask"
-                    ),
+                    reason: format!("{token} writes a device over USB; there is no kernel to ask"),
                 });
             }
         }
@@ -473,25 +445,25 @@ fn inspect_tokens(tokens: &[String], command: &str) -> Option<Verdict> {
         }
 
         // `tee /dev/block/...` and `cp img /dev/block/...`
-        if token == "tee" {
-            if let Some(target) = tokens[index + 1..].iter().find(|t| is_device(t)) {
-                return Some(build(
-                    command,
-                    target.clone(),
-                    Impact::WholePartition,
-                    "tee writes a device".to_string(),
-                ));
-            }
+        if token == "tee"
+            && let Some(target) = tokens[index + 1..].iter().find(|t| is_device(t))
+        {
+            return Some(build(
+                command,
+                target.clone(),
+                Impact::WholePartition,
+                "tee writes a device".to_string(),
+            ));
         }
-        if token == "cp" || token == "mv" || token == "install" {
-            if let Some(target) = tokens[index + 1..].iter().rev().find(|t| is_device(t)) {
-                return Some(build(
-                    command,
-                    target.clone(),
-                    Impact::WholePartition,
-                    format!("{token} writes a device"),
-                ));
-            }
+        if (token == "cp" || token == "mv" || token == "install")
+            && let Some(target) = tokens[index + 1..].iter().rev().find(|t| is_device(t))
+        {
+            return Some(build(
+                command,
+                target.clone(),
+                Impact::WholePartition,
+                format!("{token} writes a device"),
+            ));
         }
 
         index += 1;
@@ -621,10 +593,10 @@ fn tier_of(device: &str, partition: Option<&str>) -> Tier {
     if device.starts_with("/dev/loop") || device.starts_with("/dev/dm-") {
         return Tier::Other;
     }
-    if let Some(rest) = device.strip_prefix("/dev/block/") {
-        if rest.starts_with("loop") || rest.starts_with("dm-") {
-            return Tier::Other;
-        }
+    if let Some(rest) = device.strip_prefix("/dev/block/")
+        && (rest.starts_with("loop") || rest.starts_with("dm-"))
+    {
+        return Tier::Other;
     }
     Tier::Fatal
 }
@@ -633,10 +605,7 @@ fn tier_of_name(name: &str) -> Tier {
     // A/B slots: `boot_a` is `boot`. Trimming letters instead of the `_a` suffix
     // would turn `init_boot_a` into `init_boot_`, which matches nothing.
     let mut candidates = vec![name];
-    if let Some(stripped) = name
-        .strip_suffix("_a")
-        .or_else(|| name.strip_suffix("_b"))
-    {
+    if let Some(stripped) = name.strip_suffix("_a").or_else(|| name.strip_suffix("_b")) {
         candidates.push(stripped);
     }
     for candidate in candidates {
@@ -673,7 +642,10 @@ fn tool_target(args: &[String]) -> Option<String> {
 /// card has to carry the warning instead of the guard.
 fn is_external_flasher(token: &str) -> bool {
     let name = token.rsplit('/').next().unwrap_or(token);
-    matches!(name, "fastboot" | "mtkclient" | "odin" | "heimdall" | "flashrom")
+    matches!(
+        name,
+        "fastboot" | "mtkclient" | "odin" | "heimdall" | "flashrom"
+    )
 }
 
 /// `fastboot flash boot boot.img` → `boot`. The partition is a word here, not a path.
@@ -695,7 +667,9 @@ fn flasher_partition(args: &[String]) -> Option<String> {
 
 pub fn is_device(token: &str) -> bool {
     let token = token.trim_matches(|c| c == '\'' || c == '"');
-    DEVICE_PREFIXES.iter().any(|prefix| token.starts_with(prefix))
+    DEVICE_PREFIXES
+        .iter()
+        .any(|prefix| token.starts_with(prefix))
 }
 
 /// `sh -c 'dd ...'` → the payload. Only the direct `-c` form; anything cleverer is
@@ -704,12 +678,12 @@ fn nested_payload(tokens: &[String]) -> Option<String> {
     let mut index = 0;
     while index < tokens.len() {
         let name = tokens[index].rsplit('/').next().unwrap_or(&tokens[index]);
-        if RUNNERS.contains(&name) {
-            if let Some(position) = tokens[index + 1..].iter().position(|t| t == "-c") {
-                let rest = &tokens[index + 1 + position + 1..];
-                if !rest.is_empty() {
-                    return Some(rest.join(" "));
-                }
+        if RUNNERS.contains(&name)
+            && let Some(position) = tokens[index + 1..].iter().position(|t| t == "-c")
+        {
+            let rest = &tokens[index + 1 + position + 1..];
+            if !rest.is_empty() {
+                return Some(rest.join(" "));
             }
         }
         index += 1;
@@ -726,14 +700,13 @@ fn tokenize(command: &str) -> Vec<String> {
     for ch in command.chars() {
         match quote {
             Some(q) if ch == q => quote = None,
-            Some(_) => current.push(ch),
             None if ch == '\'' || ch == '"' => quote = Some(ch),
             None if ch.is_whitespace() => {
                 if !current.is_empty() {
                     tokens.push(std::mem::take(&mut current));
                 }
             }
-            None => current.push(ch),
+            Some(_) | None => current.push(ch),
         }
     }
     if !current.is_empty() {
@@ -804,7 +777,8 @@ mod tests {
 
     #[test]
     fn a_dd_into_a_named_partition_is_fatal() {
-        let verdict = flagged("dd if=/data/local/tmp/patched.img of=/dev/block/by-name/init_boot_a");
+        let verdict =
+            flagged("dd if=/data/local/tmp/patched.img of=/dev/block/by-name/init_boot_a");
         assert_eq!(verdict.tier, Tier::Fatal);
         assert_eq!(verdict.partition.as_deref(), Some("init_boot_a"));
         assert_eq!(verdict.impact, Impact::WholePartition);
@@ -817,9 +791,7 @@ mod tests {
 
     #[test]
     fn a_seek_and_count_turn_it_into_a_range() {
-        let verdict = flagged(
-            "dd if=logo.bin of=/dev/block/by-name/logo bs=4096 seek=2 count=8",
-        );
+        let verdict = flagged("dd if=logo.bin of=/dev/block/by-name/logo bs=4096 seek=2 count=8");
         assert_eq!(verdict.impact, Impact::Range);
         assert_eq!(verdict.offset, Some(2 * 4096));
         assert_eq!(verdict.length, Some(8 * 4096));
@@ -832,8 +804,8 @@ mod tests {
         assert!(inspect("su -v").is_none());
         assert!(inspect("/data/adb/csud su -v").is_none());
         assert!(inspect("su -c 'ls /sdcard'").is_none());
-        // A script we cannot read is still a script we cannot read.
-        assert!(inspect("bash /data/local/tmp/flash.sh").is_some());
+        // Unknown script content is reviewed separately, never fabricated as a disk write.
+        assert!(inspect("bash /data/local/tmp/flash.sh").is_none());
     }
 
     #[test]
@@ -879,16 +851,34 @@ mod tests {
 
     #[test]
     fn tiers_follow_the_owner_list() {
-        assert_eq!(flagged("dd if=x of=/dev/block/by-name/modem").tier, Tier::Fatal);
-        assert_eq!(flagged("dd if=x of=/dev/block/by-name/vendor").tier, Tier::System);
-        assert_eq!(flagged("dd if=x of=/dev/block/by-name/userdata").tier, Tier::Data);
-        assert_eq!(flagged("dd if=x of=/dev/block/by-name/logo").tier, Tier::Other);
+        assert_eq!(
+            flagged("dd if=x of=/dev/block/by-name/modem").tier,
+            Tier::Fatal
+        );
+        assert_eq!(
+            flagged("dd if=x of=/dev/block/by-name/vendor").tier,
+            Tier::System
+        );
+        assert_eq!(
+            flagged("dd if=x of=/dev/block/by-name/userdata").tier,
+            Tier::Data
+        );
+        assert_eq!(
+            flagged("dd if=x of=/dev/block/by-name/logo").tier,
+            Tier::Other
+        );
     }
 
     #[test]
     fn a_slot_suffix_does_not_hide_a_fatal_partition() {
-        assert_eq!(flagged("dd if=x of=/dev/block/by-name/boot_a").tier, Tier::Fatal);
-        assert_eq!(flagged("dd if=x of=/dev/block/by-name/system_b").tier, Tier::System);
+        assert_eq!(
+            flagged("dd if=x of=/dev/block/by-name/boot_a").tier,
+            Tier::Fatal
+        );
+        assert_eq!(
+            flagged("dd if=x of=/dev/block/by-name/system_b").tier,
+            Tier::System
+        );
     }
 
     #[test]
@@ -899,11 +889,10 @@ mod tests {
     }
 
     #[test]
-    fn a_script_we_cannot_read_is_reported_rather_than_ignored() {
-        let verdict = flagged("bash /data/local/tmp/flash.sh");
-        assert_eq!(verdict.tier, Tier::Fatal);
-        assert_eq!(verdict.impact, Impact::Unknown);
-        assert!(verdict.reason.contains("cannot read"));
+    fn unknown_scripts_do_not_fabricate_partition_targets() {
+        assert!(inspect("bash /data/local/tmp/flash.sh").is_none());
+        assert!(inspect("python3 /data/local/tmp/query.py").is_none());
+        assert!(inspect("sh /data/local/tmp/query.sh").is_none());
     }
 
     #[test]
@@ -936,8 +925,8 @@ mod tests {
         assert_eq!(write.tier, Tier::Fatal);
         assert_eq!(write.partition.as_deref(), Some("boot_a"));
 
-        let shell = inspect("busybox sh -c 'dd if=/dev/zero of=/dev/block/by-name/init_boot_a'")
-            .unwrap();
+        let shell =
+            inspect("busybox sh -c 'dd if=/dev/zero of=/dev/block/by-name/init_boot_a'").unwrap();
         assert_eq!(shell.tier, Tier::Fatal);
     }
 

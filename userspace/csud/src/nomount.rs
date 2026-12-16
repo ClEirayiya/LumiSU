@@ -76,7 +76,8 @@ fn arg1_of(p: &[u8; PAGE]) -> u32 {
 }
 
 fn size_of(p: &[u8; PAGE]) -> usize {
-    (u32::from_le_bytes(p[OFF_SIZE..OFF_SIZE + 4].try_into().unwrap()) as usize).min(PAGE - OFF_BUFFER)
+    (u32::from_le_bytes(p[OFF_SIZE..OFF_SIZE + 4].try_into().unwrap()) as usize)
+        .min(PAGE - OFF_BUFFER)
 }
 
 fn set_size(p: &mut [u8; PAGE], size: usize) {
@@ -189,7 +190,11 @@ pub fn load() -> Result<()> {
     let module = dir.join(format!("nomount-{kmi}.ko"));
     fs::write(&module, data.as_ref()).with_context(|| format!("write {}", module.display()))?;
     fs::set_permissions(&module, fs::Permissions::from_mode(0o600))?;
-    println!("nomount: staged {} ({} bytes) for {kmi}", module.display(), data.len());
+    println!(
+        "nomount: staged {} ({} bytes) for {kmi}",
+        module.display(),
+        data.len()
+    );
 
     // `insmod_foreign`, not `insmod`: it parses the ELF in userspace and asks our own kernel for
     // the address of every undefined symbol (CSU_IOCTL_LOOKUP_SYMBOLS), which is the only way to
@@ -205,7 +210,10 @@ pub fn load() -> Result<()> {
     // directory" that read like a second, unrelated bug.
     crate::debug::insmod_foreign(&module)?;
     if !loaded() {
-        bail!("nomount did not stay loaded after insmod: {}", module.display());
+        bail!(
+            "nomount did not stay loaded after insmod: {}",
+            module.display()
+        );
     }
     Ok(())
 }
@@ -217,7 +225,8 @@ pub fn unload() -> Result<()> {
     }
     let name = CString::new("nomount")?;
     for attempt in 0..20 {
-        let ret = unsafe { libc::syscall(libc::SYS_delete_module, name.as_ptr(), 0 as libc::c_uint) };
+        let ret =
+            unsafe { libc::syscall(libc::SYS_delete_module, name.as_ptr(), 0 as libc::c_uint) };
         if ret == 0 {
             println!("nomount: unloaded");
             return Ok(());
@@ -286,7 +295,11 @@ pub fn method() -> Method {
             return method;
         }
     }
-    if file_rule_count() > 0 { Method::NoMount } else { Method::Susfs }
+    if file_rule_count() > 0 {
+        Method::NoMount
+    } else {
+        Method::Susfs
+    }
 }
 
 fn write_method(method: Method) -> Result<()> {
@@ -363,7 +376,10 @@ pub fn apply_method() -> Result<()> {
             for failure in &failures {
                 log::warn!("nomount: could not apply {failure}");
             }
-            println!("method: nomount, {} rule(s) live", rule_count().unwrap_or(0));
+            println!(
+                "method: nomount, {} rule(s) live",
+                rule_count().unwrap_or(0)
+            );
             if !failures.is_empty() {
                 bail!("{} rule(s) did not apply", failures.len());
             }
@@ -383,7 +399,10 @@ pub fn apply_method() -> Result<()> {
 }
 
 fn file_rule_count() -> usize {
-    rules_text().lines().filter(|line| parse(line).is_some()).count()
+    rules_text()
+        .lines()
+        .filter(|line| parse(line).is_some())
+        .count()
 }
 
 pub fn version() -> Result<String> {
@@ -404,7 +423,13 @@ fn push_path(buffer: &mut Vec<u8>, path: &str) -> Result<()> {
     Ok(())
 }
 
-fn rule_entry(target: &str, source: Option<&str>, flags: u32, uid: u32, uid_end: u32) -> Result<Vec<u8>> {
+fn rule_entry(
+    target: &str,
+    source: Option<&str>,
+    flags: u32,
+    uid: u32,
+    uid_end: u32,
+) -> Result<Vec<u8>> {
     let mut body = Vec::new();
     push_path(&mut body, target)?;
     let v_len = body.len();
@@ -426,21 +451,39 @@ fn rule_entry(target: &str, source: Option<&str>, flags: u32, uid: u32, uid_end:
 
 /// `add <virtual> <real>` — the virtual path answers with the real file's bytes.
 pub fn add(target: &str, source: &str) -> Result<()> {
-    write_rule(CMD_ADD_RULE, &rule_entry(target, Some(source), 0, 0, 0)?, target, source)
+    write_rule(
+        CMD_ADD_RULE,
+        &rule_entry(target, Some(source), 0, 0, 0)?,
+        target,
+        source,
+    )
 }
 
 /// `whiteout <virtual>` — the path disappears from listings and lookups.
 pub fn whiteout(target: &str) -> Result<()> {
-    write_rule(CMD_ADD_RULE, &rule_entry(target, None, FLAG_WHITEOUT, 0, 0)?, target, "")
+    write_rule(
+        CMD_ADD_RULE,
+        &rule_entry(target, None, FLAG_WHITEOUT, 0, 0)?,
+        target,
+        "",
+    )
 }
 
 /// `opaque <dir>` — everything in the directory disappears unless injected.
 pub fn opaque(target: &str) -> Result<()> {
-    write_rule(CMD_ADD_RULE, &rule_entry(target, None, FLAG_OPAQUE, 0, 0)?, target, "")
+    write_rule(
+        CMD_ADD_RULE,
+        &rule_entry(target, None, FLAG_OPAQUE, 0, 0)?,
+        target,
+        "",
+    )
 }
 
 fn write_rule(cmd: u32, entry: &[u8], target: &str, source: &str) -> Result<()> {
-    anyhow::ensure!(entry.len() <= PAGE - OFF_BUFFER, "rule too large for one page");
+    anyhow::ensure!(
+        entry.len() <= PAGE - OFF_BUFFER,
+        "rule too large for one page"
+    );
     let mut p = page(cmd);
     p[OFF_BUFFER..OFF_BUFFER + entry.len()].copy_from_slice(entry);
     set_size(&mut p, entry.len());
@@ -487,10 +530,8 @@ pub fn list() -> Result<String> {
         let mut at = 0usize;
         while at + RULE_HDR <= buffer.len() {
             let flags = u32::from_le_bytes(buffer[at..at + 4].try_into().unwrap());
-            let v_len =
-                u16::from_le_bytes(buffer[at + 20..at + 22].try_into().unwrap()) as usize;
-            let r_len =
-                u16::from_le_bytes(buffer[at + 22..at + 24].try_into().unwrap()) as usize;
+            let v_len = u16::from_le_bytes(buffer[at + 20..at + 22].try_into().unwrap()) as usize;
+            let r_len = u16::from_le_bytes(buffer[at + 22..at + 24].try_into().unwrap()) as usize;
             let v_start = at + RULE_HDR;
             let v_end = v_start + v_len;
             let r_end = v_end + r_len;
@@ -523,7 +564,10 @@ pub fn list() -> Result<String> {
 }
 
 pub fn rule_count() -> Result<usize> {
-    Ok(list()?.lines().filter(|line| !line.trim().is_empty()).count())
+    Ok(list()?
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .count())
 }
 
 // ---------------------------------------------------------------------------
@@ -556,15 +600,17 @@ pub fn del_uid(uid: u32, uid_end: u32) -> Result<()> {
 /// nothing in the UI or the file said otherwise.
 pub fn add_uid_rule(uid: u32, uid_end: u32) -> Result<()> {
     add_uid(uid, uid_end)?;
-    remember_uid(uid, uid_end)
-        .with_context(|| format!("exempted uid {uid} in the kernel, but {RULES} could not be updated"))?;
+    remember_uid(uid, uid_end).with_context(|| {
+        format!("exempted uid {uid} in the kernel, but {RULES} could not be updated")
+    })?;
     Ok(())
 }
 
 pub fn del_uid_rule(uid: u32, uid_end: u32) -> Result<()> {
     del_uid(uid, uid_end)?;
-    forget_uid(uid, uid_end)
-        .with_context(|| format!("removed uid {uid} in the kernel, but {RULES} could not be updated"))?;
+    forget_uid(uid, uid_end).with_context(|| {
+        format!("removed uid {uid} in the kernel, but {RULES} could not be updated")
+    })?;
     Ok(())
 }
 
@@ -711,7 +757,9 @@ fn forget_uid(uid: u32, uid_end: u32) -> Result<()> {
 pub fn apply_rules() -> Vec<String> {
     let mut failures = Vec::new();
     for line in rules_text().lines() {
-        let Some((kind, rest)) = parse(line) else { continue };
+        let Some((kind, rest)) = parse(line) else {
+            continue;
+        };
         let mut fields = rest.split_whitespace();
         let first = fields.next().unwrap_or("");
         let second = fields.next().unwrap_or("");
@@ -756,8 +804,14 @@ pub fn print_status() {
     // `susfs_enabled` is the patched-image decision; `susfs_loaded` is the live module.
     // Both are userspace-owned, so the manager can tell "SUSFS is taking the hide" from
     // "nomount is simply unloaded because the switch was saved as SUSFS".
-    println!("susfs_enabled: {}", if crate::susfs::enabled() { 1 } else { 0 });
-    println!("susfs_loaded: {}", if crate::susfs::loaded() { 1 } else { 0 });
+    println!(
+        "susfs_enabled: {}",
+        if crate::susfs::enabled() { 1 } else { 0 }
+    );
+    println!(
+        "susfs_loaded: {}",
+        if crate::susfs::loaded() { 1 } else { 0 }
+    );
     println!("config_rules: {}", file_rule_count());
     if loaded() {
         match version() {
@@ -782,7 +836,10 @@ pub fn print_status() {
         println!("rules_file: {}", file_rule_count());
     }
     println!("list: {RULES}");
-    for line in rules_text().lines().filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#')) {
+    for line in rules_text()
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
+    {
         println!("  {line}");
     }
 }
@@ -825,7 +882,11 @@ mod tests {
         let on = simulate(table, rules, true);
         assert!(!on.contains("/system/x"), "target still mounted: {on}");
         assert!(on.contains("/data /dev/block/dm-1 f2fs"));
-        assert_eq!(simulate(table, rules, false), table, "off must restore the table");
+        assert_eq!(
+            simulate(table, rules, false),
+            table,
+            "off must restore the table"
+        );
     }
 
     #[test]
@@ -843,8 +904,14 @@ mod tests {
 
     #[test]
     fn rule_lines_need_a_kind_and_a_target() {
-        assert_eq!(parse("add /system/x /data/y"), Some(("add", "/system/x /data/y")));
-        assert_eq!(parse("  whiteout /system/x  "), Some(("whiteout", "/system/x")));
+        assert_eq!(
+            parse("add /system/x /data/y"),
+            Some(("add", "/system/x /data/y"))
+        );
+        assert_eq!(
+            parse("  whiteout /system/x  "),
+            Some(("whiteout", "/system/x"))
+        );
         assert_eq!(parse("# add /system/x /data/y"), None);
         assert_eq!(parse(""), None);
     }
@@ -852,7 +919,10 @@ mod tests {
     #[test]
     fn a_rule_entry_carries_both_lengths() {
         let entry = rule_entry("/system/etc/hosts", Some("/data/adb/csu/hosts"), 0, 0, 0).unwrap();
-        assert_eq!(entry.len(), RULE_HDR + "/system/etc/hosts".len() + "/data/adb/csu/hosts".len());
+        assert_eq!(
+            entry.len(),
+            RULE_HDR + "/system/etc/hosts".len() + "/data/adb/csu/hosts".len()
+        );
         let v_len = u16::from_le_bytes(entry[20..22].try_into().unwrap()) as usize;
         let r_len = u16::from_le_bytes(entry[22..24].try_into().unwrap()) as usize;
         assert_eq!(v_len, "/system/etc/hosts".len());
@@ -863,6 +933,9 @@ mod tests {
     fn a_whiteout_has_no_source() {
         let entry = rule_entry("/system/etc/hosts", None, FLAG_WHITEOUT, 0, 0).unwrap();
         assert_eq!(entry.len(), RULE_HDR + "/system/etc/hosts".len());
-        assert_eq!(u32::from_le_bytes(entry[0..4].try_into().unwrap()), FLAG_WHITEOUT);
+        assert_eq!(
+            u32::from_le_bytes(entry[0..4].try_into().unwrap()),
+            FLAG_WHITEOUT
+        );
     }
 }

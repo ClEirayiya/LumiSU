@@ -264,23 +264,11 @@ pub fn root_shell() -> Result<()> {
     }
 
     // we've make sure that -c is the last option and it already contains the whole command, no need to construct it again
-    let direct = exec_args.as_ref().map(|argv| argv.join(" "));
     let args = exec_args.unwrap_or_else(|| {
         matches
             .opt_str("c")
             .map_or_else(Vec::new, |cmd| vec!["-c".to_string(), cmd])
     });
-
-    // A command that writes a block device does not run until somebody says yes.
-    //
-    // This is the command layer: it sees what the caller typed, which the kernel
-    // cannot. A program that opens `/dev/block/...` itself never reaches this code —
-    // that is what the kernel layer is for.
-    if let Some(payload) = args.get(1).cloned().or(direct) {
-        if let Some(verdict) = crate::block_guard::inspect(&payload) {
-            crate::consent::require(&verdict)?;
-        }
-    }
 
     let mut free_idx = 0;
     if !matches.free.is_empty() && matches.free[free_idx] == "-" {
@@ -300,6 +288,9 @@ pub fn root_shell() -> Result<()> {
     // if there is no gid provided, use uid.
     let gid = gid.unwrap_or(uid);
     let executable = executable.as_ref().unwrap_or(&shell);
+    // Review the exact executable/argument vector; never reinterpret argv[1] as a command.
+    // The active kernel gate owns exec authorization; older kernels use the bounded fallback.
+    crate::script_review::before_su_exec(executable, &args)?;
     // https://github.com/topjohnwu/Magisk/blob/master/native/src/su/su_daemon.cpp#L408
     let arg0 = if is_login { "-" } else { executable };
 

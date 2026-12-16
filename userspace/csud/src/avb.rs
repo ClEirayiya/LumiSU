@@ -161,11 +161,7 @@ fn read_vbmeta(file: &mut File, offset: u64, size: u64) -> Result<Option<Vec<u8>
         return Ok(None);
     }
     let total = VBMETA_HEADER_SIZE as u64 + be64(&header, 12)? + be64(&header, 20)?;
-    if total > MAX_VBMETA_SIZE
-        || offset
-            .checked_add(total)
-            .is_none_or(|end| end > size)
-    {
+    if total > MAX_VBMETA_SIZE || offset.checked_add(total).is_none_or(|end| end > size) {
         return Ok(None);
     }
     let mut block = vec![0u8; total as usize];
@@ -179,7 +175,9 @@ fn descriptor_reference(block: &[u8], partition: &str) -> Option<Reference> {
     let auth = be64(block, 12).ok()? as usize;
     let desc_offset = be64(block, 96).ok()? as usize;
     let desc_size = be64(block, 104).ok()? as usize;
-    let start = VBMETA_HEADER_SIZE.checked_add(auth)?.checked_add(desc_offset)?;
+    let start = VBMETA_HEADER_SIZE
+        .checked_add(auth)?
+        .checked_add(desc_offset)?;
     let end = start.checked_add(desc_size)?;
     if end > block.len() {
         return None;
@@ -208,7 +206,9 @@ fn descriptor_reference(block: &[u8], partition: &str) -> Option<Reference> {
                 let name_at = body + 56 + DESCRIPTOR_RESERVED;
                 let name = block.get(name_at..name_at + name_len)?;
                 let salt = block.get(name_at + name_len..name_at + name_len + salt_len)?;
-                let digest = block.get(name_at + name_len + salt_len..name_at + name_len + salt_len + digest_len)?;
+                let digest = block.get(
+                    name_at + name_len + salt_len..name_at + name_len + salt_len + digest_len,
+                )?;
                 let reference = Reference {
                     kind: Kind::Hash,
                     digest: hex(digest),

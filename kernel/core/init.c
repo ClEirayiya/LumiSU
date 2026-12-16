@@ -31,6 +31,7 @@
 #include "feature/susfs_flag.h"
 #include "feature/security_guard.h"
 #include "feature/block_guard.h"
+#include "feature/script_guard.h"
 #include "infra/symbol_resolver.h"
 #include "preinit/preinit.h"
 
@@ -152,6 +153,7 @@ int __init claudsu_init(void)
     }
 
     csu_syscall_hook_init();
+    csu_script_guard_init();
 
     // Block modules early, before vendor modules are loaded in second stage.
     csu_module_blacklist_init();
@@ -229,6 +231,8 @@ int __init claudsu_init(void)
 
 void __exit claudsu_exit(void)
 {
+    // Cancel consent waits before removing the syscall and lifetime hooks.
+    csu_script_guard_exit();
     // Phase 1: Stop all hooks first to prevent new callbacks
     csu_syscall_hook_manager_exit();
     csu_security_guard_exit();

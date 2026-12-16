@@ -1,40 +1,28 @@
-## LumiSU 1.0.36-test
+## LumiSU 1.0.36-test（2026-12-16 脚本执行前审查补发）
 
-管理器版本代码 1000036，内核版本代码 32746。
+管理器版本代码 1000036，内核版本代码 32746。同版本号就地更新，替换本目录 APK。
 
-### 本轮修复
-- 修复内置 Zygisk v2.7 引擎 socket 标签与启动策略的集成错配；保持既有调用者身份校验、正常启动路径及权限集合。
-- 加入源码、引擎资产和启动策略一致性校验，以及 15 项变异回归。
-- 配置连接区分建连失败、通信中断、身份拒绝和非法回复，不再一概显示服务未运行。
-- 运行状态读取使用 runtime_status；模块清单缺失或扫描失败显示未知，不将已枚举误报为模块已执行。
-- 保留此前的 SUSFS 首次修补资格、可关闭警告弹窗、平板导航位置及设备身份显示配置功能。
+### 本轮变更
+- 将分区/脚本拦截升级为执行前授权审查：内核 execve/execveat 门禁等待队列、来源与进程身份核验、受限静态分析、结构化报告及动态授权记录。
+- 管理器新增脚本审查面板与安全中心入口：允许/拒绝、临时授权撤销、直接确认、可配置超时与来源策略；AI 支持 OpenAI 兼容、Anthropic Messages、Gemini generateContent 三种原生协议，默认仅展示协议/模型/密钥，密钥不入 URL。
+- 修复首次安装后内核拦截未启用：设置已开启但 broker 未注册时刷新显式执行 ensure 并等待内核注册，启动失败日志有界可读。
+- 保留此前 SUSFS 首次修补资格、可关闭警告弹窗、平板导航、设备身份配置及内置 Zygisk 修复。
 
-### 验证与验收
-- 用户于 2026-12-15 确认 1.0.36 可用并要求推送仓库；这是用户验收记录，不是新增的自动化真机日志。
-- Manager 全量：88 suites / 562 tests，0 failures / errors / skipped。
-- 28 项 Rust 夹具、3 项 Python 驱动及 15 项 socket 契约回归通过。
-- 16 个 KMI/架构模块、双 csuinit、双 csud 已重编；来源、签名、APK 内指纹与 16 KB ELF 对齐核验通过。
-- Android cargo check 通过；全仓 Clippy 仍有 163 errors / 74 warnings，全仓格式检查仍未通过，不标为全绿。
-- 1.0.34 故障候选及 1.0.35 诊断候选已由本版替代。
-- 本次更新主分支和仓库发布文件，不创建标签或 GitHub Release。
-
-
-
-version_code: 1000036
-sha256: 962fc03bd9e88a258f0c4165a94ff270c83de8f6425074fbee97a16f87baf896
-size: 10824937
-source_fingerprint: a9b43ad30d1b4515ad40fa1bacfa4ffeacca86da886f3f345e6989863e4ed7be
-
-### 1.0.36 补发：内置 Zygisk 初始化桥接
-- 恢复被移除的 sys_bridge 目标与 init-agent 注入路径：监控进程先把 libsys_bridge.so 注入 PID 1，注入成功后脱离，不再默认以 PTRACE_O_TRACEFORK 常驻抓取 init。
-- csud 将 libsys_bridge.so 与既有引擎资产一并写入 /data/system/app_cache/lib64；config.prop 不含 init_agent=0 时默认启用；桥接缺失或注入失败时仍回退旧 ptrace 路径。
-- 重建 16 个 KMI 模块、双 csuinit、双 csud 与 zygisk 资产；清单新增 libsys_bridge.so 摘要校验，provenance aarch64=8 / x86_64=8。
-- 管理器 88 suites / 562 tests 全绿；socket 契约 15 项、zygisk 状态 4 项（含 Rust 19+16）通过。
-- 同版本号就地补发，替换本目录 APK。
+### 验证
+- Manager 全量：93 suites / 618 tests，0 failures / errors / skipped。
+- Rust：授权模块 30 项、分析器 12 项、block_guard 18 项通过。
+- 16 个 KMI/架构模块、双 csuinit、双 libcsud.so 重编；provenance aarch64=8 / x86_64=8，APK 内原生库 16 KB 对齐并嵌入源码指纹。
+- Android cargo check 与 rustfmt --check 通过；全 crate Clippy 仍有 151 处既有 deny 级 lint，未记为通过。
+- 未记录目标设备安装、内核加载或端到端脚本拦截验收。
 
 ### APK 校验
 
 version_code: 1000036
-sha256: 962fc03bd9e88a258f0c4165a94ff270c83de8f6425074fbee97a16f87baf896
-size: 10824937
-source_fingerprint: a9b43ad30d1b4515ad40fa1bacfa4ffeacca86da886f3f345e6989863e4ed7be
+sha256: e2b3a704bd37d2cdd0962052b3aa869cdb5fe826753b2b7861df1be66a182b4e
+size: 11110969
+source_fingerprint: 336a63bd19dbcaeb303be1e572abfd2cc0f5548a56d4483ba3f2dcee4a5e8abc
+
+### 历史：1.0.36 补发（Zygisk 初始化桥接与 socket 策略）
+- 修复内置 Zygisk v2.7 引擎 socket 标签与启动策略集成错配，并恢复 init-agent 桥接，失败时回退旧 ptrace 路径。
+- 之前构建：sha256 962fc03bd9e88a258f0c4165a94ff270c83de8f6425074fbee97a16f87baf896 / size 10824937 / source_fingerprint a9b43ad30d1b4515ad40fa1bacfa4ffeacca86da886f3f345e6989863e4ed7be。
+- 2026-12-15 用户确认当时版本可用；该验收早于本次脚本审查候选，不用于本次真机结论。

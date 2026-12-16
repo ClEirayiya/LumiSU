@@ -1,0 +1,111 @@
+# Script execution review
+
+## Status and scope
+
+This feature reviews recognized native `execve`/`execveat` script entries before the original syscall runs. It is an execution-consent gate, not a shell sandbox and not an isolation boundary against a program already holding unrestricted root. Enabling it does not make every possible interpreter, in-process VM, shell builtin, or future stdin command observable. The manager displays the actual kernel capability and these limits.
+
+## Why the previous partition prompt was wrong
+
+- `block_guard::inspect` used to assign `Fatal`/unknown partition to every unrecognized interpreter invocation, even when there was no write. That fallback is removed. Unknown script content now belongs to script review.
+- The old manager target fallback was `?`; the new fallback is an explicit unknown target, with no fabricated partition name.
+- Unknown byte ranges no longer imply the entire partition. Existing direct partition writes continue through their dedicated guard.
+- `su` used to join argv and sometimes inspect its second argument instead of the executable. The integration now carries the actual program and argument vector.
+
+## Architecture
+
+1. `kernel/feature/script_guard.c` classifies supported script starts and captures a bounded argument vector in the syscall body. It does not wait in a kprobe or a tracepoint. It tracks originating app/shell UIDs across supported grants and process creation, rather than trusting a process name.
+2. An independent ABI in `uapi/script_guard.h` supplies CONFIG, POLL, ANSWER and STATUS. Pending queue capacity is 32, the deadline is 5–120 seconds (default 90), IDs are monotonic and decisions are request-specific. Stop/timeout/cancellation denies the pending invocation.
+3. `userspace/csud/src/script_review/kernel.rs` validates ABI framing and cross-checks the captured process start against proc, including the broker time namespace. It denies undecodable input.
+4. `process.rs` records UID, PID, parent and bounded ancestry; package names shown by the manager come from PackageManager by UID, not caller-supplied strings.
+5. `collector.rs` reads regular files within the requesting process root/mount view, with byte/file/depth limits and inode/hash revalidation. No script is executed during analysis.
+6. `analysis.rs` parses shell words, quoting, assignments, redirects and supported control/call forms. It reasons about command arguments and targets, not words inside comments or quoted output. Dynamic or unsupported behavior is incomplete.
+7. `store.rs` publishes private nonce requests and atomic one-shot answers, with UID/content/argument digest-scoped, expiring grants and redacted history.
+8. `mod.rs` waits for explicit approval, rechecks captured source files, and only then sends a request-specific allow. A cold manager is opened with an ID only. Full request contents are never placed in the launch intent.
+9. The manager presents a dynamic report and explicit allow/deny controls. AI has no execution or authorization callback.
+
+## Supported source and lifetime rules
+
+- App IDs (including secondary Android users) and ADB/terminal shell UID sources are candidates; a successful root transition preserves the pre-grant source. Supported native child creation inherits that record.
+- A real PID/task lifetime, not a cached numeric PID alone, identifies a source. Allocation/tracking failures must fail closed before granting a new external privileged execution path.
+- PID 1, kernel threads and OS service UIDs are not held behind an approval UI. The broker activates after boot completion; it does not alter init_boot, OTA or recovery startup.
+- An APK living on a system partition is not by itself trusted. Preinstalled apps using ordinary app UIDs are not automatically exempt.
+- No environment variable, process name, shell path or display label grants a trusted-system exemption.
+
+## Review and authorization
+
+The report separates observed targets/effects from uncertainty. Risk labels are `safe`, `low`, `medium`, `high`, `critical`, `unknown`; safe means no obvious risky operation was found in the captured, supported static input, not a proof of runtime safety. Known severe findings are retained even if another part of the analysis is incomplete.
+
+Every request contains source evidence, program/argv, working directory, creation/expiry, content digest, source identities, findings, targets, affected scopes, reasons and limitations. Unknown information stays unknown.
+
+- `allow`: applies to that request only; it never creates a whitelist.
+- `deny`: blocks that invocation. Closing the UI or missing its deadline is not approval.
+- `temporary`: explicit opt-in for complete non-high-risk reports only; binds UID, program/arguments/working directory and source digests, for at most one hour. It is revocable.
+- Source policies are `ask` or `deny`, never an implicit permanent allow. There is no hidden permanent whitelist.
+- The direct-confirm setting only removes the typing step; clicking remains required. Severe/unknown/incomplete reports still require an extra acknowledgement.
+
+A temporary grant is not published while consent is merely being collected. Required history writes and final source/process/expiry checks run first; the kernel must then accept that request-specific handoff. A cancelled/expired handoff or failed history write leaves no new grant. On older kernels, the boundary is permission to return to the final pre-exec call, not observed execution success. Grant publication uses an atomic no-replace rename. A failure before publication means this execution remains a one-off; a directory-sync failure after rename is explicitly reported as already published with unconfirmed durability, never as an absent grant. Neither a later grant-write error nor a later audit warning can retroactively deny an accepted handoff.
+
+## Static input bounds
+
+- At most 256 captured argv items / 8192 argv bytes in the kernel.
+- At most 32 source files, 64 KiB each / 256 KiB total and four levels of script references.
+- The analyzer limits tokens, commands and findings. Every exhausted bound marks the analysis incomplete.
+- Ordinary symlinks are resolved within a pinned process root when `openat2` is supported. Magic links, virtual/special files and unsafe fallback paths are rejected, not silently read from the broker namespace.
+- Already captured file identities and hashes are checked again immediately before release. This narrows but does not eliminate the later file/dependency TOCTOU window.
+
+## Remote AI and privacy
+
+No network request occurs while opening a prompt, parsing a report, polling pending items or displaying history. The user must configure a provider, open the explicit AI panel, preview the exact payload and confirm sending it. Without configuration, the UI shows configuration status and an entry to configure it, not a fake analysis button.
+
+Settings default to protocol, model and API key. OpenAI-compatible chat, Anthropic Messages and Gemini generateContent have native request/authentication/response handling; provider label and full endpoint are advanced overrides. Existing encrypted configurations without a protocol remain OpenAI-compatible. A saved key is reused only when protocol, endpoint and model are unchanged, and keys are never placed in a URL.
+
+The default payload is an allowlisted projection of risk/category/completeness and counts, without source text, full paths, command arguments, device identity or process details. Full content requires a separate opt-in and comes only from that live request. Source path/digest consistency is checked before sending. The provider client is separate from the app-wide networking client, uses HTTPS, has time/response bounds, and does not follow redirects or add device headers. API keys are encrypted with AndroidKeyStore in no-backup storage. Provider errors and logs do not echo secrets.
+
+AI output is untrusted advisory text. It does not change local risk findings, authorize execution, obtain root, execute tools, or create a grant.
+
+## Audit data
+
+Pending content is root-private and removed after decision/expiry. Persistent history is bounded to 128 items and excludes raw script text, argv, file paths, process executable chains and free-text findings. It retains request digest, source UID, risk/category summary, decision and an honest outcome state. An exec handoff is not reported as a successful command exit. Full process exit status is not available from this pre-exec queue.
+
+## CLI
+
+```sh
+csud script-review config
+csud script-review config direct_confirm=1
+csud script-review pending
+csud script-review show REQUEST_ID
+csud script-review content REQUEST_ID
+csud script-review answer REQUEST_ID deny DIGEST
+csud script-review answer REQUEST_ID allow DIGEST --acknowledged
+csud script-review history
+csud script-review grants
+csud script-review revoke GRANT_ID
+csud script-review source-policy UID ask
+csud script-review check 'getprop ro.product.model'
+```
+
+`check` only analyzes its argument. It never evaluates it. Control commands require root; source labels are never accepted as authority.
+
+## Known boundaries
+
+- Existing shell builtins, `source`/`eval`, future stdin and interactive sessions do not necessarily create exec syscalls. A bare interactive shell is not itself treated as a submitted script.
+- Compatibility (32-bit) syscalls are not covered by the native dispatcher. Renamed/custom interpreters and in-process execution can escape classifier coverage.
+- Static analysis assumes standard command semantics unless explicit environment/alias or unknown executable information makes it incomplete. It does not simulate all external programs, network replies, devices or conditional runtime states.
+- A process already orphaned before origin tracking was enabled may have no recoverable source evidence. Such coverage must not be claimed retroactively.
+- Revalidating argv, source files and identity is not an immutable execution snapshot. Runtime changes, inherited environment and dependency races remain limits.
+- Enabling or refreshing a supported but inactive gate explicitly reconciles the saved setting with the broker. Startup waits for actual kernel registration and reports a bounded startup error; a requested toggle is not presented as an active gate.
+- The dedicated broker keeps its main polling thread alive. Main-thread exit or a non-leader exec that replaces its leader marks the broker offline and denies pending requests; surviving secondary threads alone do not preserve registration.
+- Root can intentionally disable the feature, edit policy, or replace the monitor. This mechanism does not contain unrestricted root code.
+- Candidate source/test success alone does not prove target-device boot, kernel hook coverage, UI launch permission or end-to-end interception. Those require matching-device validation.
+
+## Validation commands
+
+```sh
+python3 scripts/test_script_analysis.py
+python3 scripts/test_script_review.py
+cd manager
+./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --offline
+./gradlew :app:testDebugUnitTest --offline --rerun
+```
+
+The final validation report must distinguish host tests, Android-target compile, kernel builds, signed APK verification and actual device acceptance. No target device acceptance is recorded yet.

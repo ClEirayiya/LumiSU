@@ -412,12 +412,7 @@ where
     relocate_and_load(data, params, resolve, false)
 }
 
-fn relocate_and_load<F>(
-    data: &[u8],
-    params: &CStr,
-    resolve: F,
-    require_claudsu: bool,
-) -> Result<()>
+fn relocate_and_load<F>(data: &[u8], params: &CStr, resolve: F, require_claudsu: bool) -> Result<()>
 where
     F: FnOnce(&[&str]) -> Result<Vec<Option<u64>>>,
 {
@@ -617,17 +612,26 @@ pub fn validate_claudsu_module(data: &[u8]) -> Result<()> {
 /// An absent, duplicated or malformed record is not evidence of kernel compatibility.
 pub fn module_vermagic(data: &[u8]) -> Result<&str> {
     let elf = Elf::parse(data).context("Invalid module ELF")?;
-    let mut sections = elf.section_headers.iter().filter(|s| {
-        elf.shdr_strtab.get_at(s.sh_name) == Some(".modinfo")
-    });
+    let mut sections = elf
+        .section_headers
+        .iter()
+        .filter(|s| elf.shdr_strtab.get_at(s.sh_name) == Some(".modinfo"));
     let info = sections.next().context("Missing .modinfo")?;
-    if sections.next().is_some() { bail!("Ambiguous .modinfo sections"); }
+    if sections.next().is_some() {
+        bail!("Ambiguous .modinfo sections");
+    }
     let start = usize::try_from(info.sh_offset)?;
-    let end = start.checked_add(usize::try_from(info.sh_size)?).context("Invalid .modinfo bounds")?;
+    let end = start
+        .checked_add(usize::try_from(info.sh_size)?)
+        .context("Invalid .modinfo bounds")?;
     let records = data.get(start..end).context("Truncated .modinfo")?;
-    let mut values = records.split(|&b| b == 0).filter_map(|r| r.strip_prefix(b"vermagic="));
+    let mut values = records
+        .split(|&b| b == 0)
+        .filter_map(|r| r.strip_prefix(b"vermagic="));
     let value = std::str::from_utf8(values.next().context("Missing module vermagic")?)?.trim();
-    if value.is_empty() || values.next().is_some() { bail!("Empty or ambiguous module vermagic"); }
+    if value.is_empty() || values.next().is_some() {
+        bail!("Empty or ambiguous module vermagic");
+    }
     Ok(value)
 }
 

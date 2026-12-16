@@ -12,7 +12,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use sha256::digest_file;
 
 use crate::csucalls;
@@ -125,7 +125,11 @@ fn save_rules(rules: &[Rule]) -> Result<()> {
 
 fn save_mode(mode: u32) -> Result<()> {
     fs::create_dir_all(dir()).with_context(|| format!("mkdir {}", dir().display()))?;
-    let text = if mode == MODE_ENFORCE { "enforce\n" } else { "observe\n" };
+    let text = if mode == MODE_ENFORCE {
+        "enforce\n"
+    } else {
+        "observe\n"
+    };
     fs::write(mode_path(), text).with_context(|| "write security.mode")?;
     Ok(())
 }
@@ -155,7 +159,11 @@ fn to_kernel(rules: &[Rule]) -> Vec<csucalls::KernelRule> {
                 flags: if rule.once { RULE_ONCE } else { 0 },
                 allow: rule.allow,
                 verdict: rule.verdict,
-                hash: rule.sha256.as_deref().and_then(hash_prefix).unwrap_or([0u8; 16]),
+                hash: rule
+                    .sha256
+                    .as_deref()
+                    .and_then(hash_prefix)
+                    .unwrap_or([0u8; 16]),
                 subject,
             }
         })
@@ -198,7 +206,11 @@ fn push_with_blocks(mode: u32) -> Result<()> {
     let gate = crate::consent::settings();
     let enforcing_blocks = block_gate_enforcing();
     let mut rules = load_rules();
-    if enforcing_blocks && !rules.iter().any(|rule| rule.kind == KIND_BLOCK && rule.subject == "*") {
+    if enforcing_blocks
+        && !rules
+            .iter()
+            .any(|rule| rule.kind == KIND_BLOCK && rule.subject == "*")
+    {
         rules.push(Rule {
             kind: KIND_BLOCK,
             subject: "*".to_string(),
@@ -223,7 +235,11 @@ fn push_with_blocks(mode: u32) -> Result<()> {
         &[],
     )?;
     push(
-        if mode == MODE_ENFORCE || enforcing_blocks { MODE_ENFORCE } else { MODE_OBSERVE },
+        if mode == MODE_ENFORCE || enforcing_blocks {
+            MODE_ENFORCE
+        } else {
+            MODE_OBSERVE
+        },
         &rules,
     )
 }
@@ -250,18 +266,33 @@ pub fn apply_kernel() -> (bool, &'static str) {
 }
 
 /// Whether a call would be allowed, with the same matching the kernel does.
-pub fn decide(rules: &[Rule], mode: u32, kind: u32, subject: &str, sha256: Option<&str>) -> (bool, &'static str) {
+pub fn decide(
+    rules: &[Rule],
+    mode: u32,
+    kind: u32,
+    subject: &str,
+    sha256: Option<&str>,
+) -> (bool, &'static str) {
     for rule in rules {
         if rule.kind != kind || rule.subject != subject {
             continue;
         }
         if let Some(want) = rule.sha256.as_deref() {
-            let matches = sha256.map(|have| have.eq_ignore_ascii_case(want)).unwrap_or(false);
+            let matches = sha256
+                .map(|have| have.eq_ignore_ascii_case(want))
+                .unwrap_or(false);
             if !matches {
                 continue;
             }
         }
-        return (rule.allow, if rule.once { "whitelisted-once" } else { "whitelisted" });
+        return (
+            rule.allow,
+            if rule.once {
+                "whitelisted-once"
+            } else {
+                "whitelisted"
+            },
+        );
     }
     (mode != MODE_ENFORCE, "not-whitelisted")
 }
@@ -346,7 +377,14 @@ fn status() -> Result<i32> {
     let (_, kernel) = apply_kernel();
     // Draining here is what makes the numbers below the kernel's, not a remembered count.
     let drained = drain(64).unwrap_or(0);
-    println!("mode: {}", if mode == MODE_ENFORCE { "enforce" } else { "observe" });
+    println!(
+        "mode: {}",
+        if mode == MODE_ENFORCE {
+            "enforce"
+        } else {
+            "observe"
+        }
+    );
     println!("version: {}", crate::defs::FULL_VERSION);
     println!("rules: {}", rules.len());
     println!("events: {}", count_log_lines());
@@ -372,7 +410,10 @@ fn events(args: &[String]) -> Result<i32> {
         .clamp(1, 256);
     let drained = drain(max)?;
     let text = fs::read_to_string(log_path()).unwrap_or_default();
-    let lines: Vec<&str> = text.lines().filter(|line| !line.trim().is_empty()).collect();
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
     println!("drained: {drained}");
     println!("events: {}", lines.len());
     for line in lines.iter().rev().take(max as usize) {
@@ -412,13 +453,20 @@ fn add(args: &[String]) -> Result<i32> {
     save_rules(&rules)?;
     sync_kernel()?;
     println!("rules: {}", rules.len());
-    println!("added: {} {} {}", describe(kind), subject, if once { "once" } else { "always" });
+    println!(
+        "added: {} {} {}",
+        describe(kind),
+        subject,
+        if once { "once" } else { "always" }
+    );
     Ok(0)
 }
 
 fn remove(args: &[String]) -> Result<i32> {
     let kind = parse_kind(args.first().ok_or_else(|| anyhow!("remove needs a kind"))?)?;
-    let subject = args.get(1).ok_or_else(|| anyhow!("remove needs a subject"))?;
+    let subject = args
+        .get(1)
+        .ok_or_else(|| anyhow!("remove needs a subject"))?;
     let mut rules = load_rules();
     let before = rules.len();
     rules.retain(|rule| !(rule.kind == kind && &rule.subject == subject));
@@ -446,7 +494,14 @@ fn set_mode(args: &[String]) -> Result<i32> {
     if load_mode() != mode {
         bail!("the mode file did not read back as written");
     }
-    println!("mode: {}", if mode == MODE_ENFORCE { "enforce" } else { "observe" });
+    println!(
+        "mode: {}",
+        if mode == MODE_ENFORCE {
+            "enforce"
+        } else {
+            "observe"
+        }
+    );
     println!("kernel: ok");
     Ok(0)
 }
@@ -454,7 +509,9 @@ fn set_mode(args: &[String]) -> Result<i32> {
 #[allow(deprecated)]
 fn check(args: &[String]) -> Result<i32> {
     let kind = parse_kind(args.first().ok_or_else(|| anyhow!("check needs a kind"))?)?;
-    let subject_arg = args.get(1).ok_or_else(|| anyhow!("check needs a subject"))?;
+    let subject_arg = args
+        .get(1)
+        .ok_or_else(|| anyhow!("check needs a subject"))?;
     let mode = load_mode();
     let rules = load_rules();
 
@@ -481,7 +538,14 @@ fn check(args: &[String]) -> Result<i32> {
     println!("kind: {}", describe(kind));
     println!("subject: {subject}");
     println!("sha256: {}", hash.as_deref().unwrap_or("-"));
-    println!("mode: {}", if mode == MODE_ENFORCE { "enforce" } else { "observe" });
+    println!(
+        "mode: {}",
+        if mode == MODE_ENFORCE {
+            "enforce"
+        } else {
+            "observe"
+        }
+    );
     Ok(0)
 }
 
@@ -496,7 +560,14 @@ fn clear() -> Result<i32> {
 
 fn list() -> Result<i32> {
     let rules = load_rules();
-    println!("mode: {}", if load_mode() == MODE_ENFORCE { "enforce" } else { "observe" });
+    println!(
+        "mode: {}",
+        if load_mode() == MODE_ENFORCE {
+            "enforce"
+        } else {
+            "observe"
+        }
+    );
     println!("rules: {}", rules.len());
     for rule in &rules {
         println!(

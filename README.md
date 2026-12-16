@@ -40,10 +40,11 @@ Upstream license, attribution and endpoint references are preserved.
 The generated `*.ko`, `libcsud.so` and `csuinit` files are not committed and
 must be built locally. Their directories also contain tracked metadata and
 third-party assets. `releases/` contains the signed `1.0.36-test` APK and matching
-release notes. This version corrects the v2.7 engine socket/boot-policy mismatch
-and includes the diagnostic error-handling regressions. The user confirmed the
-build works on 2026-12-15; this is user acceptance, not a separately recorded
-automated device run. Updating the repository does not create a GitHub Release.
+release notes. This build adds the pre-execution script review stack (kernel
+execution gate, csud broker, manager panels and configurable AI protocols) and
+reconciles an inactive script gate with the broker on refresh. Device-side
+end-to-end validation of the script gate has not been recorded. Updating the
+repository does not create a GitHub Release.
 
 ### Kernel module
 
@@ -91,13 +92,14 @@ python3 scripts/check_consistency.py
 ```
 
 The `1.0.36-test` build (manager version code 1000036, kernel version code 32746)
-was built from `969b9d91da1e895960b02c33f7aded7d9dc57008e03be3c20bb968da582a0650`.
-The signed APK is 10,814,677 bytes with SHA-256
-`1005064e6b4aace3bafdda6141f102d4b8735bc0ce4ed8ba64f11ea342d47e27`.
-All 16 KMI/architecture combinations and both native daemon variants were rebuilt.
-Local verification passed 562 manager tests, 28 Rust fixtures, 3 Python driver tests
-and 15 socket-contract tests. Android cargo check passed; full-tree Clippy and
-format checks still report existing issues and are not claimed to pass.
+was built from `336a63bd19dbcaeb303be1e572abfd2cc0f5548a56d4483ba3f2dcee4a5e8abc`.
+The signed APK is 11,110,969 bytes with SHA-256
+`e2b3a704bd37d2cdd0962052b3aa869cdb5fe826753b2b7861df1be66a182b4e`.
+All 16 KMI/architecture combinations, both csuinit loaders and both native daemon variants were rebuilt.
+Local verification passed 618 manager tests (93 suites), 30 Rust authorization fixtures,
+12 analyzer fixtures and 18 block-guard tests. `cargo fmt --all -- --check` and Android
+cargo check passed; full-tree Clippy still reports 151 existing deny-level lints and is
+not claimed to pass. Script-gate device installation and end-to-end interception are not yet verified.
 The earlier `1.0.34-test` candidate remains superseded after its Zygisk failure report.
 Every module records its source hash in `.modinfo` as `claudsu_source_hash`, the daemon reports it
 through `CSU_IOCTL_GET_BUILD_INFO`, and the manager compares the running hash with the
@@ -136,8 +138,8 @@ See `SECURITY.md`.
 ## 中文简介
 
 LumiSU 是基于 KernelSU 的 Android root 管理器：内核模块 + Rust 守护进程 + Kotlin 管理器。
-内核模块、守护进程需本地构建；`releases/` 提供 1.0.36 签名 APK 与对应说明，包含 Zygisk v2.7 socket/启动策略匹配修复及诊断错误处理。
-用户已于 2026-12-15 确认此版本可用；该结论来自用户验收，不冒称另有自动化真机复测。仅推送仓库，不自动创建标签或 GitHub Release。
+内核模块、守护进程需本地构建；`releases/` 提供 1.0.36 签名 APK 与对应说明，包含脚本执行前审查（内核门禁、csud broker、管理器面板与可配置 AI 协议）及 Zygisk v2.7 socket/启动策略匹配修复。
+脚本门禁尚未记录真机安装与端到端拦截验收；仅推送仓库，不自动创建标签或 GitHub Release。
 内核侧防护由模块注册的 LSM 钩子实现；若目标内核镜像缺少这些钩子，设备仍可启动，
 但对应防护会静默失效。构建前置、源码指纹与签名参数见上文英文部分。
 

@@ -8,6 +8,7 @@
 
 #include "policy/allowlist.h"
 #include "selinux/selinux.h"
+#include "feature/script_guard.h"
 
 // Tracepoint registration count management
 // == 1: just us
@@ -44,7 +45,8 @@ void csu_clear_task_tracepoint_flag_if_needed(struct task_struct *t)
 {
     unsigned long flags;
     spin_lock_irqsave(&tracepoint_reg_lock, flags);
-    if (tracepoint_reg_count <= 1) {
+    if (tracepoint_reg_count <= 1 && !csu_script_guard_enabled() &&
+        !csu_script_guard_needs_mark(t)) {
         csu_clear_task_tracepoint_flag(t);
     }
     spin_unlock_irqrestore(&tracepoint_reg_lock, flags);
@@ -56,7 +58,7 @@ static void handle_process_mark(bool mark)
     struct task_struct *p, *t;
     read_lock(&tasklist_lock);
     for_each_process_thread (p, t) {
-        if (mark)
+        if (mark || csu_script_guard_enabled() || csu_script_guard_needs_mark(t))
             csu_set_task_tracepoint_flag(t);
         else
             csu_clear_task_tracepoint_flag(t);
@@ -81,6 +83,10 @@ void csu_mark_running_process_locked(void)
     for_each_process_thread (p, t) {
         if (t->pid != 1 && !t->mm) {
             // skip kernel threads, but always allow pid 1
+            continue;
+        }
+        if (csu_script_guard_enabled() || csu_script_guard_needs_mark(t)) {
+            csu_set_task_tracepoint_flag(t);
             continue;
         }
         int uid = task_uid(t).val;
@@ -140,20 +146,28 @@ int csu_get_task_mark(pid_t pid)
 int csu_set_task_mark(pid_t pid, bool mark)
 {
     struct task_struct *task;
+    unsigned long flags;
     int ret = -ESRCH;
 
+    if (!mark && csu_script_guard_enabled())
+        return -EBUSY;
     rcu_read_lock();
     task = find_task_by_vpid(pid);
     if (task) {
         get_task_struct(task);
         rcu_read_unlock();
-        if (mark) {
-            csu_set_task_tracepoint_flag(task);
+        csu_tp_marker_lock(&flags);
+        if (!mark && (csu_script_guard_enabled() || csu_script_guard_needs_mark(task))) {
+            ret = -EBUSY;
         } else {
-            csu_clear_task_tracepoint_flag(task);
+            if (mark)
+                csu_set_task_tracepoint_flag(task);
+            else
+                csu_clear_task_tracepoint_flag(task);
+            ret = 0;
         }
+        csu_tp_marker_unlock(&flags);
         put_task_struct(task);
-        ret = 0;
     } else {
         rcu_read_unlock();
     }

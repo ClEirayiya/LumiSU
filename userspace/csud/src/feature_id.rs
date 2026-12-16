@@ -83,11 +83,12 @@ impl FeatureId {
             Self::BootStateSpoof => {
                 "Boot State Spoof - report a locked, green bootloader state instead of the real one (unlock state, warranty bit, dm-verity state)"
             }
-            Self::SpoofMask => "Spoof Mask - which boot-state properties the kernel may rewrite (CSU_SPOOF_* bits); 0x3f is every property this build knows",
+            Self::SpoofMask => {
+                "Spoof Mask - which boot-state properties the kernel may rewrite (CSU_SPOOF_* bits); 0x3f is every property this build knows"
+            }
             Self::Susfs => {
                 "SUSFS - load the susfs module at boot; it hides modules and paths from apps. Fixed when the image is patched, readable at runtime"
             }
-
         }
     }
 }

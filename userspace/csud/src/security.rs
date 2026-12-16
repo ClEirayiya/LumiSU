@@ -57,7 +57,11 @@ pub fn log_line(kind: &str, verdict: &Verdict, detail: &str) -> String {
     format!(
         "{at} {kind} tier={} target={} detail={detail}",
         verdict.tier.label(),
-        verdict.partition.as_deref().or(verdict.device.as_deref()).unwrap_or("?")
+        verdict
+            .partition
+            .as_deref()
+            .or(verdict.device.as_deref())
+            .unwrap_or("?")
     )
 }
 
@@ -86,11 +90,17 @@ fn parents() -> HashMap<i32, i32> {
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(name) = name.to_str() else { continue };
-        let Ok(pid) = name.parse::<i32>() else { continue };
-        let Ok(stat) = fs::read_to_string(format!("/proc/{pid}/stat")) else { continue };
+        let Ok(pid) = name.parse::<i32>() else {
+            continue;
+        };
+        let Ok(stat) = fs::read_to_string(format!("/proc/{pid}/stat")) else {
+            continue;
+        };
         // The second field is the command in parentheses and may contain spaces, so the
         // ppid is read after the closing parenthesis rather than by splitting the line.
-        let Some(close) = stat.rfind(')') else { continue };
+        let Some(close) = stat.rfind(')') else {
+            continue;
+        };
         let rest: Vec<&str> = stat[close + 1..].split_whitespace().collect();
         if let Some(ppid) = rest.get(1).and_then(|value| value.parse::<i32>().ok()) {
             map.insert(pid, ppid);
@@ -180,7 +190,10 @@ fn kill_tree(caller: i32, map: &HashMap<i32, i32>) -> Vec<i32> {
     }
     let mut killed = Vec::new();
     for pid in victims {
-        if pid <= 2 || pid == me || PROTECTED_COMM.contains(&comm_of(pid).as_str()) || is_manager(pid)
+        if pid <= 2
+            || pid == me
+            || PROTECTED_COMM.contains(&comm_of(pid).as_str())
+            || is_manager(pid)
         {
             continue;
         }
@@ -213,7 +226,11 @@ fn kill_matching(targets: &[String]) -> Vec<i32> {
         let Some(parent) = fs::read_to_string(format!("/proc/{walk}/stat"))
             .ok()
             .and_then(|text| text.rsplit(')').next().map(str::to_string))
-            .and_then(|rest| rest.split_whitespace().next().and_then(|v| v.parse::<i32>().ok()))
+            .and_then(|rest| {
+                rest.split_whitespace()
+                    .next()
+                    .and_then(|v| v.parse::<i32>().ok())
+            })
         else {
             break;
         };
@@ -269,7 +286,10 @@ fn program_of(command: &str) -> Option<PathBuf> {
 
 fn removable(path: &Path) -> bool {
     let text = path.to_string_lossy();
-    if !REMOVABLE_PREFIXES.iter().any(|prefix| text.starts_with(prefix)) {
+    if !REMOVABLE_PREFIXES
+        .iter()
+        .any(|prefix| text.starts_with(prefix))
+    {
         return false;
     }
     match fs::symlink_metadata(path) {
@@ -280,7 +300,10 @@ fn removable(path: &Path) -> bool {
 
 fn quarantine(path: &Path) -> Result<PathBuf> {
     fs::create_dir_all(QUARANTINE).with_context(|| format!("create {QUARANTINE}"))?;
-    let _ = fs::set_permissions(QUARANTINE, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    let _ = fs::set_permissions(
+        QUARANTINE,
+        std::os::unix::fs::PermissionsExt::from_mode(0o700),
+    );
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -306,7 +329,15 @@ pub fn terminate(verdict: &Verdict) -> Result<Vec<String>> {
     notes.push(if killed.is_empty() {
         "no process was still running".to_string()
     } else {
-        format!("terminated {} process(es): {}", killed.len(), killed.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(" "))
+        format!(
+            "terminated {} process(es): {}",
+            killed.len(),
+            killed
+                .iter()
+                .map(|p| p.to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        )
     });
 
     let mut removed = String::from("none");
@@ -356,10 +387,18 @@ pub fn terminate_batch(verdict: &Verdict, targets: &[String]) -> Result<Vec<Stri
         format!(
             "stopped {} other process(es) working on the same targets: {}",
             extra.len(),
-            extra.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(" ")
+            extra
+                .iter()
+                .map(|p| p.to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
         )
     });
-    append_log(&log_line("batch", verdict, &format!("killed={}", extra.len())));
+    append_log(&log_line(
+        "batch",
+        verdict,
+        &format!("killed={}", extra.len()),
+    ));
     Ok(notes)
 }
 
@@ -415,9 +454,15 @@ pub fn events(limit: usize) -> Result<Vec<String>> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(e).with_context(|| format!("read {LOG}")),
     };
-    let lines: Vec<&str> = text.lines().filter(|line| !line.trim().is_empty()).collect();
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
     let start = lines.len().saturating_sub(limit);
-    Ok(lines[start..].iter().map(|line| (*line).to_string()).collect())
+    Ok(lines[start..]
+        .iter()
+        .map(|line| (*line).to_string())
+        .collect())
 }
 
 /// One screenful for the manager's security panel.
@@ -426,7 +471,8 @@ pub fn status() -> String {
     let quarantined = fs::read_dir(QUARANTINE)
         .map(|entries| entries.flatten().count())
         .unwrap_or(0);
-    let mut out = format!("events: {count}\nquarantine: {quarantined}\nlog: {LOG}\ndir: {QUARANTINE}\n");
+    let mut out =
+        format!("events: {count}\nquarantine: {quarantined}\nlog: {LOG}\ndir: {QUARANTINE}\n");
     for line in events(5).unwrap_or_default() {
         out.push_str(&format!("  {line}\n"));
     }
@@ -455,7 +501,11 @@ pub fn quarantine_list() -> Result<Vec<String>> {
     if let Ok(entries) = fs::read_dir(QUARANTINE) {
         for entry in entries.flatten() {
             if let Ok(meta) = entry.metadata() {
-                out.push(format!("{} {} bytes", entry.file_name().to_string_lossy(), meta.len()));
+                out.push(format!(
+                    "{} {} bytes",
+                    entry.file_name().to_string_lossy(),
+                    meta.len()
+                ));
             }
         }
     }
@@ -473,7 +523,10 @@ mod tests {
             program_of("bash /data/local/tmp/flash.sh --force"),
             Some(PathBuf::from("/data/local/tmp/flash.sh"))
         );
-        assert_eq!(program_of("dd if=/dev/zero of=/dev/block/by-name/boot_a bs=512"), None);
+        assert_eq!(
+            program_of("dd if=/dev/zero of=/dev/block/by-name/boot_a bs=512"),
+            None
+        );
         assert_eq!(
             program_of("sh -c '/data/local/tmp/x.sh'"),
             Some(PathBuf::from("/data/local/tmp/x.sh"))

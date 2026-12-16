@@ -3,6 +3,7 @@ package me.weishu.claudsu.data.consent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.weishu.claudsu.ui.util.runBlockGuard
+import me.weishu.claudsu.data.scriptreview.ScriptReviewCommand
 
 /**
  * The manager's side of the block-write gate.
@@ -27,6 +28,7 @@ object ConsentRepository {
      * until its timeout.
      */
     suspend fun answer(id: String, word: String): Boolean = withContext(Dispatchers.IO) {
-        runBlockGuard("answer $id $word").first
+        if (word !in setOf("allow", "deny", "session") || id.isBlank()) return@withContext false
+        runBlockGuard("answer ${ScriptReviewCommand.quote(id)} ${ScriptReviewCommand.quote(word)}").first
     }
 }

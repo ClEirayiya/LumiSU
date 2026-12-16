@@ -39,6 +39,7 @@ import me.weishu.claudsu.ui.util.runPartitions
 import me.weishu.claudsu.ui.util.runSecurity
 import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
 import me.weishu.claudsu.ui.component.material.ExpressiveCheckbox
+import me.weishu.claudsu.ui.screen.scriptreview.ScriptReviewPanel
 
 /**
  * The security console: the mode in effect, the whitelist, and what the kernel decided.
@@ -113,6 +114,7 @@ fun SecurityCenter() {
         },
         onRemove = { rule -> act { runSecurity("remove ${rule.kind} ${rule.subject}") } },
         onClear = { act { runSecurity("clear") } },
+        scriptReviewContent = { ScriptReviewPanel() },
         diagnosis = diagnosis,
         onRestartDaemon = {
             if (!busy) {
@@ -140,6 +142,7 @@ internal fun SecurityCenterBody(
     onClear: () -> Unit,
     diagnosis: SecurityDiagnosis = SecurityDiagnosis(SecurityBlocker.NONE, SecurityVersions(app = "")),
     onRestartDaemon: () -> Unit = {},
+    scriptReviewContent: @Composable () -> Unit = {},
 ) {
     var name by remember { mutableStateOf("") }
     var hash by remember { mutableStateOf("") }
@@ -147,6 +150,7 @@ internal fun SecurityCenterBody(
     var kind by remember { mutableStateOf("module") }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        scriptReviewContent()
         if (diagnosis.readOnly) {
             val why = when (diagnosis.blocker) {
                 SecurityBlocker.KERNEL_HOOKS -> stringResource(R.string.security_blocker_kernel_hooks)

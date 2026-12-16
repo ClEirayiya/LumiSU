@@ -1,0 +1,768 @@
+//! Script execution review. This is a pre-execution gate, not a shell sandbox.
+//! All emitted reports keep proven effects separate from incomplete analysis.
+pub mod analysis;
+pub mod collector;
+pub(crate) mod kernel;
+pub mod model;
+pub(crate) mod process;
+pub(crate) mod store;
+
+use std::fs::{self, OpenOptions};
+use std::io::Read;
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, ensure};
+use model::{Invocation, Report};
+use serde_json::{Value, json};
+use store::Store;
+
+const ROOT: &str = "/data/adb/csu/script-review";
+static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+fn database() -> Result<Store> {
+    ensure!(
+        unsafe { libc::geteuid() } == 0,
+        "script review control requires root"
+    );
+    let parent = Path::new("/data/adb/csu");
+    fs::create_dir_all(parent)?;
+    let m = fs::symlink_metadata(parent)?;
+    ensure!(
+        m.is_dir() && !m.file_type().is_symlink() && m.uid() == 0 && m.mode() & 0o022 == 0,
+        "unsafe script review parent"
+    );
+    Store::open(Path::new(ROOT))
+}
+
+fn boot_id() -> Result<String> {
+    Ok(fs::read_to_string("/proc/sys/kernel/random/boot_id")?
+        .trim()
+        .to_owned())
+}
+
+fn identity_digest(
+    invocation: &Invocation,
+    cwd: &Path,
+    report: &Report,
+    uid: Option<u32>,
+) -> String {
+    let entry = invocation_json(invocation, cwd, "identity");
+    let sources: Vec<Value> = report
+        .sources
+        .iter()
+        .map(|s| json!({"path":s.path,"digest":s.digest,"status":s.status}))
+        .collect();
+    sha256::digest(json!({"uid":uid,"execution":entry,"sources":sources}).to_string())
+}
+
+fn invocation_json(invocation: &Invocation, cwd: &Path, entry: &str) -> Value {
+    match invocation {
+        Invocation::Command(command) => {
+            json!({"program":"shell","args":["-c",command],"cwd":cwd.to_string_lossy(),"entry":entry})
+        }
+        Invocation::Exec { program, args } => {
+            json!({"program":program,"args":args,"cwd":cwd.to_string_lossy(),"entry":entry})
+        }
+    }
+}
+
+fn request_json(
+    invocation: &Invocation,
+    cwd: &Path,
+    source: &process::ProcessSource,
+    report: &Report,
+    settings: &Value,
+    entry: &str,
+) -> Result<Value> {
+    let t = store::now();
+    Ok(
+        json!({"schema":1,"created_at":t,"expires_at":t+settings["timeout_secs"].as_u64().unwrap_or(store::DEFAULT_TIMEOUT),
+        "boot_id":boot_id()?,"digest":identity_digest(invocation,cwd,report,source.origin_uid.or(source.uid)),
+        "source":source.to_json(),"execution":invocation_json(invocation,cwd,entry),"report":report.to_json(),
+        "direct_confirm":settings["direct_confirm"].as_bool().unwrap_or(false),"status":"pending"}),
+    )
+}
+
+fn content_json(report: &Report) -> Value {
+    Value::Array(report.sources.iter().map(|s|json!({"path":s.path,"kind":s.kind,"digest":s.digest,"status":s.status,"bytes":s.bytes,"text":s.text})).collect())
+}
+
+fn show_prompt(id: &str, uid: Option<u32>) {
+    let component = format!(
+        "{}/.ui.screen.scriptreview.ScriptReviewActivity",
+        crate::defs::DEFAULT_PACKAGE_NAME
+    );
+    let user = uid.map_or(0, |u| u / 100_000).to_string();
+    // cmd is native. Do not launch an intermediate shell that could recursively ask for review.
+    let _ = Command::new("/system/bin/cmd")
+        .args([
+            "activity",
+            "start-activity",
+            "--user",
+            &user,
+            "-n",
+            &component,
+            "--es",
+            "request_id",
+            id,
+            "--activity-new-task",
+            "--activity-exclude-from-recents",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+}
+
+fn annotate_incomplete(report: &mut Report, reason: String) {
+    report.incomplete(reason);
+    // Keep proven high/critical effects; incomplete low-risk summaries become unknown.
+    report.finish();
+}
+
+fn verify_captured_sources(report: &Report) -> Result<(), String> {
+    // Unknown sources require an explicit acknowledgement, not a fabricated safe verdict.
+    // Still reject any change to bytes that WERE captured and shown to the owner.
+    let mut captured = report.clone();
+    captured.sources.retain(|source| source.status == "ok");
+    collector::verify_sources(&captured)
+}
+
+struct ReviewDecision {
+    allowed_request: Option<Value>,
+    temporary_seconds: Option<u64>,
+}
+
+impl ReviewDecision {
+    fn denied() -> Self {
+        Self {
+            allowed_request: None,
+            temporary_seconds: None,
+        }
+    }
+    fn approved(request: Value, temporary_seconds: Option<u64>) -> Self {
+        Self {
+            allowed_request: Some(request),
+            temporary_seconds,
+        }
+    }
+}
+
+fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<ReviewDecision> {
+    let uid = request["source"]["uid"].as_u64();
+    let digest = request["digest"]
+        .as_str()
+        .context("missing review digest")?
+        .to_owned();
+    let eligible = request["report"]["complete"] == true
+        && matches!(
+            request["report"]["risk"].as_str(),
+            Some("safe" | "low" | "medium")
+        );
+    let denied = db.denied_source(uid)?;
+    let remembered = eligible && db.has_grant(uid, &digest)?;
+    let id = db.publish(request, &content_json(report))?;
+    if denied {
+        db.finish(&id, "deny", "source_policy_denied")?;
+        return Ok(ReviewDecision::denied());
+    }
+    if remembered {
+        let pending = db.request(&id)?;
+        if verify_captured_sources(report).is_err() {
+            db.finish(&id, "deny", "sources_changed")?;
+            return Ok(ReviewDecision::denied());
+        }
+        db.finish(
+            &id,
+            "allow",
+            "temporary_grant_revalidated_handoff_unconfirmed",
+        )?;
+        return Ok(ReviewDecision::approved(pending, None));
+    }
+    show_prompt(&id, uid.and_then(|u| u32::try_from(u).ok()));
+    let deadline = Duration::from_secs(
+        settings["timeout_secs"]
+            .as_u64()
+            .unwrap_or(store::DEFAULT_TIMEOUT),
+    );
+    let begin = Instant::now();
+    loop {
+        let pending = db.request(&id)?;
+        if begin.elapsed() >= deadline
+            || pending["expires_at"]
+                .as_u64()
+                .is_none_or(|time| time <= store::now())
+            || pending["boot_id"].as_str() != Some(boot_id()?.as_str())
+            || !process::request_process_alive(&pending)
+        {
+            db.finish(&id, "deny", "expired_or_process_exited")?;
+            return Ok(ReviewDecision::denied());
+        }
+        if let Some(answer) = db.decision(&id)? {
+            let choice = answer["choice"].as_str().unwrap_or("deny");
+            if answer["digest"].as_str() != Some(&digest)
+                || !matches!(choice, "allow" | "temporary")
+            {
+                db.finish(&id, "deny", "user_denied")?;
+                return Ok(ReviewDecision::denied());
+            }
+            if verify_captured_sources(report).is_err() {
+                db.finish(&id, "deny", "sources_changed")?;
+                return Ok(ReviewDecision::denied());
+            }
+            let temporary_seconds =
+                (choice == "temporary").then(|| answer["seconds"].as_u64().unwrap_or(300));
+            // All fallible audit work must finish before either exec handoff or a grant.
+            db.finish(&id, choice, "consent_recorded_handoff_unconfirmed")?;
+            return Ok(ReviewDecision::approved(pending, temporary_seconds));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn complete_decision(
+    db: &Store,
+    decision: ReviewDecision,
+    report: &Report,
+    handoff: impl FnOnce(bool) -> Result<()>,
+) -> Result<bool> {
+    let Some(request) = decision.allowed_request else {
+        handoff(false)?;
+        return Ok(false);
+    };
+    // Source verification and identity reads can take time. Expiry is checked last,
+    // immediately before handoff, including the fallback without a kernel deadline.
+    verify_captured_sources(report).map_err(anyhow::Error::msg)?;
+    ensure!(
+        process::request_process_alive(&request),
+        "process changed before handoff"
+    );
+    ensure!(
+        request["boot_id"].as_str() == Some(boot_id()?.as_str()),
+        "boot changed before handoff"
+    );
+    ensure!(
+        request["expires_at"]
+            .as_u64()
+            .is_some_and(|t| t > store::now()),
+        "request expired before handoff"
+    );
+    handoff(true)?;
+    // An accepted handoff cannot be rolled back. A subsequent grant failure means
+    // one execution only, not a retroactive denial. No grant is visible before ACK.
+    if let Some(seconds) = decision.temporary_seconds {
+        match db.grant(&request, seconds) {
+            Ok(store::Publication::Durable) => {}
+            Ok(store::Publication::PublishedButNotDurable(error)) => {
+                log::warn!("temporary grant published, but durability is unconfirmed: {error}");
+            }
+            Err(error) => {
+                log::warn!(
+                    "execution handoff accepted; temporary grant was not published: {error}"
+                );
+            }
+        }
+    }
+    Ok(true)
+}
+
+/// Used on older kernels only. The actual argv vector, not a joined log string, is reviewed.
+pub fn before_su_exec(program: &str, args: &[String]) -> Result<()> {
+    if args.is_empty()
+        && matches!(
+            Path::new(program).file_name().and_then(|v| v.to_str()),
+            Some("sh" | "bash" | "mksh" | "ash" | "zsh")
+        )
+    {
+        return Ok(());
+    }
+    // With an armed kernel gate the following real exec is the single authority.
+    // A dead broker is NOT a fallback bypass: the armed kernel will reject the call.
+    if let Ok(status) = kernel::status()
+        && status.enabled != 0
+    {
+        ensure!(
+            status.broker_online != 0,
+            "script review broker is unavailable; execution remains blocked"
+        );
+        return Ok(());
+    }
+    let source = process::capture(std::process::id(), None);
+    if !source.external() {
+        return Ok(());
+    }
+    let db = database()?;
+    let settings = db.settings()?;
+    if settings["enabled"] == false {
+        return Ok(());
+    }
+    let cwd = std::env::current_dir()?;
+    let invocation = Invocation::Exec {
+        program: program.to_owned(),
+        args: args.to_vec(),
+    };
+    let mut report = collector::analyze(&invocation, &cwd);
+    if !source.complete {
+        annotate_incomplete(
+            &mut report,
+            "Process origin could not be fully verified".into(),
+        );
+    }
+    let request = request_json(
+        &invocation,
+        &cwd,
+        &source,
+        &report,
+        &settings,
+        "su_fallback",
+    )?;
+    let decision = ask(&db, request, &report, &settings)?;
+    ensure!(
+        complete_decision(&db, decision, &report, |_| Ok(()))?,
+        "script execution denied before exec"
+    );
+    Ok(())
+}
+
+fn review_kernel(capture: kernel::Captured) -> Result<()> {
+    let db = database()?;
+    let settings = db.settings()?;
+    let root = PathBuf::from(format!("/proc/{}/root", capture.source.pid));
+    let mut report = collector::analyze_in_root(&capture.invocation, &capture.cwd, &root);
+    for limit in capture.limitations {
+        annotate_incomplete(&mut report, limit);
+    }
+    let mut request = request_json(
+        &capture.invocation,
+        &capture.cwd,
+        &capture.source,
+        &report,
+        &settings,
+        "kernel_exec",
+    )?;
+    let left = capture
+        .deadline
+        .saturating_duration_since(Instant::now())
+        .as_secs();
+    if left == 0 {
+        return kernel::answer(capture.id, false);
+    }
+    request["expires_at"] = json!(store::now() + left);
+    request["kernel"] = capture.kernel_metadata;
+    let decision = ask(&db, request, &report, &settings)?;
+    complete_decision(&db, decision, &report, |allow| {
+        ensure!(
+            !allow || Instant::now() < capture.deadline,
+            "kernel request expired before handoff"
+        );
+        kernel::answer(capture.id, allow)
+    })
+    .map(|_| ())
+}
+
+pub fn run_daemon() -> Result<()> {
+    let db = database()?;
+    let path = Path::new(ROOT).join("broker.lock");
+    let lock = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(path)?;
+    ensure!(
+        unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0,
+        "script review broker already active"
+    );
+    db.sweep()?;
+    let mut applied = None;
+    loop {
+        let settings = db.settings()?;
+        let desired = (
+            settings["enabled"].as_bool().unwrap_or(true),
+            settings["timeout_secs"]
+                .as_u64()
+                .unwrap_or(store::DEFAULT_TIMEOUT),
+        );
+        if applied != Some(desired) {
+            kernel::configure(desired.0, desired.1)?;
+            applied = Some(desired);
+        }
+        if settings["enabled"] == true {
+            while ACTIVE.load(Ordering::SeqCst) < 32 {
+                let Some(capture) = kernel::poll()? else {
+                    break;
+                };
+                ACTIVE.fetch_add(1, Ordering::SeqCst);
+                let id = capture.id;
+                let started = std::thread::Builder::new()
+                    .name("script-review".into())
+                    .spawn(move || {
+                        if let Err(error) = review_kernel(capture) {
+                            let _ = kernel::answer(id, false);
+                            log::warn!("script review denied after broker error: {error}");
+                        }
+                        ACTIVE.fetch_sub(1, Ordering::SeqCst);
+                    });
+                if started.is_err() {
+                    ACTIVE.fetch_sub(1, Ordering::SeqCst);
+                    let _ = kernel::answer(id, false);
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn broker_start_error(log: &Path, fallback: &str) -> anyhow::Error {
+    let mut bytes = Vec::new();
+    if let Ok(file) = fs::File::open(log) {
+        let _ = file.take(2048).read_to_end(&mut bytes);
+    }
+    let detail = String::from_utf8_lossy(&bytes);
+    let detail = detail.trim();
+    anyhow::anyhow!(
+        "script review broker failed to start: {}",
+        if detail.is_empty() { fallback } else { detail }
+    )
+}
+
+pub fn ensure_daemon() -> Result<()> {
+    let settings = database()?.settings()?;
+    if settings["enabled"] == false {
+        return Ok(());
+    }
+    // An old kernel uses the explicit su fallback and does not need a resident broker.
+    if kernel::status().is_err() {
+        return Ok(());
+    }
+    // A broker may already hold the lock and be applying a just-saved setting.
+    for _ in 0..5 {
+        if kernel::status().is_ok_and(|s| s.broker_online != 0) {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let log_path = Path::new(ROOT).join("broker-start.log");
+    let log = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(&log_path)?;
+    let exe = std::env::current_exe()?;
+    let mut child = Command::new(exe)
+        .args(["script-review", "daemon"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::from(log))
+        .spawn()?;
+    for _ in 0..50 {
+        if kernel::status().is_ok_and(|s| s.broker_online != 0) {
+            return Ok(());
+        }
+        if child.try_wait()?.is_some() {
+            return Err(broker_start_error(
+                &log_path,
+                "daemon exited before kernel registration",
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    if kernel::status().is_ok_and(|s| s.broker_online != 0) {
+        return Ok(());
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    Err(broker_start_error(
+        &log_path,
+        "timed out waiting for kernel registration",
+    ))
+}
+
+/// Reconcile the saved request with the actual kernel broker and return measured state.
+pub fn ensure() -> Result<Value> {
+    if database()?.settings()?["enabled"] == true {
+        ensure_daemon()?;
+    }
+    config()
+}
+
+pub fn config() -> Result<Value> {
+    let db = database()?;
+    let mut v = db.config()?;
+    if let Ok(s) = kernel::status() {
+        v["kernel_supported"] = json!(true);
+        v["kernel_active"] = json!(s.enabled != 0 && s.broker_online != 0);
+        v["kernel_detail"] = json!(format!(
+            "ABI {}: broker={}, pending={}/{}, coverage_flags={}",
+            s.version, s.broker_online, s.pending, s.capacity, s.coverage_flags
+        ));
+    } else {
+        v["kernel_supported"] = json!(false);
+        v["kernel_active"] = json!(false);
+        v["kernel_detail"] = json!(
+            "Kernel script-review ABI is unavailable; only the su command fallback is available"
+        );
+    }
+    v["coverage"] = json!(kernel::coverage());
+    v["limitations"] = json!(kernel::limitations());
+    v["settings_error"] = Value::Null;
+    Ok(v)
+}
+pub fn pending() -> Result<Value> {
+    Ok(json!(database()?.pending()?))
+}
+pub fn show(id: &str) -> Result<Value> {
+    database()?.request(id)
+}
+pub fn content(id: &str) -> Result<Value> {
+    database()?.content(id)
+}
+pub fn answer(id: &str, choice: &str, digest: &str, seconds: u64, ack: bool) -> Result<()> {
+    database()?.answer(id, choice, digest, seconds, ack)
+}
+pub fn history() -> Result<Value> {
+    Ok(json!(database()?.history()?))
+}
+pub fn grants() -> Result<Value> {
+    Ok(json!(database()?.grants()?))
+}
+pub fn revoke(id: &str) -> Result<()> {
+    database()?.revoke(id)
+}
+pub fn source_policy(uid: u32, policy: &str) -> Result<()> {
+    database()?.source_policy(uid, policy)
+}
+pub fn configure(fields: &[String]) -> Result<Value> {
+    let db = database()?;
+    db.update(fields)?;
+    let settings = db.settings()?;
+    if settings["enabled"] == true {
+        ensure_daemon()?;
+    } else if kernel::status().is_ok() {
+        // Disabling is valid without a broker and must clear an orphaned enabled gate.
+        kernel::configure(
+            false,
+            settings["timeout_secs"]
+                .as_u64()
+                .unwrap_or(store::DEFAULT_TIMEOUT),
+        )?;
+    }
+    config()
+}
+
+/// Root-private local inspection command. It never evaluates the command.
+pub fn inspect(command: &str) -> Result<Value> {
+    let report = collector::analyze(
+        &Invocation::Command(command.to_owned()),
+        &std::env::current_dir()?,
+    );
+    Ok(report.to_json())
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn fixture() -> (tempfile::TempDir, Store, Report, Value, Value) {
+        let dir = tempfile::tempdir().unwrap();
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let db = Store::open(dir.path()).unwrap();
+        let invocation = Invocation::Command("echo ordinary query".into());
+        let report = collector::analyze(&invocation, dir.path());
+        let source = process::capture(std::process::id(), Some(10123));
+        let settings = json!({"enabled":true,"direct_confirm":false,"timeout_secs":5});
+        let request = request_json(
+            &invocation,
+            dir.path(),
+            &source,
+            &report,
+            &settings,
+            "host_fixture",
+        )
+        .unwrap();
+        (dir, db, report, request, settings)
+    }
+    fn submit_fixture(
+        db: &Store,
+        request: Value,
+        report: &Report,
+        settings: &Value,
+    ) -> Result<bool> {
+        let decision = ask(db, request, report, settings)?;
+        complete_decision(db, decision, report, |_| Ok(()))
+    }
+    fn waiting_request(db: &Store) -> (String, String) {
+        for _ in 0..100 {
+            if let Some(request) = db.pending().unwrap().first() {
+                return (
+                    request["id"].as_str().unwrap().to_owned(),
+                    request["digest"].as_str().unwrap().to_owned(),
+                );
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("gate did not publish its request");
+    }
+    fn temporary_decision(
+        db: &Store,
+        report: &Report,
+        request: Value,
+        settings: &Value,
+    ) -> ReviewDecision {
+        let worker_db = db.clone();
+        let worker_report = report.clone();
+        let worker_settings = settings.clone();
+        let worker =
+            std::thread::spawn(move || ask(&worker_db, request, &worker_report, &worker_settings));
+        let (id, digest) = waiting_request(db);
+        db.answer(&id, "temporary", &digest, 60, false).unwrap();
+        worker.join().unwrap().unwrap()
+    }
+    #[test]
+    fn no_execution_before_an_explicit_allow() {
+        let (dir, db, report, request, settings) = fixture();
+        let output = dir.path().join("effect");
+        let effect = output.clone();
+        let worker_db = db.clone();
+        let worker = std::thread::spawn(move || {
+            if submit_fixture(&worker_db, request, &report, &settings).unwrap() {
+                fs::write(effect, b"allowed").unwrap();
+            }
+        });
+        let mut id = None;
+        for _ in 0..100 {
+            let pending = db.pending().unwrap();
+            if let Some(v) = pending.first() {
+                id = Some((
+                    v["id"].as_str().unwrap().to_owned(),
+                    v["digest"].as_str().unwrap().to_owned(),
+                ));
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!output.exists(), "side effects must not precede consent");
+        let (id, digest) = id.expect("gate published its pending request");
+        db.answer(&id, "allow", &digest, 300, false).unwrap();
+        worker.join().unwrap();
+        assert_eq!(fs::read(output).unwrap(), b"allowed");
+        assert!(db.grants().unwrap().is_empty());
+    }
+    #[test]
+    fn explicit_deny_never_reaches_the_effect() {
+        let (_dir, db, report, request, settings) = fixture();
+        let worker_db = db.clone();
+        let worker = std::thread::spawn(move || {
+            submit_fixture(&worker_db, request, &report, &settings).unwrap()
+        });
+        let mut identity = None;
+        for _ in 0..100 {
+            if let Some(v) = db.pending().unwrap().first() {
+                identity = Some((
+                    v["id"].as_str().unwrap().to_owned(),
+                    v["digest"].as_str().unwrap().to_owned(),
+                ));
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let (id, digest) = identity.unwrap();
+        db.answer(&id, "deny", &digest, 300, false).unwrap();
+        assert!(!worker.join().unwrap());
+        assert_eq!(db.history().unwrap()[0]["decision"], "deny");
+    }
+    #[test]
+    fn expired_gate_is_deny_not_default_allow() {
+        let (_dir, db, report, request, mut settings) = fixture();
+        settings["timeout_secs"] = json!(0);
+        assert!(!submit_fixture(&db, request, &report, &settings).unwrap());
+        assert!(db.pending().unwrap().is_empty());
+    }
+    #[test]
+    fn failed_history_never_hands_off_or_publishes_a_grant() {
+        let (dir, db, report, request, settings) = fixture();
+        let worker_db = db.clone();
+        let worker = std::thread::spawn(move || {
+            let decision = ask(&worker_db, request, &report, &settings)?;
+            complete_decision(&worker_db, decision, &report, |_| {
+                panic!("history failure must precede handoff")
+            })
+        });
+        let (id, digest) = waiting_request(&db);
+        // A directory at the destination makes the history rename fail even as root.
+        fs::create_dir(dir.path().join("history").join(format!("{id}.json"))).unwrap();
+        db.answer(&id, "temporary", &digest, 60, false).unwrap();
+        assert!(worker.join().unwrap().is_err());
+        assert!(db.grants().unwrap().is_empty());
+        assert!(!db.has_grant(Some(10123), &digest).unwrap());
+    }
+    #[test]
+    fn cancelled_handoff_does_not_remember_temporary_consent() {
+        let (_dir, db, report, request, settings) = fixture();
+        let digest = request["digest"].as_str().unwrap().to_owned();
+        let decision = temporary_decision(&db, &report, request, &settings);
+        assert!(db.grants().unwrap().is_empty());
+        let result = complete_decision(&db, decision, &report, |allow| {
+            assert!(allow);
+            anyhow::bail!("kernel request cancelled or expired")
+        });
+        assert!(result.is_err());
+        assert!(db.grants().unwrap().is_empty());
+        assert!(!db.has_grant(Some(10123), &digest).unwrap());
+    }
+    #[test]
+    fn expired_final_handoff_never_publishes_temporary_permission() {
+        let (_dir, db, report, request, settings) = fixture();
+        let mut decision = temporary_decision(&db, &report, request, &settings);
+        decision.allowed_request.as_mut().unwrap()["expires_at"] = json!(store::now() - 1);
+        let result = complete_decision(&db, decision, &report, |_| {
+            panic!("expired final handoff must not be called")
+        });
+        assert!(result.is_err());
+        assert!(db.grants().unwrap().is_empty());
+    }
+    #[test]
+    fn grant_io_failure_does_not_retroactively_deny_a_successful_handoff() {
+        let (dir, db, report, request, settings) = fixture();
+        let decision = temporary_decision(&db, &report, request, &settings);
+        let grants = dir.path().join("grants");
+        fs::remove_dir(&grants).unwrap();
+        fs::write(&grants, b"injected storage failure").unwrap();
+        assert!(
+            complete_decision(&db, decision, &report, |allow| {
+                assert!(allow);
+                Ok(())
+            })
+            .unwrap()
+        );
+        fs::remove_file(&grants).unwrap();
+        let reopened = Store::open(dir.path()).unwrap();
+        assert!(reopened.grants().unwrap().is_empty());
+    }
+    #[test]
+    fn temporary_consent_is_published_only_after_successful_handoff() {
+        let (_dir, db, report, request, settings) = fixture();
+        let digest = request["digest"].as_str().unwrap().to_owned();
+        let decision = temporary_decision(&db, &report, request, &settings);
+        assert!(
+            complete_decision(&db, decision, &report, |allow| {
+                assert!(allow);
+                assert!(db.grants().unwrap().is_empty(), "grant preceded kernel ACK");
+                Ok(())
+            })
+            .unwrap()
+        );
+        assert_eq!(db.grants().unwrap().len(), 1);
+        assert!(db.has_grant(Some(10123), &digest).unwrap());
+    }
+}

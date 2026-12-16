@@ -155,6 +155,11 @@ fn csuctl<T>(request: u32, arg: *mut T) -> Result<i32> {
     }
 }
 
+/// Script review uses its own versioned ABI without widening the existing UAPI structs.
+pub(crate) fn script_review_ctl<T>(request: u32, arg: *mut T) -> Result<i32> {
+    csuctl(request, arg)
+}
+
 // API implementations
 pub fn get_info() -> csu_uapi::csu_get_info_cmd {
     *INFO_CACHE.get_or_init(|| {
@@ -550,8 +555,15 @@ pub fn security_push(mode: u32, rules: &[KernelRule]) -> Result<()> {
 ///
 /// A field whose bit is not in `flags` keeps its current value, so the daemon changes exactly
 /// what the owner touched and nothing else.
-pub fn security_policy(flags: u32, guard_verdict: u32, block_verdict: u32, window: u32, budget: u64,
-                      spoof_mask: u32, blacklist: &[&str]) -> Result<()> {
+pub fn security_policy(
+    flags: u32,
+    guard_verdict: u32,
+    block_verdict: u32,
+    window: u32,
+    budget: u64,
+    spoof_mask: u32,
+    blacklist: &[&str],
+) -> Result<()> {
     let mut names: Vec<[u8; csu_uapi::CSU_BLACKLIST_NAME_MAX as usize]> = blacklist
         .iter()
         .map(|name| {

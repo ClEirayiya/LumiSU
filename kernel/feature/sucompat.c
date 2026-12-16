@@ -220,27 +220,30 @@ static long csu_handle_execve_sucompat_common(const char __user **filename_user,
     PT_REGS_SYSCALL_PARM1(regs) = tmp_fd;
 
     ret = escape_with_root_profile();
+    csu_sulog_emit_pending(pending_sucompat, ret, GFP_KERNEL);
     if (ret) {
         pr_err("escape_with_root_profile failed: %ld\n", ret);
+        goto restore_exec_regs;
     }
-    csu_sulog_emit_pending(pending_sucompat, ret, GFP_KERNEL);
 
     ret = csu_syscall_table[__NR_execveat](regs);
-    if (ret < 0) {
-        csu_close_fd(tmp_fd);
-        PT_REGS_SYSCALL_PARM1(regs) = orig_regs[0];
-        regs->__PT_PARM2_REG = orig_regs[1];
-        regs->__PT_PARM3_REG = orig_regs[2];
-        regs->__PT_SYSCALL_PARM4_REG = orig_regs[3];
-        regs->__PT_PARM5_REG = orig_regs[4];
-    } else {
-        // Only grant the scoped driver capability after the selected root
-        // profile has been applied successfully.
-        su_fd = csu_install_su_fd();
-        if (su_fd < 0) {
-            pr_warn("install su session fd failed: %d\n", su_fd);
-        }
-    }
+    if (ret < 0)
+        goto restore_exec_regs;
+
+    /* Both the profile commit and real exec succeeded. Only now can this
+     * process receive the scoped driver capability. */
+    su_fd = csu_install_su_fd();
+    if (su_fd < 0)
+        pr_warn("install su session fd failed: %d\n", su_fd);
+    return ret;
+
+restore_exec_regs:
+    csu_close_fd(tmp_fd);
+    PT_REGS_SYSCALL_PARM1(regs) = orig_regs[0];
+    regs->__PT_PARM2_REG = orig_regs[1];
+    regs->__PT_PARM3_REG = orig_regs[2];
+    regs->__PT_SYSCALL_PARM4_REG = orig_regs[3];
+    regs->__PT_PARM5_REG = orig_regs[4];
     return ret;
 
 do_orig_execve:

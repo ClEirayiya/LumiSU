@@ -20,6 +20,7 @@
 #include "hook/syscall_event_bridge.h"
 #include "feature/adb_root.h"
 #include "preinit/preinit.h"
+#include "feature/script_guard.h"
 
 static int csu_handle_init_mark_tracker(const char __user **filename_user)
 {
@@ -98,6 +99,10 @@ static long __nocfi csu_hook_execve_common(int orig_nr, const struct pt_regs *re
         csu_preinit_handle_execve(filename_user, argv_user, orig_nr, (struct pt_regs *)regs, &ret))
         return ret;
 
+    ret = csu_script_guard_exec(regs, execveat);
+    if (ret)
+        return ret;
+
     if (current_euid().val == 0)
         pending_root_execve = csu_sulog_capture_root_execve(*filename_user, argv_user, GFP_KERNEL);
 
@@ -133,11 +138,17 @@ long __nocfi csu_hook_execveat(int orig_nr, const struct pt_regs *regs)
 long __nocfi csu_hook_setresuid(int orig_nr, const struct pt_regs *regs)
 {
     uid_t old_uid = current_uid().val;
-    long ret = csu_syscall_table[orig_nr](regs);
+    struct csu_script_origin *origin = NULL;
+    long ret = csu_script_guard_prepare_grant(old_uid, &origin);
 
-    if (ret < 0)
+    if (ret)
         return ret;
-
+    ret = csu_syscall_table[orig_nr](regs);
+    if (ret < 0) {
+        csu_script_guard_abort_grant(origin);
+        return ret;
+    }
+    csu_script_guard_commit_grant(origin);
     csu_handle_setresuid(old_uid, current_uid().val);
     return ret;
 }

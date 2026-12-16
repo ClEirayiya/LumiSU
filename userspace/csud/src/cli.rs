@@ -153,6 +153,12 @@ enum Commands {
         command: DebugHide,
     },
 
+    /// Inspect and authorize third-party script execution without evaluating it
+    ScriptReview {
+        #[command(subcommand)]
+        command: ScriptReview,
+    },
+
     /// Read, apply or restore device identity display overrides
     Identity {
         #[command(subcommand)]
@@ -776,6 +782,46 @@ enum Initrc {
 }
 
 #[derive(clap::Subcommand, Debug)]
+enum ScriptReview {
+    Pending,
+    Show {
+        id: String,
+    },
+    Content {
+        id: String,
+    },
+    Answer {
+        id: String,
+        choice: String,
+        digest: String,
+        #[arg(long, default_value_t = 300)]
+        seconds: u64,
+        #[arg(long)]
+        acknowledged: bool,
+    },
+    Config {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        set: Vec<String>,
+    },
+    /// Reconcile an enabled request with a running kernel broker
+    Ensure,
+    History,
+    Grants,
+    Revoke {
+        id: String,
+    },
+    SourcePolicy {
+        uid: u32,
+        policy: String,
+    },
+    Check {
+        command: String,
+    },
+    #[command(hide = true)]
+    Daemon,
+}
+
+#[derive(clap::Subcommand, Debug)]
 enum BlockGuard {
     /// The pending requests, one block per waiting command
     Pending,
@@ -1270,6 +1316,46 @@ pub fn run() -> Result<()> {
                 }
             },
         },
+        Commands::ScriptReview { command } => {
+            use crate::script_review as review;
+            let value = match command {
+                ScriptReview::Pending => review::pending()?,
+                ScriptReview::Show { id } => review::show(&id)?,
+                ScriptReview::Content { id } => review::content(&id)?,
+                ScriptReview::Config { set } => {
+                    if set.is_empty() {
+                        review::config()?
+                    } else {
+                        review::configure(&set)?
+                    }
+                }
+                ScriptReview::Ensure => review::ensure()?,
+                ScriptReview::History => review::history()?,
+                ScriptReview::Grants => review::grants()?,
+                ScriptReview::Check { command } => review::inspect(&command)?,
+                ScriptReview::Answer {
+                    id,
+                    choice,
+                    digest,
+                    seconds,
+                    acknowledged,
+                } => {
+                    review::answer(&id, &choice, &digest, seconds, acknowledged)?;
+                    serde_json::json!({"ok":true})
+                }
+                ScriptReview::Revoke { id } => {
+                    review::revoke(&id)?;
+                    serde_json::json!({"ok":true})
+                }
+                ScriptReview::SourcePolicy { uid, policy } => {
+                    review::source_policy(uid, &policy)?;
+                    serde_json::json!({"ok":true})
+                }
+                ScriptReview::Daemon => return review::run_daemon(),
+            };
+            println!("{}", serde_json::to_string(&value)?);
+            Ok(())
+        }
         Commands::BlockGuard { command } => match command {
             BlockGuard::Pending => {
                 print!("{}", crate::consent::pending_text());
@@ -1281,15 +1367,12 @@ pub fn run() -> Result<()> {
             }
             BlockGuard::Check { command } => {
                 let text = command.join(" ");
-                match crate::block_guard::inspect(&text) {
-                    Some(verdict) => {
-                        print!("{}", crate::consent::card(&verdict));
-                        Ok(())
-                    }
-                    None => {
-                        println!("clear");
-                        Ok(())
-                    }
+                if let Some(verdict) = crate::block_guard::inspect(&text) {
+                    print!("{}", crate::consent::card(&verdict));
+                    Ok(())
+                } else {
+                    println!("clear");
+                    Ok(())
                 }
             }
             BlockGuard::Answer { id, word } => crate::consent::answer(&id, &word),
@@ -1402,11 +1485,11 @@ pub fn run() -> Result<()> {
                 if once {
                     words.push("--once".into());
                 }
-                guard(&words.iter().map(|w| w.as_str()).collect::<Vec<_>>())
+                guard(&words.iter().map(String::as_str).collect::<Vec<_>>())
             }
             Security::Remove { kind, subject } => {
                 let words: Vec<String> = vec!["remove".into(), kind, subject];
-                guard(&words.iter().map(|w| w.as_str()).collect::<Vec<_>>())
+                guard(&words.iter().map(String::as_str).collect::<Vec<_>>())
             }
             Security::Mode { value } => guard(&["mode", &value]),
             Security::Check { kind, subject } => guard(&["check", &kind, &subject]),
@@ -1415,7 +1498,7 @@ pub fn run() -> Result<()> {
         Commands::Identity { command } => {
             match command {
                 Identity::Status => {}
-                Identity::Set(args) => {
+                Identity::Set(identity) => {
                     let IdentitySet {
                         fingerprint,
                         brand,
@@ -1427,7 +1510,7 @@ pub fn run() -> Result<()> {
                         soc_manufacturer,
                         soc_model,
                         cpuinfo,
-                    } = *args;
+                    } = *identity;
                     crate::device_identity::set(&crate::device_identity::Profile {
                         enabled: true,
                         fingerprint,
@@ -1609,7 +1692,7 @@ pub fn run() -> Result<()> {
                         // The bindgen output types the field byte-sized; c_uchar is u8 on both
                         // targets, so cast the pointer back to c_char for CStr::from_ptr.
                         std::ffi::CStr::from_ptr(
-                            build.source_hash.as_ptr() as *const std::os::raw::c_char
+                            build.source_hash.as_ptr().cast::<std::os::raw::c_char>(),
                         )
                     };
                     println!("kernel_source_hash: {}", hash.to_string_lossy());

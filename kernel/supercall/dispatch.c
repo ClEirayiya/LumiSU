@@ -29,6 +29,8 @@
 #include "preinit/preinit.h"
 #include "feature/boot_state_spoof.h"
 #include "feature/security_guard.h"
+#include "feature/script_guard.h"
+#include "uapi/script_guard.h"
 
 static int do_grant_root(void __user *arg)
 {
@@ -476,6 +478,7 @@ static int do_get_wrapper_fd(void __user *arg)
 static int do_manage_mark(void __user *arg)
 {
     struct csu_manage_mark_cmd cmd;
+    unsigned long flags;
     int ret = 0;
 
     if (copy_from_user(&cmd, arg, sizeof(cmd))) {
@@ -496,7 +499,9 @@ static int do_manage_mark(void __user *arg)
     }
     case CSU_MARK_MARK: {
         if (cmd.pid == 0) {
+            csu_tp_marker_lock(&flags);
             csu_mark_all_process();
+            csu_tp_marker_unlock(&flags);
         } else {
             ret = csu_set_task_mark(cmd.pid, true);
             if (ret < 0) {
@@ -508,7 +513,9 @@ static int do_manage_mark(void __user *arg)
     }
     case CSU_MARK_UNMARK: {
         if (cmd.pid == 0) {
+            csu_tp_marker_lock(&flags);
             csu_unmark_all_process();
+            csu_tp_marker_unlock(&flags);
         } else {
             ret = csu_set_task_mark(cmd.pid, false);
             if (ret < 0) {
@@ -1067,6 +1074,10 @@ static const struct csu_ioctl_cmd_map csu_ioctl_handlers[] = {
 long csu_supercall_handle_ioctl(const struct file *filp, unsigned int cmd, void __user *argp)
 {
     int i;
+
+    if (cmd == CSU_IOCTL_SCRIPT_CONFIG || cmd == CSU_IOCTL_SCRIPT_POLL ||
+        cmd == CSU_IOCTL_SCRIPT_ANSWER || cmd == CSU_IOCTL_SCRIPT_STATUS)
+        return csu_script_guard_ioctl(cmd, argp);
 
 #ifdef CONFIG_CSU_DEBUG
     pr_info_ratelimited("csu ioctl: cmd=0x%x from uid=%d\n", cmd, current_uid().val);

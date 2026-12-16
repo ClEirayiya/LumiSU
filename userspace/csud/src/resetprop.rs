@@ -353,7 +353,11 @@ const BOOT_STATE_PROPERTIES: [(&str, &[&str], &str); 11] = [
     // `boot.` spelling above.
     ("ro.warranty_bit", &["1"], "0"),
     // A second, vendor-namespaced copy of the verified boot state.
-    ("vendor.boot.verifiedbootstate", &["orange", "yellow"], "green"),
+    (
+        "vendor.boot.verifiedbootstate",
+        &["orange", "yellow"],
+        "green",
+    ),
     // dm-verity is off on a patched image, and `disabled` is louder than
     // `orange`: it says the system partition was modified, not just unlocked.
     ("ro.boot.veritymode", &["disabled", "logging"], "enforcing"),

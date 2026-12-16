@@ -14,7 +14,7 @@
 //! installed — OhMyKeymint keeps its copy under `/data/misc/keystore/omk`, owned
 //! by `keystore`, and a file it cannot read is a file it silently ignores.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -71,12 +71,7 @@ impl Summary {
         } else {
             self.algorithms.join(", ")
         };
-        format!(
-            "{} key(s), {}, {} bytes",
-            self.keys,
-            algorithms,
-            self.bytes
-        )
+        format!("{} key(s), {}, {} bytes", self.keys, algorithms, self.bytes)
     }
 }
 

@@ -1,0 +1,518 @@
+//! Root-private, bounded request storage. One answer consumes one request, never a whitelist.
+use std::fmt::Write as _;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Write};
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use anyhow::{Context, Result, bail, ensure};
+use serde_json::{Value, json};
+
+const MAX_RECORD: usize = 2 * 1024 * 1024;
+const MAX_HISTORY: usize = 128;
+pub const DEFAULT_TIMEOUT: u64 = 90;
+
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |v| v.as_secs())
+}
+
+pub fn nonce() -> Result<String> {
+    let mut bytes = [0_u8; 16];
+    File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+    let mut encoded = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        write!(encoded, "{byte:02x}")?;
+    }
+    Ok(encoded)
+}
+
+pub fn valid_id(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn secure_dir(path: &Path) -> Result<()> {
+    if !path.exists() {
+        fs::create_dir(path)?;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+    }
+    let m = fs::symlink_metadata(path)?;
+    ensure!(
+        m.is_dir() && !m.file_type().is_symlink(),
+        "not a private directory"
+    );
+    ensure!(
+        m.uid() == unsafe { libc::geteuid() } && m.mode().trailing_zeros() >= 6,
+        "unsafe directory ownership/mode"
+    );
+    Ok(())
+}
+
+fn read_json(path: &Path) -> Result<Value> {
+    let mut f = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)?;
+    let m = f.metadata()?;
+    ensure!(
+        m.is_file()
+            && m.nlink() == 1
+            && m.uid() == unsafe { libc::geteuid() }
+            && m.mode().trailing_zeros() >= 6,
+        "unsafe record"
+    );
+    ensure!(m.len() <= MAX_RECORD as u64, "record is too large");
+    let mut bytes = Vec::new();
+    Read::by_ref(&mut f)
+        .take((MAX_RECORD + 1) as u64)
+        .read_to_end(&mut bytes)?;
+    ensure!(bytes.len() <= MAX_RECORD, "record grew while reading");
+    Ok(serde_json::from_slice(&bytes)?)
+}
+
+fn write_new(path: &Path, value: &Value) -> Result<()> {
+    let bytes = serde_json::to_vec(value)?;
+    ensure!(bytes.len() <= MAX_RECORD, "record is too large");
+    let mut f = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(path)?;
+    f.write_all(&bytes)?;
+    f.sync_all()?;
+    Ok(())
+}
+
+fn atomic_json(path: &Path, value: &Value) -> Result<()> {
+    let parent = path.parent().context("record parent")?;
+    secure_dir(parent)?;
+    let staging = parent.join(format!(".{}.tmp", nonce()?));
+    let result: Result<()> = (|| {
+        write_new(&staging, value)?;
+        fs::rename(&staging, path)?;
+        File::open(parent)?.sync_all()?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(staging);
+    }
+    result
+}
+
+#[derive(Debug)]
+pub enum Publication {
+    Durable,
+    PublishedButNotDurable(std::io::Error),
+}
+
+fn publish_new_json_with(
+    path: &Path,
+    value: &Value,
+    sync_parent: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> Result<Publication> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    let parent = path.parent().context("record parent")?;
+    secure_dir(parent)?;
+    let staging = parent.join(format!(".{}.tmp", nonce()?));
+    let result: Result<Publication> = (|| {
+        write_new(&staging, value)?;
+        let from = CString::new(staging.as_os_str().as_bytes())?;
+        let to = CString::new(path.as_os_str().as_bytes())?;
+        // Rename is the visibility commit point. Never report a later fsync failure
+        // as an unpublished vote/grant: another reader can already consume it.
+        let rc = unsafe {
+            libc::syscall(
+                libc::SYS_renameat2,
+                libc::AT_FDCWD,
+                from.as_ptr(),
+                libc::AT_FDCWD,
+                to.as_ptr(),
+                1u32,
+            )
+        };
+        if rc != 0 {
+            return Err(std::io::Error::last_os_error()).context("publish new record");
+        }
+        Ok(match sync_parent(parent) {
+            Ok(()) => Publication::Durable,
+            Err(error) => Publication::PublishedButNotDurable(error),
+        })
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(staging);
+    }
+    result
+}
+
+fn publish_new_json(path: &Path, value: &Value) -> Result<Publication> {
+    publish_new_json_with(path, value, |parent| File::open(parent)?.sync_all())
+}
+
+fn atomic_new_json(path: &Path, value: &Value) -> Result<()> {
+    match publish_new_json(path, value)? {
+        Publication::Durable => {}
+        Publication::PublishedButNotDurable(error) => {
+            log::warn!("record published, but directory durability is unconfirmed: {error}");
+        }
+    }
+    Ok(())
+}
+
+#[derive(Clone)]
+pub struct Store {
+    root: PathBuf,
+}
+
+impl Store {
+    pub fn open(root: &Path) -> Result<Self> {
+        // The caller creates /data/adb/csu; do not recursively traverse attacker symlinks.
+        secure_dir(root)?;
+        for d in [
+            "pending", "content", "answers", "history", "grants", "policies",
+        ] {
+            secure_dir(&root.join(d))?;
+        }
+        Ok(Self {
+            root: root.to_path_buf(),
+        })
+    }
+    fn path(&self, dir: &str, id: &str) -> Result<PathBuf> {
+        ensure!(valid_id(id), "invalid request identifier");
+        Ok(self.root.join(dir).join(format!("{id}.json")))
+    }
+    fn records(&self, dir: &str) -> Result<Vec<Value>> {
+        let mut values = Vec::new();
+        for entry in fs::read_dir(self.root.join(dir))?.take(512) {
+            let entry = entry?;
+            let path = entry.path();
+            if path.extension().and_then(|s| s.to_str()) != Some("json") {
+                continue;
+            }
+            let value = read_json(&path)?;
+            values.push(value);
+        }
+        values.sort_by_key(|v| std::cmp::Reverse(v["created_at"].as_u64().unwrap_or(0)));
+        Ok(values)
+    }
+    pub fn settings(&self) -> Result<Value> {
+        let p = self.root.join("config.json");
+        if !p.exists() {
+            return Ok(
+                json!({"enabled":true,"direct_confirm":false,"timeout_secs":DEFAULT_TIMEOUT}),
+            );
+        }
+        let v = read_json(&p)?;
+        ensure!(
+            v["enabled"].is_boolean()
+                && v["direct_confirm"].is_boolean()
+                && v["timeout_secs"]
+                    .as_u64()
+                    .is_some_and(|n| (5..=120).contains(&n)),
+            "invalid script review settings"
+        );
+        Ok(v)
+    }
+    pub fn config(&self) -> Result<Value> {
+        let mut v = self.settings()?;
+        v["source_policies"] = Value::Array(self.records("policies")?);
+        Ok(v)
+    }
+    pub fn update(&self, fields: &[String]) -> Result<()> {
+        let mut v = self.settings()?;
+        for field in fields {
+            let (k, s) = field.split_once('=').context("expected key=value")?;
+            match k {
+                "enabled" | "direct_confirm" => {
+                    v[k] = json!(match s {
+                        "1" | "true" => true,
+                        "0" | "false" => false,
+                        _ => bail!("expected true/false"),
+                    });
+                }
+                "timeout_secs" => {
+                    let n = s.parse::<u64>()?;
+                    ensure!((5..=120).contains(&n), "timeout must be 5..120 seconds");
+                    v[k] = json!(n);
+                }
+                _ => bail!("unknown script review setting"),
+            }
+        }
+        atomic_json(&self.root.join("config.json"), &v)
+    }
+    pub fn publish(&self, mut request: Value, content: &Value) -> Result<String> {
+        let id = nonce()?;
+        request["id"] = json!(id);
+        // Content is separate so history and pending-list serialization cannot leak it.
+        atomic_new_json(&self.path("content", &id)?, content)?;
+        if let Err(e) = atomic_new_json(&self.path("pending", &id)?, &request) {
+            let _ = fs::remove_file(self.path("content", &id)?);
+            return Err(e);
+        }
+        Ok(id)
+    }
+    pub fn request(&self, id: &str) -> Result<Value> {
+        read_json(&self.path("pending", id)?)
+    }
+    pub fn content(&self, id: &str) -> Result<Value> {
+        let v = self.request(id)?;
+        ensure!(
+            v["expires_at"].as_u64().is_some_and(|t| t > now()),
+            "request expired"
+        );
+        read_json(&self.path("content", id)?)
+    }
+    pub fn pending(&self) -> Result<Vec<Value>> {
+        Ok(self
+            .records("pending")?
+            .into_iter()
+            .filter(|v| {
+                v["expires_at"].as_u64().is_some_and(|t| t > now())
+                    && super::process::request_process_alive(v)
+            })
+            .collect())
+    }
+    pub fn answer(
+        &self,
+        id: &str,
+        choice: &str,
+        digest: &str,
+        seconds: u64,
+        ack: bool,
+    ) -> Result<()> {
+        ensure!(
+            matches!(choice, "allow" | "deny" | "temporary"),
+            "unknown decision"
+        );
+        let v = self.request(id)?;
+        ensure!(
+            v["digest"].as_str() == Some(digest),
+            "request digest changed"
+        );
+        ensure!(
+            v["expires_at"].as_u64().is_some_and(|t| t > now()),
+            "request expired"
+        );
+        ensure!(
+            super::process::request_process_alive(&v),
+            "request process exited or changed identity"
+        );
+        let risk = v["report"]["risk"].as_str().unwrap_or("unknown");
+        let complete = v["report"]["complete"].as_bool().unwrap_or(false);
+        if choice != "deny" && (!complete || matches!(risk, "high" | "critical" | "unknown")) {
+            ensure!(ack, "explicit extra risk acknowledgement required");
+        }
+        if choice == "temporary" {
+            ensure!(
+                complete && matches!(risk, "safe" | "low" | "medium"),
+                "temporary grants require complete non-high-risk analysis"
+            );
+            ensure!(
+                (1..=3600).contains(&seconds),
+                "temporary grant must expire within one hour"
+            );
+        }
+        // create_new makes the first explicit answer win. A later tap cannot overwrite it.
+        atomic_new_json(
+            &self.path("answers", id)?,
+            &json!({"choice":choice,"digest":digest,"seconds":seconds,"acknowledged":ack,"created_at":now()}),
+        )
+    }
+    pub fn decision(&self, id: &str) -> Result<Option<Value>> {
+        let p = self.path("answers", id)?;
+        if !p.exists() {
+            return Ok(None);
+        }
+        Ok(Some(read_json(&p)?))
+    }
+    pub fn finish(&self, id: &str, decision: &str, outcome: &str) -> Result<()> {
+        let mut v = self.request(id)?;
+        v["decision"] = json!(decision);
+        v["outcome"] = json!(outcome);
+        v["finished_at"] = json!(now());
+        v["status"] = json!("finished");
+        // History deliberately omits script text, raw argv, paths and finding literals.
+        v["execution"] = json!({"entry":v["execution"]["entry"],"program_name":v["execution"]["program"].as_str().and_then(|s|Path::new(s).file_name()).and_then(|s|s.to_str())});
+        if let Some(source) = v["source"].as_object_mut() {
+            source.remove("chain");
+        }
+        if let Some(report) = v["report"].as_object_mut() {
+            report.remove("sources");
+            report.remove("targets");
+            report.remove("summary");
+            let limitation_count = report
+                .get("limitations")
+                .and_then(Value::as_array)
+                .map_or(0, Vec::len);
+            report.remove("limitations");
+            report.insert("limitation_count".into(), json!(limitation_count));
+            if let Some(rows) = report.get_mut("findings").and_then(Value::as_array_mut) {
+                for r in rows {
+                    if let Some(o) = r.as_object_mut() {
+                        for key in ["source", "command", "targets", "reason"] {
+                            o.remove(key);
+                        }
+                    }
+                }
+            }
+        }
+        atomic_json(&self.path("history", id)?, &v)?;
+        for dir in ["pending", "content", "answers"] {
+            let _ = fs::remove_file(self.path(dir, id)?);
+        }
+        self.prune_history()
+    }
+    fn prune_history(&self) -> Result<()> {
+        let rows = self.records("history")?;
+        for v in rows.iter().skip(MAX_HISTORY) {
+            if let Some(id) = v["id"].as_str() {
+                let _ = fs::remove_file(self.path("history", id)?);
+            }
+        }
+        Ok(())
+    }
+    pub fn history(&self) -> Result<Vec<Value>> {
+        self.records("history")
+    }
+    pub fn grant(&self, request: &Value, seconds: u64) -> Result<Publication> {
+        let id = nonce()?;
+        let t = now();
+        publish_new_json(
+            &self.path("grants", &id)?,
+            &json!({"id":id,"kind":"temporary","uid":request["source"]["uid"],"digest":request["digest"],"created_at":t,"expires_at":t+seconds.min(3600)}),
+        )
+    }
+    pub fn grants(&self) -> Result<Vec<Value>> {
+        let mut out = Vec::new();
+        for v in self.records("grants")? {
+            if v["expires_at"].as_u64().is_some_and(|t| t > now()) {
+                out.push(v);
+            } else if let Some(id) = v["id"].as_str() {
+                let _ = fs::remove_file(self.path("grants", id)?);
+            }
+        }
+        Ok(out)
+    }
+    pub fn has_grant(&self, uid: Option<u64>, digest: &str) -> Result<bool> {
+        Ok(uid.is_some()
+            && self
+                .grants()?
+                .iter()
+                .any(|v| v["uid"].as_u64() == uid && v["digest"].as_str() == Some(digest)))
+    }
+    pub fn revoke(&self, id: &str) -> Result<()> {
+        fs::remove_file(self.path("grants", id)?).context("grant not found")
+    }
+    pub fn source_policy(&self, uid: u32, policy: &str) -> Result<()> {
+        ensure!(
+            super::process::external_uid(uid),
+            "source policy requires an app or shell UID"
+        );
+        ensure!(
+            matches!(policy, "ask" | "deny"),
+            "source policy is ask or deny, never implicit allow"
+        );
+        let path = self.root.join("policies").join(format!("{uid}.json"));
+        atomic_json(&path, &json!({"uid":uid,"policy":policy}))
+    }
+    pub fn denied_source(&self, uid: Option<u64>) -> Result<bool> {
+        let Some(uid) = uid else {
+            return Ok(false);
+        };
+        ensure!(u32::try_from(uid).is_ok(), "invalid UID");
+        let path = self.root.join("policies").join(format!("{uid}.json"));
+        if !path.exists() {
+            return Ok(false);
+        }
+        Ok(read_json(&path)?["policy"].as_str() == Some("deny"))
+    }
+    pub fn sweep(&self) -> Result<()> {
+        for request in self.records("pending")? {
+            if (request["expires_at"].as_u64().is_none_or(|t| t <= now())
+                || !super::process::request_process_alive(&request))
+                && let Some(id) = request["id"].as_str()
+            {
+                self.finish(id, "deny", "expired_or_process_exited")?;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn identifiers_are_not_paths() {
+        assert!(valid_id("1234567890abcdef1234567890abcdef"));
+        assert!(!valid_id("../../etc/passwd"));
+        assert!(!valid_id("1"));
+    }
+    #[test]
+    fn private_config_roundtrip() {
+        let d = tempfile::tempdir().unwrap();
+        fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let s = Store::open(d.path()).unwrap();
+        assert_eq!(s.settings().unwrap()["direct_confirm"], false);
+        s.update(&["direct_confirm=true".into()]).unwrap();
+        assert_eq!(s.settings().unwrap()["direct_confirm"], true);
+        assert!(s.update(&["timeout_secs=0".into()]).is_err());
+    }
+    #[test]
+    fn symlink_records_are_rejected() {
+        let d = tempfile::tempdir().unwrap();
+        let real = d.path().join("real");
+        fs::write(&real, b"{}").unwrap();
+        let link = d.path().join("link");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        assert!(read_json(&link).is_err());
+    }
+    #[test]
+    fn no_permanent_allow_policy() {
+        let d = tempfile::tempdir().unwrap();
+        fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let s = Store::open(d.path()).unwrap();
+        assert!(s.source_policy(10123, "allow").is_err());
+        assert!(s.source_policy(0, "deny").is_err());
+        s.source_policy(10123, "deny").unwrap();
+        assert!(s.denied_source(Some(10123)).unwrap());
+    }
+    #[test]
+    fn unpublished_failure_cannot_create_a_grant_record() {
+        let d = tempfile::tempdir().unwrap();
+        let parent = d.path().join("not-a-directory");
+        fs::write(&parent, b"occupied").unwrap();
+        let path = parent.join("grant.json");
+        assert!(
+            publish_new_json_with(&path, &json!({"kind":"temporary"}), |_| {
+                panic!("a pre-publication failure cannot reach directory sync")
+            })
+            .is_err()
+        );
+        assert!(!path.exists());
+    }
+    #[test]
+    fn post_rename_sync_failure_is_explicitly_already_published() {
+        let d = tempfile::tempdir().unwrap();
+        fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let path = d.path().join("grant.json");
+        let result = publish_new_json_with(&path, &json!({"kind":"temporary"}), |_| {
+            Err(std::io::Error::other("injected directory sync failure"))
+        })
+        .unwrap();
+        assert!(matches!(result, Publication::PublishedButNotDurable(_)));
+        assert_eq!(read_json(&path).unwrap()["kind"], "temporary");
+    }
+    #[test]
+    fn failed_new_publication_preserves_the_first_record() {
+        let d = tempfile::tempdir().unwrap();
+        fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let path = d.path().join("vote.json");
+        atomic_new_json(&path, &json!({"choice":"deny"})).unwrap();
+        assert!(atomic_new_json(&path, &json!({"choice":"allow"})).is_err());
+        assert_eq!(read_json(&path).unwrap()["choice"], "deny");
+    }
+}
