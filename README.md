@@ -146,7 +146,7 @@ LumiSU 是基于 KernelSU 的 Android root 管理器：内核模块 + Rust 守�
 ## Contributors
 
 - 咿呀 ([@ClEirayiya](https://github.com/ClEirayiya))
-
+- 羽濑川伊穗 ([@yulaichuanyisui](https://github.com/yulaichuanyisui))
 ## License
 
 GPL-3.0. Upstream KernelSU is Copyright (C) tiann and contributors; this fork keeps
