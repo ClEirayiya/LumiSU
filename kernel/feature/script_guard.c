@@ -651,7 +651,19 @@ static int script_snapshot(const struct pt_regs *regs, bool execveat,
     strscpy(request->exe, image->filename, sizeof(request->exe));
     image->file = script_open_image(image, request);
     if (IS_ERR(image->file)) {
+        long error = PTR_ERR(image->file);
+
         image->file = NULL;
+        /*
+         * A path that cannot be reached cannot name an executable: the original
+         * execve returns the same error.  Defer to the remaining exec hooks so the
+         * virtual sucompat path (/system/bin/su, which is intentionally absent) is
+         * not queued as an unknown script.  Any other open error stays fail-closed:
+         * an execute-only script can still be executed even when this read fails.
+         */
+        if (error == -ENOENT || error == -ENOTDIR ||
+            error == -ENAMETOOLONG || error == -ELOOP)
+            return 0;
         request->flags |= CSU_SCRIPT_F_PATH_UNKNOWN | CSU_SCRIPT_F_CONTENT_UNKNOWN;
     } else {
         if (!S_ISREG(file_inode(image->file)->i_mode))

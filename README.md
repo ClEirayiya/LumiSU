@@ -47,8 +47,12 @@ to disabled in memory. Explicit enablement starts a detached broker and waits
 for kernel registration. Opening the security center never starts the broker, and
 broker exit or termination clears the kernel gate and cancels pending requests so
 a dead broker cannot leave a permanent shell/exec denial. Origin tracking limits
-degrade coverage without failing native clone/fork/vfork. Device-side
-end-to-end validation of this fix has not been recorded. Updating the
+degrade coverage without failing native clone/fork/vfork. The exec guard now
+defers paths whose open fails with `ENOENT`/`ENOTDIR`/`ENAMETOOLONG`/`ELOOP` to the
+remaining exec hooks and the original syscall, so the virtual `sucompat` path
+`/system/bin/su` (intentionally absent) is no longer queued as an unknown script
+that blocked root apps and Manager. Other open failures stay fail-closed.
+Device-side end-to-end validation of this fix has not been recorded. Updating the
 repository does not create a GitHub Release.
 
 ### Kernel module
@@ -97,9 +101,9 @@ python3 scripts/check_consistency.py
 ```
 
 The `1.0.36-test` build (manager version code 1000036, kernel version code 32746)
-was built from `34c128baf1fb103c83eade49eff95c55491192fbf5a884bf587100427c934acb`.
-The signed APK is 11,112,221 bytes with SHA-256
-`c90cb1bb48ffeef9d5b6a661a31155b07d0b18a9ff07e20cd13055a979b1a3aa`.
+was built from `c6a4a895d297db4129f68f754ad596d83b8466f15394419e64b22d11a68f5513`.
+The signed APK is 11,112,053 bytes with SHA-256
+`e29e42b1103f52e2a0236c487269df41788a1c6a6714441261861bfa01543d12`.
 All 16 KMI/architecture combinations, both csuinit loaders and both native daemon variants were rebuilt.
 Local verification passed 618 manager tests (93 suites), 31 Rust authorization fixtures,
 12 analyzer fixtures and 18 block-guard tests. `cargo fmt --all -- --check` and Android
@@ -144,7 +148,7 @@ See `SECURITY.md`.
 ## 中文简介
 
 LumiSU 是基于 KernelSU 的 Android root 管理器：内核模块 + Rust 守护进程 + Kotlin 管理器。
-内核模块、守护进程需本地构建；`releases/` 提供 1.0.36 签名 APK 与对应说明，包含脚本执行前审查（默认关闭，显式开启才启动独立 broker，broker 退出自动解除内核门禁，克隆追踪失败不阻断 fork）及 Zygisk v2.7 socket/启动策略匹配修复。
+内核模块、守护进程需本地构建；`releases/` 提供 1.0.36 签名 APK 与对应说明，包含脚本执行前审查（默认关闭，显式开启才启动独立 broker，broker 退出自动解除内核门禁，克隆追踪失败不阻断 fork）、sucompat 虚拟 `/system/bin/su` 不再被当作未知脚本误拦的修复，以及 Zygisk v2.7 socket/启动策略匹配修复。
 本次修复后的真机安装与端到端验收尚未记录；仅推送仓库，不自动创建标签或 GitHub Release。
 内核侧防护由模块注册的 LSM 钩子实现；若目标内核镜像缺少这些钩子，设备仍可启动，
 但对应防护会静默失效。构建前置、源码指纹与签名参数见上文英文部分。

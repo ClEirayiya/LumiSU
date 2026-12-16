@@ -90,6 +90,7 @@ csud script-review check 'getprop ro.product.model'
 
 - Existing shell builtins, `source`/`eval`, future stdin and interactive sessions do not necessarily create exec syscalls. A bare interactive shell is not itself treated as a submitted script.
 - Compatibility (32-bit) syscalls are not covered by the native dispatcher. Renamed/custom interpreters and in-process execution can escape classifier coverage.
+- A path that cannot be reached (open fails with `ENOENT`, `ENOTDIR`, `ENAMETOOLONG` or `ELOOP`) is not submitted as an unknown script: the guard defers to the remaining exec hooks and the original syscall. This preserves the virtual `sucompat` path `/system/bin/su`, which is intentionally absent from the filesystem. Other open failures (permission, descriptor and memory errors) remain fail-closed as unknown content.
 - Static analysis assumes standard command semantics unless explicit environment/alias or unknown executable information makes it incomplete. It does not simulate all external programs, network replies, devices or conditional runtime states.
 - A process already orphaned before origin tracking was enabled may have no recoverable source evidence. Such coverage must not be claimed retroactively.
 - Revalidating argv, source files and identity is not an immutable execution snapshot. Runtime changes, inherited environment and dependency races remain limits.
