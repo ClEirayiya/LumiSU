@@ -39,7 +39,7 @@ Upstream license, attribution and endpoint references are preserved.
 
 The generated `*.ko`, `libcsud.so` and `csuinit` files are not committed and
 must be built locally. Their directories also contain tracked metadata and
-third-party assets. `releases/` contains the signed `1.0.40-test` APK and matching
+third-party assets. `releases/` contains the signed `1.0.41-test` APK and matching
 release notes. This build adds a runtime behavior guard for commands started through
 `su`, so partition protection no longer depends on script review. The `su` child
 installs a seccomp user-notification filter just before `exec`; every block-device
@@ -59,11 +59,16 @@ prompting; explicit source-deny policies still apply), `smart` (record and let e
 script run; partition behavior is handled by the runtime guard) and `strict` (prompt
 for every covered execution, no temporary-grant reuse). Only root-involving
 executions (effective uid 0) are held; ordinary app scripts and `dex`/interpreter
-launches are never gated. The root-authorization whitelist exempts the manager,
-system-installed apps (`allow_system`, default on) and appids in `allowlist`
-(toggled per app in root authorization → app authorization): exempt runs are still
-recorded as `whitelist_bypass_handoff_unconfirmed`, and explicit source-deny
-policies still apply. A non-`off` strategy starts a
+launches are never gated. Manager processes are protected: the kernel skips any execution whose source appid
+is the manager (`is_uid_manager`), the broker records manager-origin requests as
+`manager_protected_handoff_unconfirmed` before any source-deny policy, the consent
+guard lets manager ancestors through, and the behavior guard does not supervise
+`su` started by the manager. The root-authorization whitelist exempts
+system-installed apps (`allow_system`, default on; detected from the `@system` or
+`@product` marker at the end of a `/data/system/packages.list` line) and appids in
+`allowlist` (toggled per app in root authorization → app authorization): exempt
+runs are still recorded as `whitelist_bypass_handoff_unconfirmed`, and explicit
+source-deny policies still apply. A non-`off` strategy starts a
 detached broker and waits for kernel registration.
 Opening the security center never starts the broker, and broker exit or termination
 clears the kernel gate and cancels pending requests so a dead broker cannot leave a
@@ -131,17 +136,16 @@ python3 scripts/verify_lkm_provenance.py --root . --print-hash
 python3 scripts/check_consistency.py
 ```
 
-The `1.0.38-test` build (manager version code 1000038, kernel version code 32748)
-was built from `be274b73ac9d7ec00f6eaba807d983f5b9f7a70eaa5d285064cd3e6e8d28b23c`.
-The signed APK is 11,120,149 bytes with SHA-256
-`8c3b5d14589fbb38a533a271a5c0351c780a7001b4652c5d10a77718e9fc2951`.
+The `1.0.41-test` build (manager version code 1000041, kernel version code 32751)
+was built from `84542913e17a41b66ddb2b3ed6a95ee254735775350d9f1198cf664de5294e24`.
+The signed APK is 11,139,925 bytes with SHA-256
+`99c7b2914bb6a5c4ba14c4c85536d26ceba6f695216df8a38d0839e5c9d33748`.
 All 16 KMI/architecture combinations, both csuinit loaders and both native daemon variants were rebuilt.
-Local verification passed 620 manager tests (93 suites), 43 Rust authorization fixtures,
-12 analyzer fixtures and 18 block-guard tests. `cargo fmt --all -- --check` and Android
-cargo check passed; full-tree Clippy still reports 152 existing deny-level lints in
+Local verification passed 623 manager tests (93 suites) and 51 Rust authorization fixtures,
+plus 12 analyzer fixtures. `cargo fmt --all -- --check` and Android
+cargo check passed; full-tree Clippy still reports 178 existing deny-level lints in
 untouched code and is not claimed to pass. Target-device installation, kernel loading
-and end-to-end Zygisk/script-gate verification are not yet verified for this build.
-The earlier `1.0.34-test` candidate remains superseded after its Zygisk failure report.
+and end-to-end verification are not yet verified for this build.
 Every module records its source hash in `.modinfo` as `claudsu_source_hash`, the daemon reports it
 through `CSU_IOCTL_GET_BUILD_INFO`, and the manager compares the running hash with the
 bundled one to decide whether to offer a kernel update.
@@ -179,8 +183,8 @@ See `SECURITY.md`.
 ## 中文简介
 
 LumiSU 是基于 KernelSU 的 Android root 管理器：内核模块 + Rust 守护进程 + Kotlin 管理器。
-内核模块、守护进程需本地构建；`releases/` 提供 1.0.40 签名 APK 与对应说明，包含脚本执行前审查的可选策略（关闭 / 仅记录 / 智能 / 严格，默认关闭，非关闭策略才启动独立 broker，broker 退出自动解除内核门禁，克隆追踪失败不阻断 fork）、策略选择面板与旧配置兼容推导、修复脚本审查与分区写确认弹窗因非法启动参数而永不显示的问题（改用 `-f 0x10200000`、捕获并记录启动失败原因、`am` 回退），以及此前 sucompat 虚拟 `/system/bin/su` 不再被当作未知脚本误拦、Zygisk v2.7 socket/启动策略匹配修复。
-脚本审查只拦截有效 uid 为 0 的涉 root 脚本执行，普通应用脚本与 dex/解释器启动不再进入审查；管理器、系统安装目录中的应用（`allow_system` 默认开启）以及在「Root 授权 → 应用授权」中打开脚本审查白名单的第三方应用直接放行（仍记为 `whitelist_bypass_handoff_unconfirmed`，显式来源拒绝策略仍优先）。
+内核模块、守护进程需本地构建；`releases/` 提供 1.0.41 签名 APK 与对应说明，包含脚本执行前审查的可选策略（关闭 / 仅记录 / 智能 / 严格，默认关闭，非关闭策略才启动独立 broker，broker 退出自动解除内核门禁，克隆追踪失败不阻断 fork）、策略选择面板与旧配置兼容推导、修复脚本审查与分区写确认弹窗因非法启动参数而永不显示的问题（改用 `-f 0x10200000`、捕获并记录启动失败原因、`am` 回退），以及此前 sucompat 虚拟 `/system/bin/su` 不再被当作未知脚本误拦、Zygisk v2.7 socket/启动策略匹配修复。
+脚本审查只拦截有效 uid 为 0 的涉 root 脚本执行，普通应用脚本与 dex/解释器启动不再进入审查；管理器自身全部进程受保护——内核按管理器 appid 直接放行（不进入等待队列），csud 记为 `manager_protected_handoff_unconfirmed` 且先于显式来源拒绝策略，行为守卫与分区确认也不拦管理器进程；系统安装应用（`allow_system` 默认开启，按 `/data/system/packages.list` 行末 `@system`/`@product` 标记判定）以及在「Root 授权 → 应用授权」中打开脚本审查白名单的第三方应用直接放行（记为 `whitelist_bypass_handoff_unconfirmed`，显式来源拒绝策略仍优先）。
 本次构建的真机安装与端到端验收尚未记录；仅推送仓库，不自动创建标签或 GitHub Release。
 内核侧防护由模块注册的 LSM 钩子实现；若目标内核镜像缺少这些钩子，设备仍可启动，
 但对应防护会静默失效。构建前置、源码指纹与签名参数见上文英文部分。

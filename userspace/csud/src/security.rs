@@ -141,8 +141,11 @@ fn cmdline(pid: i32) -> String {
         .unwrap_or_default()
 }
 
+/// Identity is the uid resolved through packages.list, not the process name:
+/// any app can put "me.weishu.claudsu" in its own command line, and only the
+/// real manager uid is exempt from the behaviour guard and protected from kills.
 fn is_manager(pid: i32) -> bool {
-    cmdline(pid).contains(crate::defs::DEFAULT_PACKAGE_NAME)
+    uid_of(pid).is_some_and(crate::script_review::packages::is_manager_uid)
 }
 
 fn comm_of(pid: i32) -> String {

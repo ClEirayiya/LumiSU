@@ -1,8 +1,11 @@
 //! UID -> package / install-origin resolution against /data/system/packages.list.
 //! The broker uses this to exempt the manager itself and system-installed
 //! applications from interactive prompts (root-authorized whitelist).
-//! Parsing tolerates the legacy 5-field format and per-user duplicate lines;
-//! results are cached briefly so hot ask paths do not re-read the file.
+//! A row ends with the reason Android recorded for the package: "@system" or
+//! "@product" for system images, otherwise the installer package or "@null".
+//! Parsing also tolerates older rows that carry an install path instead of the
+//! marker, plus per-user duplicate lines; results are cached briefly so hot ask
+//! paths do not re-read the file.
 
 use std::collections::HashMap;
 use std::fs;
@@ -66,23 +69,57 @@ fn parse(path: &Path) -> Result<Vec<Entry>> {
         let Some(uid) = fields.next().and_then(|f| f.parse::<u32>().ok()) else {
             continue;
         };
-        // Remaining fields: debug dataDir seinfo [sdk installDir]. The install
-        // dir is the only remaining token that is an absolute path outside /data.
+        // Real rows written by Settings.writePackageListLPrInternal end with the
+        // package installer field: "@system", "@product", the installer package or
+        // "@null". Older fixtures/rows put an install path there instead, so accept
+        // both forms; the data path itself lives under /data and never matches.
         let rest: Vec<&str> = fields.collect();
+        let marker = rest.last().copied().unwrap_or("");
+        let marker_system = marker == "@system" || marker == "@product";
         let install = rest
             .iter()
             .find(|f| f.starts_with('/') && !f.starts_with("/data/"));
         out.push(Entry {
             appid: uid % 100_000,
             manager: pkg == manager,
-            system: install.is_some_and(|d| SYSTEM_PREFIXES.iter().any(|p| d.starts_with(p))),
+            system: marker_system
+                || install.is_some_and(|d| SYSTEM_PREFIXES.iter().any(|p| d.starts_with(p))),
         });
     }
     Ok(out)
 }
 
+#[cfg(test)]
+static MANAGER_OVERRIDE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Test hook: pin the manager appid so host fixtures can exercise manager
+/// protection without a device packages.list. Returns the previous value.
+#[cfg(test)]
+pub fn override_manager_appid(appid: u32) -> u32 {
+    MANAGER_OVERRIDE.swap(appid, std::sync::atomic::Ordering::SeqCst)
+}
+
+#[cfg(test)]
+fn manager_override() -> Option<u32> {
+    let value = MANAGER_OVERRIDE.load(std::sync::atomic::Ordering::SeqCst);
+    (value != 0).then_some(value)
+}
+
 pub fn is_manager_uid(uid: u32) -> bool {
+    #[cfg(test)]
+    if let Some(appid) = manager_override() {
+        return uid % 100_000 == appid % 100_000;
+    }
     is_manager_uid_at(uid, Path::new(PACKAGES_LIST))
+}
+
+/// Appid of the manager package from the cached packages.list snapshot.
+pub fn manager_appid_at(path: &Path) -> Option<u32> {
+    cached(path)
+        .ok()?
+        .into_iter()
+        .find(|e| e.manager)
+        .map(|e| e.appid)
 }
 
 pub fn is_system_uid(uid: u32) -> bool {
@@ -123,11 +160,14 @@ mod tests {
     #[test]
     fn resolves_manager_and_system_entries() {
         let manager = crate::defs::DEFAULT_PACKAGE_NAME;
+        // Ten fields as written by Settings.writePackageListLPrInternal: package,
+        // uid, debug flag, data path, seinfo, gids, profileableFromShell flag,
+        // long version code, profileable flag, package installer marker.
         let content = format!(
-            "com.android.settings 1000 1 /data/user/0/com.android.settings default 35 /system/priv-app/Settings\n\
-             {manager} 10123 0 /data/user/0/{manager} default 35 /data/app/~~x/{manager}-1/base.apk\n\
-             com.google.android.gms 10217 0 /data/user/0/com.google.android.gms default 35 /product/app/GmsCore/GmsCore.apk\n\
-             com.example.app 10345 0 /data/user/0/com.example.app default 35 /data/app/~~y/com.example.app-1/base.apk\n"
+            "com.android.settings 1000 0 /data/user/0/com.android.settings default 35 0 true @system\n\
+             {manager} 10123 0 /data/user/0/{manager} default 35 0 true @null\n\
+             com.google.android.gms 10217 0 /data/user/0/com.google.android.gms default 35 0 true @product\n\
+             com.example.app 10345 0 /data/user/0/com.example.app default 35 0 true com.android.vending\n"
         );
         let p = write_list(&content);
         assert!(is_manager_uid_at(10123, &p));
@@ -139,6 +179,17 @@ mod tests {
         assert!(is_manager_uid_at(1010123, &p));
         assert!(is_system_uid_at(2010217, &p));
         assert!(!is_manager_uid_at(2010124, &p));
+        assert_eq!(manager_appid_at(&p), Some(10123));
+    }
+
+    #[test]
+    fn legacy_install_paths_still_mark_system_packages() {
+        let p = write_list(
+            "com.android.settings 1000 1 /data/user/0/com.android.settings default 35 /system/priv-app/Settings\n\
+             com.example.app 10345 0 /data/user/0/com.example.app default 35 /data/app/~~y/com.example.app-1/base.apk\n",
+        );
+        assert!(is_system_uid_at(1000, &p));
+        assert!(!is_system_uid_at(10345, &p));
     }
 
     #[test]
@@ -150,5 +201,6 @@ mod tests {
         ));
         assert!(!is_manager_uid_at(10123, &p));
         assert!(!is_system_uid_at(10217, &p));
+        assert_eq!(manager_appid_at(&p), None);
     }
 }

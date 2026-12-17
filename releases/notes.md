@@ -1,4 +1,28 @@
-## LumiSU 1.0.40-test（2026-12-18 严格模式按调用者豁免：只拦涉 root 执行，管理器 / 系统应用 / 白名单放行）
+## LumiSU 1.0.41-test（2026-12-18 管理器进程保护：管理器全部进程不再被脚本审查或行为守卫拦截，并修正系统应用判定）
+
+管理器版本代码 1000041，内核版本代码 32751。
+
+- 修复「严格模式下管理器自身（含安全中心界面）仍被拦截/打不开」：
+  - 内核 `kernel/feature/script_guard.c`：`csu_script_guard_exec` 在有效 uid 检查之后、来源判定与排队之前增加管理器来源判定——来源 appid 等于管理器 appid（`is_uid_manager(source_uid)`）时直接放行，不进入等待队列，也不产生 broker 请求。
+  - csud `script_review::ask`：管理器来源请求在解析设置后、来源策略与白名单旁路之前直接放行，记为 `manager_protected_handoff_unconfirmed`（管理器受保护），不弹窗、不因显式 `deny` 被拦，管理器的 `am`/`svc`/`appops`/helper 命令不再被阻塞。
+  - `security::is_manager` 改为按 uid 判定（经 `/data/system/packages.list` 的管理器条目），不再信任可伪造的进程名/命令行；`ancestor_is_manager` 因此也只认管理器 uid。
+  - 行为守卫 `behavior_guard`：管理器祖先链的 `su` 不安装 seccomp 监督；`consent::require` 对管理器祖先链的受限访问直接放行（不弹同意卡）。第三方应用经 `su` 启动的进程仍受运行时守卫监管。
+  - `userspace/csud/src/script_review/packages.rs`：系统应用判定改为读取 `/data/system/packages.list` 行末的 `@system`/`@product` 标记（普通系统应用的安装路径在 `/data/app` 下，旧的路径前缀判定认不出它们），同时保留旧路径前缀兼容；新增 `manager_appid_at`；`allow_system` 默认仍为 `true`。
+  - `userspace/csud/src/script_review/kernel.rs` 的 limitations 文案补「管理器进程在内核受保护」与「系统应用/白名单自动放行，管理器永不询问」；中英文 `script_review.xml` 的 `script_review_intro`、`script_review_strategy_strict_description` 同步（并把英文串里的撇号按 XML 规则转义为 `\'`，修复 AAPT2 `Invalid unicode escape sequence` 编译失败）。
+- 重要：1.0.40 只安装 APK 不会更新内核模块。1.0.41 安装了 APK 之后，需要重新「安装/修补」把 84542913… 指纹的 16 个 KMI 模块刷入并重启，新内核门控与管理器豁免才会生效；否则旧模块和旧 broker 仍按旧行为拦截。
+- 验证：Manager 93 suites / 623 tests / 0 failures / 0 errors / 0 skipped（`--rerun`，BUILD SUCCESSFUL in 2m 56s，XML newest 2026-12-17T21:21:56.759Z）；宿主 `scripts/test_script_review.py` 51 passed / 0 failed（新增「严格模式 + 来源 deny 下管理器仍受保护」用例）；`scripts/test_script_analysis.py` 12 groups OK；`cargo ndk check` exit 0；`cargo fmt --all -- --check` exit 0；全 crate clippy 仍 exit 101（178 条均为未改动代码的既有 deny lint，本轮改动文件 0 新增）。
+- 重建：16 个 KMI 模块（aarch64/x86_64 各 8）、双架构 `csuinit` 与 `libcsud.so` 全部按新指纹 `84542913e17a41b66ddb2b3ed6a95ee254735775350d9f1198cf664de5294e24` 重编；modinfo 全匹配，provenance `aarch64=8, x86_64=8`；`.so` 与 `csuinit` 均 16 KB 页对齐（四段 PT_LOAD 0x4000）。
+- 未验证：真机 GU8LQCD6C6MNCURO 未在线。安装 1.0.41 + 重刷新 LKM + 重启后的端到端验收（严格模式下管理器/安全中心/系统应用/白名单放行、第三方涉 root 执行仍弹窗）尚未实测；宿主测试没有 `/data/system/packages.list`，`@system`/`@product` 判定与管理器 uid 识别由宿主 fixture 覆盖，未在设备验证。
+
+### APK 校验
+
+- 文件：`LumiSU_1.0.41-test_1000041-release.apk`
+- size: 11139925
+- sha256: 99c7b2914bb6a5c4ba14c4c85536d26ceba6f695216df8a38d0839e5c9d33748
+- source_fingerprint: 84542913e17a41b66ddb2b3ed6a95ee254735775350d9f1198cf664de5294e24
+- 签名：APK Signature Scheme v2，证书 SHA-256 `edb08b5206b57dc665e8221078b2a93ae3941634a7c8b5580e9b66e158754e49`
+
+## LumiSU 1.0.40-test（已被 1.0.41 取代：严格模式按调用者豁免，但管理器进程仍可能被拦）
 
 管理器版本代码 1000040，内核版本代码 32750。
 

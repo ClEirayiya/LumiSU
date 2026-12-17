@@ -43,6 +43,7 @@
 #include "hook/syscall_hook_manager.h"
 #include "hook/syscall_hook.h"
 #include "hook/tp_marker.h"
+#include "manager/manager_identity.h"
 #include "uapi/script_guard.h"
 
 #define SCRIPT_ORIGIN_MAX 8192U
@@ -772,6 +773,15 @@ int csu_script_guard_exec(const struct pt_regs *regs, bool execveat)
      * enabling the strict strategy cannot break normal application activity.
      */
     if (current_euid().val != 0)
+        return 0;
+    /*
+     * Manager process protection: every execution that originates from the
+     * manager app (its root shell, the commands it starts and their scripts)
+     * is exempt in every strategy. Strict review must never lock the owner
+     * out of the manager UI, the security center or the manager's own
+     * partition, module and restart actions.
+     */
+    if (is_uid_manager(source_uid))
         return 0;
     spin_lock_irqsave(&script_lock, irq);
     ret = script_is_broker_locked();

@@ -414,6 +414,15 @@ fn kill_and_exit(verdict: &Verdict, reason: &str, targets: &[String]) -> ! {
 /// written, because a script that continues after a silent refusal is worse than one
 /// that stops.
 pub fn require(verdict: &Verdict) -> Result<()> {
+    // Manager process protection: anything the manager itself runs (its root
+    // shell, the commands it starts and their scripts) is exempt from the
+    // runtime guard in every mode, so strict partition protection cannot block
+    // the manager UI, the security center, or its own partition, module and
+    // restart actions. Third-party apps stay guarded.
+    if crate::security::ancestor_is_manager() {
+        log::info!("manager process protection: letting the guarded access through");
+        return Ok(());
+    }
     // A restart is not a write, and a card for every reboot would train the owner to tap
     // through it. It reaches the gate only when the partitions no longer match what we
     // recorded: restarting is how a changed boot image becomes the new normal, so that

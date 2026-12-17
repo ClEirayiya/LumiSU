@@ -272,15 +272,27 @@ fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<
         .as_str()
         .context("missing review digest")?
         .to_owned();
+    // Manager process protection: every execution that originates from the
+    // manager app is exempt in every strategy, before source policies and
+    // before any prompt, so the manager UI, the security center and the
+    // manager's own root shell commands keep working under strict review.
+    if let Some(u) = uid
+        && packages::is_manager_uid(u32::try_from(u).unwrap_or(0))
+    {
+        let id = db.publish(request, &content_json(report))?;
+        let pending = db.request(&id)?;
+        db.finish(&id, "allow", "manager_protected_handoff_unconfirmed")?;
+        return Ok(ReviewDecision::approved_unverified(pending));
+    }
     let denied = db.denied_source(uid)?;
     let id = db.publish(request, &content_json(report))?;
     if denied {
         db.finish(&id, "deny", "source_policy_denied")?;
         return Ok(ReviewDecision::denied());
     }
-    // Root-authorization whitelist: the manager itself, system-installed apps
-    // and explicitly whitelisted uids never wait on an interactive decision.
-    // Their executions are still recorded so the owner can audit what ran.
+    // Root-authorization whitelist: system-installed apps and explicitly
+    // whitelisted uids never wait on an interactive decision. Their executions
+    // are still recorded so the owner can audit what ran.
     if let Some(u) = uid {
         let appid = u32::try_from(u).unwrap_or(0);
         // Entries are appids, so one entry covers the app in every user profile
@@ -290,7 +302,6 @@ fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<
                 .any(|x| x.as_u64().is_some_and(|v| v % 100_000 == u % 100_000))
         });
         if in_list
-            || packages::is_manager_uid(appid)
             || (settings["allow_system"].as_bool().unwrap_or(true)
                 && packages::is_system_uid(appid))
         {
@@ -739,12 +750,15 @@ mod gate_tests {
     use std::os::unix::fs::PermissionsExt;
 
     fn fixture() -> (tempfile::TempDir, Store, Report, Value, Value) {
+        fixture_for_uid(10123)
+    }
+    fn fixture_for_uid(origin: u32) -> (tempfile::TempDir, Store, Report, Value, Value) {
         let dir = tempfile::tempdir().unwrap();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let db = Store::open(dir.path()).unwrap();
         let invocation = Invocation::Command("echo ordinary query".into());
         let report = collector::analyze(&invocation, dir.path());
-        let source = process::capture(std::process::id(), Some(10123));
+        let source = process::capture(std::process::id(), Some(origin));
         let settings =
             json!({"enabled":true,"direct_confirm":false,"timeout_secs":5,"auto_allow_safe":false});
         let request = request_json(
@@ -823,6 +837,29 @@ mod gate_tests {
             history[0]["outcome"],
             "whitelist_bypass_handoff_unconfirmed"
         );
+    }
+    #[test]
+    fn manager_uid_is_protected_even_in_strict_mode_and_source_deny() {
+        // Host fixtures cannot read the device packages.list; pin the manager
+        // appid to 10999 for this process. Every other fixture uses 10123, so
+        // parallel tests are unaffected.
+        let previous = packages::override_manager_appid(10999);
+        let (_dir, db, report, request, mut settings) = fixture_for_uid(10999);
+        settings["strategy"] = json!("strict");
+        db.source_policy(10999, "deny").unwrap();
+        assert!(submit_fixture(&db, request, &report, &settings).unwrap());
+        assert!(
+            db.pending().unwrap().is_empty(),
+            "the manager is never asked to confirm its own execution"
+        );
+        let history = db.history().unwrap();
+        assert_eq!(history[0]["decision"], "allow");
+        assert_eq!(
+            history[0]["outcome"],
+            "manager_protected_handoff_unconfirmed"
+        );
+        assert!(db.grants().unwrap().is_empty());
+        packages::override_manager_appid(previous);
     }
     #[test]
     fn no_execution_before_an_explicit_allow() {

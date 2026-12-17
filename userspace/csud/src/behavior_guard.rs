@@ -290,6 +290,12 @@ mod imp {
         if unsafe { libc::getuid() } != 0 {
             return false;
         }
+        // Manager process protection: the manager's own su children are never
+        // supervised, so its scripts and helper commands cannot be held even
+        // when a strict consent mode is active for third-party apps.
+        if crate::security::ancestor_is_manager() {
+            return false;
+        }
         if crate::consent::mode() == crate::consent::Mode::Off {
             return false;
         }

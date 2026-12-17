@@ -220,7 +220,8 @@ pub fn limitations() -> Vec<&'static str> {
         "Full-root code can alter the reviewer; this is not isolation against a root adversary",
         "A dead broker lets tracked scripts run unjudged (degraded) instead of blocking all exec; the manager still reports broker_online=0",
         "Non-root app scripts are never held; the gate only covers root-involving executions (euid 0)",
-        "System-installed apps, the manager and whitelisted uids are auto-approved without prompting",
+        "Manager processes are protected in the kernel: executions originating from the manager appid are never held in any strategy",
+        "System-installed apps and whitelisted uids are auto-approved without prompting; the manager is never prompted",
         "An allowed exec handoff is not proof of the command's exit status or successful completion",
     ]
 }
