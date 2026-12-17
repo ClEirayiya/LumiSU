@@ -766,6 +766,13 @@ int csu_script_guard_exec(const struct pt_regs *regs, bool execveat)
         return 0;
     if (!script_source(current, &source_uid, &inherited))
         return 0;
+    /*
+     * Only root-involving executions are held for review. Ordinary app
+     * scripts and dex/interpreter launches (euid != 0) are never gated, so
+     * enabling the strict strategy cannot break normal application activity.
+     */
+    if (current_euid().val != 0)
+        return 0;
     spin_lock_irqsave(&script_lock, irq);
     ret = script_is_broker_locked();
     spin_unlock_irqrestore(&script_lock, irq);

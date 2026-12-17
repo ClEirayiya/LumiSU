@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import me.weishu.claudsu.Natives
 import me.weishu.claudsu.R
+import me.weishu.claudsu.data.scriptreview.ScriptReviewRepository
 import me.weishu.claudsu.ui.LocalUiMode
 import me.weishu.claudsu.ui.UiMode
 import me.weishu.claudsu.ui.navigation3.LocalNavigator
@@ -71,10 +72,16 @@ fun AppProfileScreen(uid: Int) {
     var profile by rememberSaveable(uid, packageName) {
         mutableStateOf(initialProfile)
     }
+    var scriptReviewWhitelisted by remember(uid) { mutableStateOf(false) }
+    LaunchedEffect(uid) {
+        runCatching { ScriptReviewRepository.shared.config() }
+            .onSuccess { scriptReviewWhitelisted = it.whitelists(uid) }
+    }
 
     val failToUpdateAppProfile = stringResource(R.string.failed_to_update_app_profile).format(primaryAppInfo.label)
     val failToUpdateSepolicy = stringResource(R.string.failed_to_update_sepolicy).format(primaryAppInfo.label)
     val suNotAllowed = stringResource(R.string.su_not_allowed).format(primaryAppInfo.label)
+    val failToUpdateWhitelist = stringResource(R.string.script_review_whitelist_failed).format(primaryAppInfo.label)
 
     fun showMessage(message: String) {
         scope.launch {
@@ -92,6 +99,7 @@ fun AppProfileScreen(uid: Int) {
         profile = profile,
         appGroup = appGroup,
         sharedUserId = sharedUserId,
+        scriptReviewWhitelisted = scriptReviewWhitelisted,
     )
 
     val actions = AppProfileActions(
@@ -135,6 +143,21 @@ fun AppProfileScreen(uid: Int) {
                     if (uiMode == UiMode.Material) {
                         viewModel.loadAppList()
                     }
+                }
+            }
+        },
+        onWhitelistChange = { whitelisted ->
+            scope.launch {
+                runCatching {
+                    if (whitelisted) {
+                        ScriptReviewRepository.shared.whitelistAdd(uid)
+                    } else {
+                        ScriptReviewRepository.shared.whitelistRemove(uid)
+                    }
+                }.onSuccess {
+                    scriptReviewWhitelisted = whitelisted
+                }.onFailure {
+                    showMessage(failToUpdateWhitelist)
                 }
             }
         },

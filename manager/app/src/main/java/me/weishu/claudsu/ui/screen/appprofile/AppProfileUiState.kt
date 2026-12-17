@@ -11,6 +11,7 @@ data class AppProfileUiState(
     val profile: Natives.Profile,
     val appGroup: GroupedApps,
     val sharedUserId: String,
+    val scriptReviewWhitelisted: Boolean = false,
 ) {
     val isUidGroup get() = appGroup.apps.size > 1
 }
@@ -24,4 +25,5 @@ data class AppProfileActions(
     val onViewTemplate: (String) -> Unit,
     val onManageTemplate: () -> Unit,
     val onProfileChange: (Natives.Profile) -> Unit,
+    val onWhitelistChange: (Boolean) -> Unit = {},
 )

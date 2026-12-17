@@ -4,6 +4,7 @@ pub mod analysis;
 pub mod collector;
 pub(crate) mod kernel;
 pub mod model;
+pub(crate) mod packages;
 pub(crate) mod process;
 pub(crate) mod store;
 
@@ -276,6 +277,27 @@ fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<
     if denied {
         db.finish(&id, "deny", "source_policy_denied")?;
         return Ok(ReviewDecision::denied());
+    }
+    // Root-authorization whitelist: the manager itself, system-installed apps
+    // and explicitly whitelisted uids never wait on an interactive decision.
+    // Their executions are still recorded so the owner can audit what ran.
+    if let Some(u) = uid {
+        let appid = u32::try_from(u).unwrap_or(0);
+        // Entries are appids, so one entry covers the app in every user profile
+        // (10123 and 1010123 are the same package).
+        let in_list = settings["allowlist"].as_array().is_some_and(|a| {
+            a.iter()
+                .any(|x| x.as_u64().is_some_and(|v| v % 100_000 == u % 100_000))
+        });
+        if in_list
+            || packages::is_manager_uid(appid)
+            || (settings["allow_system"].as_bool().unwrap_or(true)
+                && packages::is_system_uid(appid))
+        {
+            let pending = db.request(&id)?;
+            db.finish(&id, "allow", "whitelist_bypass_handoff_unconfirmed")?;
+            return Ok(ReviewDecision::approved_unverified(pending));
+        }
     }
     // Off, observe and smart never stop a script from starting: the script-level
     // classification is advisory, and the runtime behaviour guard is what asks or
@@ -771,6 +793,36 @@ mod gate_tests {
         let (id, digest) = waiting_request(db);
         db.answer(&id, "temporary", &digest, 60, false).unwrap();
         worker.join().unwrap().unwrap()
+    }
+    #[test]
+    fn whitelisted_uid_bypasses_the_prompt_in_strict_mode() {
+        let (_dir, db, report, request, mut settings) = fixture();
+        settings["allowlist"] = json!([10123]);
+        assert!(submit_fixture(&db, request, &report, &settings).unwrap());
+        assert!(
+            db.pending().unwrap().is_empty(),
+            "no prompt for whitelisted uids"
+        );
+        let history = db.history().unwrap();
+        assert_eq!(history[0]["decision"], "allow");
+        assert_eq!(
+            history[0]["outcome"],
+            "whitelist_bypass_handoff_unconfirmed"
+        );
+    }
+    #[test]
+    fn whitelist_entry_matches_the_same_app_in_other_users() {
+        let (_dir, db, report, request, mut settings) = fixture();
+        // The request runs as uid 10123 while the entry is the same app in a
+        // secondary user (1010123); whitelist matching is by appid.
+        settings["allowlist"] = json!([1010123]);
+        assert!(submit_fixture(&db, request, &report, &settings).unwrap());
+        assert!(db.pending().unwrap().is_empty());
+        let history = db.history().unwrap();
+        assert_eq!(
+            history[0]["outcome"],
+            "whitelist_bypass_handoff_unconfirmed"
+        );
     }
     #[test]
     fn no_execution_before_an_explicit_allow() {

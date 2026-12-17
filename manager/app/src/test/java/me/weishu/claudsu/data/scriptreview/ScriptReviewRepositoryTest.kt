@@ -96,6 +96,29 @@ class ScriptReviewRepositoryTest {
         assertEquals(4, calls.size)
     }
 
+    @Test fun whitelistCommandsUseAppIdsAndValidateArguments() {
+        val calls = mutableListOf<List<String>>()
+        val repo = ScriptReviewRepository { args -> calls += args; ScriptReviewCommandResult(true, "{}") }
+        runBlocking {
+            repo.whitelistAdd(1010123)
+            repo.whitelistAdd(10123)
+            repo.whitelistRemove(10123)
+            repo.setAllowSystem(false)
+            repo.setAllowSystem(true)
+        }
+        assertEquals(listOf(
+            listOf("config", "allowlist=+10123"),
+            listOf("config", "allowlist=+10123"),
+            listOf("config", "allowlist=-10123"),
+            listOf("config", "allow_system=0"),
+            listOf("config", "allow_system=1"),
+        ), calls)
+        for (uid in listOf(0, -1, 1000, 1027, 2000)) {
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { repo.whitelistAdd(uid) } }
+        }
+        assertEquals(5, calls.size)
+    }
+
     @Test fun invalidPoliciesTimeoutsAndFailuresAreNotSilent() {
         val repo = ScriptReviewRepository { ScriptReviewCommandResult(false, "", "daemon refused") }
         assertThrows(IOException::class.java) { runBlocking { repo.pending() } }

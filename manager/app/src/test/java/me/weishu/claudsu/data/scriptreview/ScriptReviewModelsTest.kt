@@ -102,6 +102,18 @@ class ScriptReviewModelsTest {
         assertEquals(ScriptReviewStrategy.SMART, unknown.effectiveStrategy)
     }
 
+    @Test fun allowlistAndSystemBypassAreParsedAndMatchAppIds() {
+        val config = ScriptReviewJson.config("""{"enabled":true,"strategy":"strict","allowlist":[10123],"allow_system":false}""")
+        assertEquals(listOf(10123), config.allowlist)
+        assertFalse(config.allowSystem)
+        assertTrue(config.whitelists(10123))
+        assertTrue(config.whitelists(1010123))
+        assertFalse(config.whitelists(10124))
+        val defaults = ScriptReviewJson.config("{}")
+        assertTrue(defaults.allowlist.isEmpty())
+        assertTrue(defaults.allowSystem)
+    }
+
     @Test fun malformedRepliesRemainErrorsInsteadOfEmptySuccess() {
         assertThrows(Exception::class.java) { ScriptReviewJson.requests("not-json") }
         assertThrows(Exception::class.java) { ScriptReviewJson.requests("{}") }

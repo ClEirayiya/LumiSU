@@ -78,6 +78,16 @@ class ScriptReviewRepository(
         require(strategy in ScriptReviewStrategy.ALL) { "Unknown script review strategy" }
         execute("config", "strategy=$strategy")
     }
+    /** Third-party apps are whitelisted by appid so every user profile of the app matches. */
+    private fun whitelistAppId(uid: Int): Int {
+        require(uid > 0) { "Invalid whitelist uid" }
+        val appId = uid % 100000
+        require(appId in 10000..99999) { "Only third-party apps can be whitelisted" }
+        return appId
+    }
+    suspend fun whitelistAdd(uid: Int) { execute("config", "allowlist=+" + whitelistAppId(uid)) }
+    suspend fun whitelistRemove(uid: Int) { execute("config", "allowlist=-" + whitelistAppId(uid)) }
+    suspend fun setAllowSystem(enabled: Boolean) { execute("config", "allow_system=" + if (enabled) "1" else "0") }
     suspend fun setDirectConfirm(enabled: Boolean) { execute("config", "direct_confirm=" + if (enabled) "1" else "0") }
     suspend fun setTimeout(seconds: Int) {
         require(seconds in 5..120) { "Review timeout must be 5..120 seconds" }

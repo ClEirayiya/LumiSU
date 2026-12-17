@@ -18,6 +18,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
 data class ScriptReviewConfig(
     val enabled: Boolean = false,
     val strategy: String = "",
+    val allowlist: List<Int> = emptyList(),
+    @SerialName("allow_system") val allowSystem: Boolean = true,
     @SerialName("direct_confirm") val directConfirm: Boolean = false,
     @SerialName("timeout_secs") val timeoutSeconds: Int = 90,
     @SerialName("kernel_supported") val kernelSupported: Boolean = false,
@@ -31,6 +33,9 @@ data class ScriptReviewConfig(
     val effectiveStrategy: String
         get() = strategy.takeIf { it in ScriptReviewStrategy.ALL }
             ?: if (enabled) ScriptReviewStrategy.SMART else ScriptReviewStrategy.OFF
+
+    /** Whitelist entries are appids, so one entry covers every user profile of the app. */
+    fun whitelists(uid: Int): Boolean = allowlist.any { it % 100000 == uid % 100000 }
 }
 
 /** Off and observe never block; smart auto-allows complete safe/low reports; strict asks every time. */

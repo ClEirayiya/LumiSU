@@ -206,7 +206,7 @@ pub fn answer(id: u64, allow: bool) -> Result<()> {
 
 pub fn coverage() -> Vec<&'static str> {
     vec![
-        "Native execve/execveat of recognized interpreters and shebang scripts from tracked app/shell origins",
+        "Root-involving execve/execveat of recognized interpreters and shebang scripts from tracked app/shell origins",
         "LumiSU su -c/direct execution fallback when the kernel gate is unavailable",
     ]
 }
@@ -219,6 +219,8 @@ pub fn limitations() -> Vec<&'static str> {
         "Arguments and captured files are rechecked; files or dependencies can still change after release (TOCTOU)",
         "Full-root code can alter the reviewer; this is not isolation against a root adversary",
         "A dead broker lets tracked scripts run unjudged (degraded) instead of blocking all exec; the manager still reports broker_online=0",
+        "Non-root app scripts are never held; the gate only covers root-involving executions (euid 0)",
+        "System-installed apps, the manager and whitelisted uids are auto-approved without prompting",
         "An allowed exec handoff is not proof of the command's exit status or successful completion",
     ]
 }

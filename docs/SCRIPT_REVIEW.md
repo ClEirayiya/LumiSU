@@ -20,7 +20,7 @@ This feature reviews recognized native `execve`/`execveat` script entries before
 5. `collector.rs` reads regular files within the requesting process root/mount view, with byte/file/depth limits and inode/hash revalidation. No script is executed during analysis.
 6. `analysis.rs` parses shell words, quoting, assignments, redirects and supported control/call forms. It reasons about command arguments and targets, not words inside comments or quoted output. Dynamic or unsupported behavior is incomplete.
 7. `store.rs` publishes private nonce requests and atomic one-shot answers, with UID/content/argument digest-scoped, expiring grants and redacted history.
-8. `mod.rs` applies the configured strategy to each request: `off` (no record and no prompt), `observe` (records the request and lets it run without prompting, while explicit `deny` source policies still block), `smart` (records every covered request and lets it run; partition behavior is decided by the runtime behavior guard), or `strict` (every covered request waits for explicit approval; temporary grants are not reused). `smart` and `observe` never block a script. `strict` rechecks captured source files before a gated allow, then sends a request-specific allow. A cold manager is opened with an ID only. Full request contents are never placed in the launch intent.
+8. `mod.rs` applies the configured strategy to each request: `off` (no record and no prompt), `observe` (records the request and lets it run without prompting, while explicit `deny` source policies still block), `smart` (records every covered request and lets it run; partition behavior is decided by the runtime behavior guard), or `strict` (every covered request waits for explicit approval; temporary grants are not reused). `smart` and `observe` never block a script. `strict` rechecks captured source files before a gated allow, then sends a request-specific allow. Before any strategy decision, the root-authorization whitelist exempts the manager, system-installed apps (`allow_system`, default on) and appids in `allowlist`: an exempt request is recorded as `whitelist_bypass_handoff_unconfirmed` and never prompts, but an explicit `deny` source policy still applies. A cold manager is opened with an ID only. Full request contents are never placed in the launch intent.
 9. The manager presents a dynamic report and explicit allow/deny controls. AI has no execution or authorization callback.
 
 ## Runtime behavior guard
@@ -62,8 +62,9 @@ manager.
 - App IDs (including secondary Android users) and ADB/terminal shell UID sources are candidates; a successful root transition preserves the pre-grant source. Supported native child creation inherits that record.
 - A real PID/task lifetime, not a cached numeric PID alone, identifies a source. Allocation/tracking failures must fail closed before granting a new external privileged execution path.
 - PID 1, kernel threads and OS service UIDs are not held behind an approval UI. The broker activates after boot completion; it does not alter init_boot, OTA or recovery startup.
-- An APK living on a system partition is not by itself trusted. Preinstalled apps using ordinary app UIDs are not automatically exempt.
-- No environment variable, process name, shell path or display label grants a trusted-system exemption.
+- Only root-involving executions are held: `csu_script_guard_exec` returns before queueing unless the executing task's effective uid is 0. Ordinary app scripts, `dex`/interpreter launches and other non-root execs are never gated, so a strict strategy cannot break normal application activity.
+- Root-authorization whitelist: the manager's own appid (package name from `me.weishu.claudsu`), system-installed packages (install directory under `/system`, `/product`, `/vendor`, `/odm` or `/system_ext` in `/data/system/packages.list`) while `allow_system` is true, and appids in `allowlist` bypass the interactive prompt. Entries are appids, so one entry covers the app in every Android user profile; the per-app switch lives in root authorization → app authorization. The manager and `allow_system` default to exempt. Exempt executions are still recorded as `whitelist_bypass_handoff_unconfirmed`; explicit `deny` source policies run first. If `packages.list` cannot be read, no package is exempt and the strategy decides.
+- Identity comes from the kernel-captured source UID through the package list; no environment variable, process name, shell path or display label grants a trusted-system exemption.
 
 ## Review and authorization
 
@@ -71,11 +72,11 @@ The report separates observed targets/effects from uncertainty. Risk labels are 
 
 Every request contains source evidence, program/argv, working directory, creation/expiry, content digest, source identities, findings, targets, affected scopes, reasons and limitations. Unknown information stays unknown.
 
-- `allow`: applies to that request only; it never creates a whitelist.
-- Strategies: `off` returns without publishing a request, prompting or writing history. `observe` records the request as `observe_logged_handoff_unconfirmed` and lets it run without a prompt. `smart` records the request as `smart_logged_handoff_unconfirmed` and lets it run without a prompt. In both, explicit source-deny policies still apply. `strict` asks for every covered execution and ignores temporary grants. Explicit `deny` source policies apply to every strategy that records a request. The runtime behavior guard, not the script strategy, decides whether a partition read or write waits for the owner.
+- `allow`: applies to that request only; it never creates a whitelist entry. Permanent exemptions exist only through the explicit root-authorization whitelist (`allowlist`/`allow_system`).
+- Strategies: `off` returns without publishing a request, prompting or writing history. `observe` records the request as `observe_logged_handoff_unconfirmed` and lets it run without a prompt. `smart` records the request as `smart_logged_handoff_unconfirmed` and lets it run without a prompt. In both, explicit source-deny policies still apply. `strict` asks for every covered non-exempt execution and ignores temporary grants; the manager, system-installed apps and whitelisted appids bypass the prompt (`whitelist_bypass_handoff_unconfirmed`). Explicit `deny` source policies apply to every strategy that records a request. The runtime behavior guard, not the script strategy, decides whether a partition read or write waits for the owner.
 - `deny`: blocks that invocation. Closing the UI or missing its deadline is not approval.
 - `temporary`: explicit opt-in for complete non-high-risk reports only; binds UID, program/arguments/working directory and source digests, for at most one hour. It is revocable.
-- Source policies are `ask` or `deny`, never an implicit permanent allow. There is no hidden permanent whitelist.
+- Source policies are `ask` or `deny`, never an implicit permanent allow. There is no hidden permanent whitelist; the root-authorization whitelist above is the only explicit exemption list and is visible in the app authorization screen.
 - The direct-confirm setting only removes the typing step; clicking remains required. Severe/unknown/incomplete reports still require an extra acknowledgement.
 
 A temporary grant is not published while consent is merely being collected. Required history writes and final source/process/expiry checks run first; the kernel must then accept that request-specific handoff. A cancelled/expired handoff or failed history write leaves no new grant. On older kernels, the boundary is permission to return to the final pre-exec call, not observed execution success. Grant publication uses an atomic no-replace rename. A failure before publication means this execution remains a one-off; a directory-sync failure after rename is explicitly reported as already published with unconfirmed durability, never as an absent grant. Neither a later grant-write error nor a later audit warning can retroactively deny an accepted handoff.
@@ -108,6 +109,9 @@ Pending content is root-private and removed after decision/expiry. Persistent hi
 csud script-review config
 csud script-review config strategy=observe
 csud script-review config direct_confirm=1
+csud script-review config allowlist=+10123
+csud script-review config allowlist=-10123
+csud script-review config allow_system=0
 csud script-review pending
 csud script-review show REQUEST_ID
 csud script-review content REQUEST_ID
@@ -130,7 +134,7 @@ csud script-review check 'getprop ro.product.model'
 - Static analysis assumes standard command semantics unless explicit environment/alias or unknown executable information makes it incomplete. It does not simulate all external programs, network replies, devices or conditional runtime states.
 - A process already orphaned before origin tracking was enabled may have no recoverable source evidence. Such coverage must not be claimed retroactively.
 - Revalidating argv, source files and identity is not an immutable execution snapshot. Runtime changes, inherited environment and dependency races remain limits.
-- The gate is disabled by default: settings schema 2 stores a `strategy` of `off`, `observe`, `smart` or `strict` (default `off`). `enabled` remains on the wire for older manager builds and always equals `strategy != off`. Configs without `strategy` derive it from legacy fields: `enabled=false` becomes `off`, `enabled=true` with `auto_allow_safe=false` becomes `strict`, and other `enabled=true` configs become `smart`. Legacy configs without schema 2 are migrated in memory to `off` and require a fresh explicit choice; opening the security center or diagnostics never starts or arms the broker.
+- The gate is disabled by default: settings schema 2 stores a `strategy` of `off`, `observe`, `smart` or `strict` (default `off`), plus `allowlist` (appids, at most 512) and `allow_system` (default `true`). `enabled` remains on the wire for older manager builds and always equals `strategy != off`. Configs without `strategy` derive it from legacy fields: `enabled=false` becomes `off`, `enabled=true` with `auto_allow_safe=false` becomes `strict`, and other `enabled=true` configs become `smart`. Legacy configs without schema 2 are migrated in memory to `off` and require a fresh explicit choice; opening the security center or diagnostics never starts or arms the broker.
 - Enabling a supported gate explicitly spawns a detached broker (double-fork into the init process group and cgroup, not bound to the Manager root shell or init boot child), waits for actual kernel registration and reports a bounded startup error; a requested toggle is not presented as an active gate.
 - The dedicated broker keeps its main polling thread alive. Main-thread exit, a non-leader exec that replaces its leader, or broker termination marks it offline, cancels pending requests and clears the kernel enabled state, so a dead broker cannot leave a permanent fail-closed shell/exec gate. Surviving secondary threads alone do not preserve registration.
 - Degraded mode: while the gate is enabled, an exec that reaches the queue when the broker is not live, or when the 32-slot pending queue is full, is deferred to the original syscall unjudged instead of blocking. The kernel status keeps reporting `broker_online=0` and the manager's limitation list names this case; enforcement coverage is reduced, not guaranteed.
@@ -149,6 +153,6 @@ cd manager
 ./gradlew :app:testDebugUnitTest --offline --rerun
 ```
 
-The `1.0.38-test` candidate passed 620 manager tests (93 suites), 43 Rust authorization fixtures, 12 analyzer fixtures and 18 block-guard tests; full-tree Android Clippy still fails on pre-existing deny-level lints in untouched files and is not claimed to pass.
+The `1.0.40-test` candidate passed 49 Rust authorization fixtures, 12 analyzer fixtures and 18 block-guard tests, plus the manager unit suite (see `releases/notes.md` for the recorded count and XML timestamp); full-tree Android Clippy still fails on pre-existing deny-level lints in untouched files and is not claimed to pass.
 
 The final validation report must distinguish host tests, Android-target compile, kernel builds, signed APK verification and actual device acceptance. No target device acceptance is recorded yet.

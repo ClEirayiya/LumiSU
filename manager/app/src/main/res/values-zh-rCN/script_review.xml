@@ -40,7 +40,7 @@
     <string name="script_review_retry">重新读取请求</string>
     <string name="script_review_close">关闭，不作允许</string>
     <string name="script_review_uid_unresolved">尚未核对到应用名称</string>
-    <string name="script_review_intro">脚本审查只观察已覆盖的脚本执行入口；智能与仅记录都不会拦截脚本本身。读写分区的行为由行为守卫在运行时按分区保护模式拦截。</string>
+    <string name="script_review_intro">脚本审查只观察已覆盖的涉及 root 权限的脚本执行；智能与仅记录都不会拦截脚本本身，普通应用的脚本也从不会被拦。读写分区的行为由行为守卫在运行时按分区保护模式拦截；管理器、系统应用与白名单应用除外。</string>
     <string name="script_review_strategy">审查策略</string>
     <string name="script_review_strategy_off">关闭</string>
     <string name="script_review_strategy_off_description">关闭：不做脚本执行审查；读写分区的行为仍由行为守卫拦截。</string>
@@ -49,7 +49,7 @@
     <string name="script_review_strategy_smart">智能</string>
     <string name="script_review_strategy_smart_description">智能：脚本照常执行并记录；读写分区会被行为守卫拦下并等待你的回答。显式来源拒绝策略仍生效。</string>
     <string name="script_review_strategy_strict">严格</string>
-    <string name="script_review_strategy_strict_description">严格：每次脚本执行都等待你确认，不复用临时授权。</string>
+    <string name="script_review_strategy_strict_description">严格：每次脚本执行都等待你确认，不复用临时授权；管理器、系统安装的应用与白名单应用除外。</string>
     <string name="script_review_direct">直接确认</string>
     <string name="script_review_direct_description">省去手动输入目标；高影响或未解析行为仍须勾选确认并点击允许，绝不自动授权。</string>
     <string name="script_review_kernel">实际内核拦截状态</string>
@@ -82,4 +82,7 @@
     <string name="script_review_offset_only">偏移 %1$d，长度未知</string>
     <string name="script_review_length_only">偏移未知，长度 %1$d 字节</string>
     <string name="script_review_arguments">执行参数（序号与 JSON 值）</string>
+    <string name="script_review_whitelist">脚本审查白名单</string>
+    <string name="script_review_whitelist_description">此应用的脚本执行不等待脚本审查，直接放行；Root 授权本身与读写分区的行为守卫仍然生效。管理器与系统安装的应用默认豁免。</string>
+    <string name="script_review_whitelist_failed">无法更新 %1$s 的脚本审查白名单</string>
 </resources>

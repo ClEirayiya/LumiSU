@@ -39,7 +39,7 @@ Upstream license, attribution and endpoint references are preserved.
 
 The generated `*.ko`, `libcsud.so` and `csuinit` files are not committed and
 must be built locally. Their directories also contain tracked metadata and
-third-party assets. `releases/` contains the signed `1.0.39-test` APK and matching
+third-party assets. `releases/` contains the signed `1.0.40-test` APK and matching
 release notes. This build adds a runtime behavior guard for commands started through
 `su`, so partition protection no longer depends on script review. The `su` child
 installs a seccomp user-notification filter just before `exec`; every block-device
@@ -57,7 +57,13 @@ configs without schema 2 migrate to `off` in memory. The strategies are `off` (n
 recording or prompt), `observe` (record covered executions and let them run without
 prompting; explicit source-deny policies still apply), `smart` (record and let every
 script run; partition behavior is handled by the runtime guard) and `strict` (prompt
-for every covered execution, no temporary-grant reuse). A non-`off` strategy starts a
+for every covered execution, no temporary-grant reuse). Only root-involving
+executions (effective uid 0) are held; ordinary app scripts and `dex`/interpreter
+launches are never gated. The root-authorization whitelist exempts the manager,
+system-installed apps (`allow_system`, default on) and appids in `allowlist`
+(toggled per app in root authorization → app authorization): exempt runs are still
+recorded as `whitelist_bypass_handoff_unconfirmed`, and explicit source-deny
+policies still apply. A non-`off` strategy starts a
 detached broker and waits for kernel registration.
 Opening the security center never starts the broker, and broker exit or termination
 clears the kernel gate and cancels pending requests so a dead broker cannot leave a
@@ -173,7 +179,8 @@ See `SECURITY.md`.
 ## 中文简介
 
 LumiSU 是基于 KernelSU 的 Android root 管理器：内核模块 + Rust 守护进程 + Kotlin 管理器。
-内核模块、守护进程需本地构建；`releases/` 提供 1.0.38 签名 APK 与对应说明，包含脚本执行前审查的可选策略（关闭 / 仅记录 / 智能 / 严格，默认关闭，非关闭策略才启动独立 broker，broker 退出自动解除内核门禁，克隆追踪失败不阻断 fork）、策略选择面板与旧配置兼容推导、修复脚本审查与分区写确认弹窗因非法启动参数而永不显示的问题（改用 `-f 0x10200000`、捕获并记录启动失败原因、`am` 回退），以及此前 sucompat 虚拟 `/system/bin/su` 不再被当作未知脚本误拦、Zygisk v2.7 socket/启动策略匹配修复。
+内核模块、守护进程需本地构建；`releases/` 提供 1.0.40 签名 APK 与对应说明，包含脚本执行前审查的可选策略（关闭 / 仅记录 / 智能 / 严格，默认关闭，非关闭策略才启动独立 broker，broker 退出自动解除内核门禁，克隆追踪失败不阻断 fork）、策略选择面板与旧配置兼容推导、修复脚本审查与分区写确认弹窗因非法启动参数而永不显示的问题（改用 `-f 0x10200000`、捕获并记录启动失败原因、`am` 回退），以及此前 sucompat 虚拟 `/system/bin/su` 不再被当作未知脚本误拦、Zygisk v2.7 socket/启动策略匹配修复。
+脚本审查只拦截有效 uid 为 0 的涉 root 脚本执行，普通应用脚本与 dex/解释器启动不再进入审查；管理器、系统安装目录中的应用（`allow_system` 默认开启）以及在「Root 授权 → 应用授权」中打开脚本审查白名单的第三方应用直接放行（仍记为 `whitelist_bypass_handoff_unconfirmed`，显式来源拒绝策略仍优先）。
 本次构建的真机安装与端到端验收尚未记录；仅推送仓库，不自动创建标签或 GitHub Release。
 内核侧防护由模块注册的 LSM 钩子实现；若目标内核镜像缺少这些钩子，设备仍可启动，
 但对应防护会静默失效。构建前置、源码指纹与签名参数见上文英文部分。

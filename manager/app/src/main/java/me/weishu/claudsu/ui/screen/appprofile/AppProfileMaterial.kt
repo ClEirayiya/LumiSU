@@ -135,6 +135,8 @@ fun AppProfileScreenMaterial(
             onViewTemplate = actions.onViewTemplate,
             onManageTemplate = actions.onManageTemplate,
             onProfileChange = actions.onProfileChange,
+            whitelisted = state.scriptReviewWhitelisted,
+            onWhitelistChange = actions.onWhitelistChange,
         )
     }
 }
@@ -156,10 +158,15 @@ private fun AppProfileInner(
     onViewTemplate: (id: String) -> Unit = {},
     onManageTemplate: () -> Unit = {},
     onProfileChange: (Natives.Profile) -> Unit,
+    whitelisted: Boolean = false,
+    onWhitelistChange: (Boolean) -> Unit = {},
 ) {
     val isRootGranted = !isSpecialApp && profile.allowSu
     val userId = appUid / 100000
     val appId = appUid % 100000
+    // System apps and the manager are exempt from script review already, so the
+    // whitelist switch is only offered for third-party apps.
+    val canWhitelist = appId in 10000..99999
 
     val initialRootMode = if (profile.rootUseDefault) {
         Mode.Default
@@ -234,6 +241,15 @@ private fun AppProfileInner(
                         title = stringResource(id = R.string.superuser),
                         checked = isRootGranted,
                         onCheckedChange = { onProfileChange(profile.copy(allowSu = it)) },
+                    )
+                }
+                if (canWhitelist) add {
+                    SegmentedSwitchItem(
+                        icon = Icons.Filled.Security,
+                        title = stringResource(id = R.string.script_review_whitelist),
+                        summary = stringResource(id = R.string.script_review_whitelist_description),
+                        checked = whitelisted,
+                        onCheckedChange = onWhitelistChange,
                     )
                 }
                 add {

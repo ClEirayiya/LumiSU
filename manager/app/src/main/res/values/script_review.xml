@@ -40,7 +40,7 @@
     <string name="script_review_retry">Reload request</string>
     <string name="script_review_close">Close without allowing</string>
     <string name="script_review_uid_unresolved">No package label resolved</string>
-    <string name="script_review_intro">Script review only watches covered script executions; Smart and Observe never block a script. Partition reads and writes are stopped at runtime by the behavior guard according to the partition-protection mode.</string>
+    <string name="script_review_intro">Script review only watches covered root-involving script executions; Smart and Observe never block a script, and ordinary app scripts are never held. Partition reads and writes are stopped at runtime by the behavior guard according to the partition-protection mode. The manager, system apps and whitelisted apps are exempt.</string>
     <string name="script_review_strategy">Review strategy</string>
     <string name="script_review_strategy_off">Off</string>
     <string name="script_review_strategy_off_description">Off: no script execution review. The behavior guard still stops partition reads and writes.</string>
@@ -49,7 +49,7 @@
     <string name="script_review_strategy_smart">Smart</string>
     <string name="script_review_strategy_smart_description">Smart: let scripts run and record them; partition reads and writes are stopped by the behavior guard and wait for your answer. Explicit source-deny policies still apply.</string>
     <string name="script_review_strategy_strict">Strict</string>
-    <string name="script_review_strategy_strict_description">Strict: every covered script execution waits for your confirmation; temporary grants are not reused.</string>
+    <string name="script_review_strategy_strict_description">Strict: every covered script execution waits for your confirmation; temporary grants are not reused. The manager, system-installed apps and whitelisted apps are exempt.</string>
     <string name="script_review_direct">Direct confirmation</string>
     <string name="script_review_direct_description">Skip typing the target; still require an explicit allow tap and acknowledgement for high-impact or unresolved behavior. Never allow automatically.</string>
     <string name="script_review_kernel">Actual kernel gate</string>
@@ -82,4 +82,7 @@
     <string name="script_review_offset_only">Offset %1$d, length unknown</string>
     <string name="script_review_length_only">Offset unknown, length %1$d bytes</string>
     <string name="script_review_arguments">Execution arguments (index and JSON value)</string>
+    <string name="script_review_whitelist">Script review whitelist</string>
+    <string name="script_review_whitelist_description">Let scripts from this app run without waiting for script review. Root authorization and the partition behavior guard still apply. The manager and system-installed apps are exempt by default.</string>
+    <string name="script_review_whitelist_failed">Failed to update the script review whitelist for %1$s</string>
 </resources>

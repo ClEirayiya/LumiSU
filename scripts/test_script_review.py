@@ -36,6 +36,31 @@ mod integration {
     #[test] fn history_omits_private_sources_and_args(){let (_t,s)=fixture();let id=s.publish(request("safe",true),&json!([{"text":"SECRET"}])).unwrap();s.finish(&id,"allow","handoff_not_exit_status").unwrap();let text=s.history().unwrap()[0].to_string();assert!(!text.contains("SECRET"));assert!(!text.contains("PRIVATE"));assert!(!text.contains("/secret"));assert!(s.content(&id).is_err());assert!(s.pending().unwrap().is_empty());}
     #[test] fn temporary_grants_match_uid_and_digest(){let (_t,s)=fixture();let r=request("safe",true);s.grant(&r,30).unwrap();assert!(s.has_grant(Some(10123),&"d".repeat(64)).unwrap());assert!(!s.has_grant(Some(10124),&"d".repeat(64)).unwrap());assert!(!s.has_grant(Some(10123),&"e".repeat(64)).unwrap());let id=s.grants().unwrap()[0]["id"].as_str().unwrap().to_owned();s.revoke(&id).unwrap();assert!(s.grants().unwrap().is_empty());}
     #[test] fn corrupt_config_is_not_default_allow(){let (t,s)=fixture();let path=t.path().join("config.json");fs::write(&path,b"{}").unwrap();fs::set_permissions(path,fs::Permissions::from_mode(0o600)).unwrap();assert!(s.settings().is_err());}
+    #[test] fn allowlist_is_validated_and_persisted(){
+        let (_t,st)=fixture();
+        assert_eq!(st.settings().unwrap()["allowlist"],json!([]));
+        assert_eq!(st.settings().unwrap()["allow_system"],json!(true));
+        st.update(&["allowlist=+10123".into(),"allowlist=+2000".into()]).unwrap();
+        assert_eq!(st.settings().unwrap()["allowlist"],json!([10123,2000]));
+        st.update(&["allowlist=+10123".into()]).unwrap();
+        assert_eq!(st.settings().unwrap()["allowlist"],json!([10123,2000]));
+        st.update(&["allowlist=-10123".into()]).unwrap();
+        assert_eq!(st.settings().unwrap()["allowlist"],json!([2000]));
+        st.update(&["allowlist=10124,10125,10124".into()]).unwrap();
+        assert_eq!(st.settings().unwrap()["allowlist"],json!([10124,10125]));
+        st.update(&["allow_system=0".into()]).unwrap();
+        assert_eq!(st.settings().unwrap()["allow_system"],json!(false));
+        st.update(&["allowlist=".into()]).unwrap();
+        assert_eq!(st.settings().unwrap()["allowlist"],json!([]));
+    }
+    #[test] fn allowlist_rejects_root_and_garbage(){
+        let (_t,st)=fixture();
+        assert!(st.update(&["allowlist=+0".into()]).is_err());
+        assert!(st.update(&["allowlist=+1000".into()]).is_err());
+        assert!(st.update(&["allowlist=+abc".into()]).is_err());
+        assert!(st.update(&["allow_system=yes".into()]).is_err());
+        assert!(st.update(&["allowlist=+10123".into()]).is_ok());
+    }
     #[test] fn unsafe_directories_are_rejected(){let t=tempfile::tempdir().unwrap();fs::set_permissions(t.path(),fs::Permissions::from_mode(0o777)).unwrap();assert!(Store::open(t.path()).is_err());}
     #[test] fn prompt_launch_uses_only_supported_flags(){
         let launches=crate::script_review::prompt_launches("rid",Some(10123));

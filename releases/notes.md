@@ -1,4 +1,26 @@
-## LumiSU 1.0.39-test（2026-12-17 分区保护与脚本审查解耦，改为运行时行为守卫）
+## LumiSU 1.0.40-test（2026-12-18 严格模式按调用者豁免：只拦涉 root 执行，管理器 / 系统应用 / 白名单放行）
+
+管理器版本代码 1000040，内核版本代码 32750。
+
+- 修复「开启严格模式后连管理器都被拦截、普通应用脚本也进审查」：
+  - 内核 `kernel/feature/script_guard.c`：`csu_script_guard_exec` 在来源判定之后、排队之前增加有效 uid 检查，只在 `current_euid().val == 0` 时继续审查；普通应用（euid != 0）的脚本/解释器执行立即放行，不进等待队列。
+  - csud 设置（settings schema 仍为 2）新增 `allowlist`（第三方 appid 数组，最多 512 项，合法值 2000 或 10000..99999）与 `allow_system`（布尔，默认 `true`）。新增 `userspace/csud/src/script_review/packages.rs`：解析 `/data/system/packages.list`（30 秒缓存），判断包名是否为管理器（`me.weishu.claudsu`）以及安装目录是否位于 `/system`、`/product`、`/vendor`、`/odm`、`/system_ext`；表不可读时不做管理器/系统豁免，`allowlist` 仍生效。
+  - `script_review::ask` 在来源 `deny` 策略之后、临时授权复用之前做白名单旁路：`allowlist` 命中（按 appid 匹配，多用户下 10123 与 1010123 视为同一应用）、管理器包或 `allow_system` 下的系统应用直接放行并记为 `whitelist_bypass_handoff_unconfirmed`；显式来源 `deny` 策略仍然优先，不会被白名单绕过。
+  - 管理端：Root 授权 → 应用授权页新增「脚本审查白名单」开关（仅第三方应用 appid 10000..99999 显示，可写 `config allowlist=+<appid>` / `-<appid>`）；`ScriptReviewConfig` 新增 `allowlist`、`allowSystem` 与 `whitelists(uid)`；`ScriptReviewRepository` 新增 `whitelistAdd`、`whitelistRemove`、`setAllowSystem`；Material 与 Miuix 两种页面都加开关。
+  - 文案与文档：中英文 `script_review.xml` 更新 `script_review_intro`、`script_review_strategy_strict_description`、`script_review_whitelist_description`，新增 `script_review_whitelist`、`script_review_whitelist_description`、`script_review_whitelist_failed`，写明只观察覆盖的涉 root 脚本、管理器/系统应用/白名单豁免、普通应用脚本不拦；`docs/SCRIPT_REVIEW.md` 与 `README.md` 同步。
+- 验证：Manager 93 suites / 623 tests / 0 failures / 0 errors / 0 skipped（`--rerun`，BUILD SUCCESSFUL in 3m 16s，XML newest 2026-12-17T18:01:50.862Z）；宿主 `scripts/test_script_review.py` 49 passed / 0 failed（新增 appid 跨用户匹配用例）；`scripts/test_script_analysis.py` 12 groups OK；`cargo ndk check` exit 0；`cargo fmt --all -- --check` exit 0；全 crate clippy 仍 exit 101（178 条均为未改动代码的既有 deny lint，`script_review` 模块内 0 条）。
+- 重建：16 个 KMI 模块（aarch64/x86_64 各 8）、双架构 `csuinit` 与 `libcsud.so` 全部按新指纹 `d0e726370085dd95cdc9d67812f5d787980e21d4c312e23e45551e41415649be` 重编；modinfo 全匹配，provenance `aarch64=8, x86_64=8`；`.so` 与 `csuinit` 均 16 KB 页对齐（四段 PT_LOAD 0x4000）。
+- 未验证：真机 GU8LQCD6C6MNCURO 未在线。应用授权页白名单开关、严格模式下管理器/系统应用/白名单应用的端到端放行、以及目标设备上 `/data/system/packages.list` 的实际读取结果均未实测；宿主测试没有 `/data/system/packages.list`，系统应用/管理器豁免只由宿主 fixture 与代码路径覆盖，未在设备验证。
+
+### APK 校验
+
+- 文件：`LumiSU_1.0.40-test_1000040-release.apk`
+- size: 11138333
+- sha256: 6e092d6ad87e38d23c814257731c8a7079154253f7a84211936c32ef6bcdf390
+- source_fingerprint: d0e726370085dd95cdc9d67812f5d787980e21d4c312e23e45551e41415649be
+- 签名：APK Signature Scheme v2，证书 SHA-256 `edb08b5206b57dc665e8221078b2a93ae3941634a7c8b5580e9b66e158754e49`
+
+## LumiSU 1.0.39-test（已被 1.0.40 取代：分区保护与脚本审查解耦，改为运行时行为守卫）
 
 管理器版本代码 1000039，内核版本代码 32749。同版本号就地更新，替换本目录 APK。
 

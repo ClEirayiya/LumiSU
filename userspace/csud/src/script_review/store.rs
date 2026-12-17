@@ -12,6 +12,14 @@ use serde_json::{Value, json};
 const MAX_RECORD: usize = 2 * 1024 * 1024;
 const MAX_HISTORY: usize = 128;
 pub const DEFAULT_TIMEOUT: u64 = 90;
+/// Cap on whitelisted uids so a single config cannot grow without bound.
+pub const MAX_ALLOWLIST: usize = 512;
+
+/// Whitelistable uids are external app/shell ids only; root itself is never listed.
+pub fn valid_allow_uid(uid: u64) -> bool {
+    let appid = uid % 100_000;
+    appid == 2000 || (10_000..100_000).contains(&appid)
+}
 /// Version 2 makes the default disabled and migrates legacy configs once.
 pub const SETTINGS_SCHEMA: u64 = 2;
 /// Review strategies, in order of increasing strictness.
@@ -211,6 +219,8 @@ impl Store {
                 "enabled": false,
                 "direct_confirm": false,
                 "timeout_secs": DEFAULT_TIMEOUT,
+                "allowlist": [],
+                "allow_system": true,
             }));
         }
         let mut v = read_json(&p)?;
@@ -251,6 +261,20 @@ impl Store {
         if let Some(map) = v.as_object_mut() {
             map.remove("auto_allow_safe");
         }
+        if let Some(list) = v.get("allowlist") {
+            ensure!(
+                list.as_array().is_some_and(|a| {
+                    a.len() <= MAX_ALLOWLIST
+                        && a.iter().all(|u| u.as_u64().is_some_and(valid_allow_uid))
+                }),
+                "invalid script review settings"
+            );
+        }
+        v["allowlist"] = v.get("allowlist").cloned().unwrap_or_else(|| json!([]));
+        if let Some(b) = v.get("allow_system") {
+            ensure!(b.is_boolean(), "invalid script review settings");
+        }
+        v["allow_system"] = v.get("allow_system").cloned().unwrap_or(json!(true));
         Ok(v)
     }
     pub fn config(&self) -> Result<Value> {
@@ -300,6 +324,41 @@ impl Store {
                     let n = s.parse::<u64>()?;
                     ensure!((5..=120).contains(&n), "timeout must be 5..120 seconds");
                     v[k] = json!(n);
+                }
+                "allowlist" => {
+                    let mut list = v["allowlist"].as_array().cloned().unwrap_or_default();
+                    if let Some(rest) = s.strip_prefix('+') {
+                        let uid = rest.parse::<u64>().context("expected uid")?;
+                        ensure!(valid_allow_uid(uid), "uid must be an external app uid");
+                        if !list.iter().any(|u| u.as_u64() == Some(uid)) {
+                            ensure!(list.len() < MAX_ALLOWLIST, "allowlist is full");
+                            list.push(json!(uid));
+                        }
+                    } else if let Some(rest) = s.strip_prefix('-') {
+                        let uid = rest.parse::<u64>().context("expected uid")?;
+                        list.retain(|u| u.as_u64() != Some(uid));
+                    } else if s.is_empty() {
+                        list.clear();
+                    } else {
+                        let mut next: Vec<Value> = Vec::new();
+                        for part in s.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+                            let uid = part.parse::<u64>().context("expected uid")?;
+                            ensure!(valid_allow_uid(uid), "uid must be an external app uid");
+                            if !next.iter().any(|u| u.as_u64() == Some(uid)) {
+                                next.push(json!(uid));
+                            }
+                        }
+                        ensure!(next.len() <= MAX_ALLOWLIST, "allowlist is full");
+                        list = next;
+                    }
+                    v["allowlist"] = json!(list);
+                }
+                "allow_system" => {
+                    v[k] = json!(match s {
+                        "1" | "true" => true,
+                        "0" | "false" => false,
+                        _ => bail!("expected true/false"),
+                    });
                 }
                 _ => bail!("unknown script review setting"),
             }
