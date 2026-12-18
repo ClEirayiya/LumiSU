@@ -1,0 +1,9 @@
+<resources>
+    <string name="block_guard_loading">Reading partition protection…</string>
+    <string name="block_guard_unknown">The current protection mode is unknown.</string>
+    <string name="block_guard_read_failed">Could not read the protection mode.</string>
+    <string name="block_guard_status_failed">Could not read the other protection settings.</string>
+    <string name="block_guard_write_failed">The change could not be confirmed. Check the current setting before trying again.</string>
+    <string name="block_guard_mode_mismatch">The mode read back differs from your selection. Select the mode again to retry.</string>
+    <string name="block_guard_retry_read">Read again</string>
+</resources>

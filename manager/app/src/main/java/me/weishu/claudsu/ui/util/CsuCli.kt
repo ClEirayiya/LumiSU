@@ -1016,7 +1016,14 @@ private const val ROOT_IMPL_PROBE =
         "echo impl-end; command -v magisk 2>/dev/null || true; " +
         "echo magisk-end; magisk -v 2>/dev/null || magisk -V 2>/dev/null || true"
 
-fun detectRootImpl(): RootImpl {
+/** Manager identity is LumiSU unless the owner explicitly opts into compatibility detection.
+ * This does not replace root availability, kernel ABI or authorization checks.
+ */
+internal fun managerRootImpl(observed: RootImpl, compatibilityMode: Boolean): RootImpl =
+    if (compatibilityMode) observed else RootImpl.LumiSU
+
+fun detectRootImpl(compatibilityMode: Boolean = false): RootImpl {
+    if (!compatibilityMode) return managerRootImpl(RootImpl.Unknown, compatibilityMode = false)
     val shell = getRootShell(true)
     val result = shell.newJob().add(ROOT_IMPL_PROBE).exec()
     val lines = result.out.map { it.trim() }.filter { it.isNotEmpty() }

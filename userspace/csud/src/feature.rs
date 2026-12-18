@@ -350,6 +350,23 @@ pub fn load_config_and_apply() -> Result<()> {
     Ok(())
 }
 
+/// Save only the selected feature, retaining every other persisted value.
+/// Clearing restores the kernel default on the next boot without changing runtime state.
+pub fn save_feature_config(id: &str, clear: bool) -> Result<()> {
+    let feature = parse_feature_id(id)?;
+    let mut features = load_binary_config()?;
+    if clear {
+        features.remove(&(feature as u32));
+    } else {
+        let state = crate::csucalls::get_feature(feature as u32)?;
+        anyhow::ensure!(state.supported, "feature is unsupported");
+        features.insert(feature as u32, state.value);
+    }
+    save_binary_config(&features)?;
+    println!("Feature {} configuration saved", feature.name());
+    Ok(())
+}
+
 pub fn save_config() -> Result<()> {
     // Keep persisted values of forced features, they are in effect again once
     // the boot config no longer forces them.

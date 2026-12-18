@@ -373,6 +373,109 @@ pub fn terminate(verdict: &Verdict) -> Result<Vec<String>> {
     Ok(notes)
 }
 
+/// Runtime kill decisions use the notification subject, never getppid() of the
+/// detached guardian. Open pidfds before signalling and recheck start times so
+/// a recycled numeric PID cannot select an unrelated process.
+pub fn terminate_runtime(
+    verdict: &Verdict,
+    subject: &crate::consent::RuntimeSubject,
+    targets: &[String],
+) -> Result<Vec<String>> {
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+    anyhow::ensure!(subject.is_current(), "runtime kill subject expired");
+    // Capture identity with topology, not a later recycled PID from parents().
+    let mut map = HashMap::new();
+    let mut identities = HashMap::new();
+    for entry in fs::read_dir("/proc")?.flatten() {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|s| s.parse::<i32>().ok())
+        else {
+            continue;
+        };
+        let Ok(identity) = crate::consent::RuntimeSubject::capture(pid) else {
+            continue;
+        };
+        let Ok(stat) = fs::read_to_string(format!("/proc/{pid}/stat")) else {
+            continue;
+        };
+        let Some(parent_id) = stat
+            .rsplit_once(')')
+            .and_then(|(_, rest)| rest.split_whitespace().nth(1))
+            .and_then(|s| s.parse::<i32>().ok())
+        else {
+            continue;
+        };
+        if identity.is_current() {
+            map.insert(pid, parent_id);
+            identities.insert(pid, identity);
+        }
+    }
+    let ids = subtree(subject.tgid, &map);
+
+    let mut pinned = Vec::new();
+    for pid in ids {
+        if pid <= 2
+            || pid == std::process::id() as i32
+            || PROTECTED_COMM.contains(&comm_of(pid).as_str())
+            || is_manager(pid)
+        {
+            continue;
+        }
+        let Some(identity) = identities.get(&pid) else {
+            continue;
+        };
+        let raw = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
+        if raw < 0 {
+            return Err(std::io::Error::last_os_error())
+                .context("pin runtime kill target with pidfd");
+        }
+        let fd = unsafe { OwnedFd::from_raw_fd(raw as i32) };
+        if identity.is_current() {
+            pinned.push((pid, fd));
+        }
+    }
+    anyhow::ensure!(
+        subject.is_current(),
+        "runtime kill subject changed before signalling"
+    );
+    let mut killed = Vec::new();
+    for (pid, fd) in pinned {
+        let rc = unsafe {
+            libc::syscall(
+                libc::SYS_pidfd_send_signal,
+                fd.as_raw_fd(),
+                libc::SIGKILL,
+                std::ptr::null::<libc::siginfo_t>(),
+                0,
+            )
+        };
+        if rc == 0 {
+            killed.push(pid);
+        } else if std::io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH) {
+            return Err(std::io::Error::last_os_error())
+                .context("signal pinned runtime kill target");
+        }
+    }
+    let mut notes = vec![format!(
+        "terminated notification pid {} tree: {killed:?}",
+        subject.tgid
+    )];
+    if !targets.is_empty() {
+        // No process is selected just because its argv happens to contain a
+        // partition name. Other sessions still refuse their own batch requests.
+        notes.push(
+            "batch refusal retained; only verified subject descendants were signalled".into(),
+        );
+    }
+    // A runtime notification proves a process, not a stable pathname. Do not
+    // delete a potentially replaced file or mistake an interpreter for a script.
+    notes.push("runtime executable not quarantined: pathname identity is not pinned".into());
+    append_log(&log_line("runtime-kill", verdict, &notes.join("; ")));
+    Ok(notes)
+}
+
 /// Stop a batch: every process still working on one of the targets, then the caller.
 ///
 /// The other steps are killed first on purpose - the caller's tree dies last, so the

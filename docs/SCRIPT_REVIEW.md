@@ -111,6 +111,18 @@ AI output is untrusted advisory text. It does not change local risk findings, au
 
 Pending content is root-private and removed after decision/expiry. Persistent history is bounded to 128 items and excludes raw script text, argv, file paths, process executable chains and free-text findings. It retains request digest, source UID, risk/category summary, decision and an honest outcome state. An exec handoff is not reported as a successful command exit. Full process exit status is not available from this pre-exec queue.
 
+## Compatibility mode and independent guards
+
+Settings → LumiSU compatibility mode is an explicit action. Opening it only reads policy state; it does not arm or disable a guard. The manager identifies its own environment as LumiSU by default. Compatibility opts into runtime root-implementation probing without changing root authorization or ABI checks.
+
+Script review `off` disables that execution gate only. Partition behavior consent, module/power rules, zero-write budgets and the traditional `su_compat` feature are independent. An already supervised process can retain its seccomp filter after settings change; close and reopen root apps before retesting.
+
+The compatibility action saves the current configuration, disables script and partition interception and the zero-write budget, selects observation for module/power rules, enables traditional `su`, then verifies the kernel and saved state. Explicit deny rules are preserved; if they remain, full compatibility is not reported. Restoration reapplies the saved configuration rather than recreating a stale kernel/file mismatch. Every restoration step is attempted even when another fails, and failed recovery retains the snapshot. The saved absence of a per-feature `su` override is preserved.
+
+`security peek` uses the additive read-only security-status ioctl. Unlike the legacy `security rules`/`status` commands, it neither pushes rules nor drains audit events. `script-review config` reports `kernel_enabled` independently of broker presence; unknown kernel state is not a disabled gate. A matching rebuilt kernel module is required for compatibility verification. Partition settings likewise show unknown/error when a command or readback fails.
+
+For `su` fallback with validated `off` or missing default configuration, the daemon skips opening history/request directories. Unreadable, malformed, linked or insecure configuration still returns an error, and an armed kernel gate retains authority.
+
 ## CLI
 
 ```sh
@@ -157,11 +169,12 @@ csud script-review check 'getprop ro.product.model'
 ```sh
 python3 scripts/test_script_analysis.py
 python3 scripts/test_script_review.py
+python3 scripts/test_security_status.py
 cd manager
 ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --offline
 ./gradlew :app:testDebugUnitTest --offline --rerun
 ```
 
-The `1.0.41-test` candidate passed 51 Rust authorization fixtures and 12 analyzer fixtures, plus the manager unit suite (see `releases/notes.md` for the recorded count and XML timestamp); full-tree Android Clippy still fails on 178 pre-existing deny-level lints in untouched files and is not claimed to pass.
+The `1.0.42-test` local candidate passed 54 Rust authorization fixtures, 12 analyzer groups and two read-only kernel-status regressions. Its manager suite passed 658 tests across 97 suites, including compatibility switching, independent restoration failures, unknown-state feedback and layout/interaction coverage. Android-target check and formatting passed. Full-tree Android Clippy retains 177 pre-existing deny-level diagnostics; added lines have no diagnostics and the full lint run is not claimed to pass. Signed-artifact checks and target-device acceptance are reported separately.
 
 The final validation report must distinguish host tests, Android-target compile, kernel builds, signed APK verification and actual device acceptance. No target device acceptance is recorded yet.

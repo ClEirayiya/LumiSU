@@ -36,6 +36,10 @@ enum Commands {
     #[command(hide = true)]
     AppSyncService,
 
+    /// Internal runtime guard; accepts only its inherited private root socket.
+    #[command(hide = true)]
+    BehaviorGuardian { socket: i32 },
+
     /// Trigger `service` event
     Services,
 
@@ -520,8 +524,14 @@ enum Feature {
     /// Load configuration from file and apply to kernel
     Load,
 
-    /// Save current kernel feature states to file
-    Save,
+    /// Save current kernel feature states to file, or only one selected feature
+    Save {
+        #[arg(long)]
+        only: Option<String>,
+        /// Remove only the selected saved value and retain the runtime setting
+        #[arg(long, requires = "only")]
+        clear: bool,
+    },
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -923,6 +933,8 @@ enum Security {
     Clear,
     /// The module/power whitelist and the mode currently in effect
     Rules,
+    /// Read saved and effective guard modes without reapplying rules
+    Peek,
     /// Allow one module image or one power command
     Add {
         /// module or power
@@ -984,6 +996,7 @@ pub fn run() -> Result<()> {
     let result = match cli.command {
         Commands::PostFsData => init_event::on_post_fs_data(),
         Commands::AppSyncService => crate::builtin_zygisk::serve_configuration(),
+        Commands::BehaviorGuardian { socket } => crate::behavior_guard::run_guardian(socket),
         Commands::BootCompleted => {
             init_event::on_boot_completed();
             Ok(())
@@ -1159,7 +1172,9 @@ pub fn run() -> Result<()> {
             }
             Feature::Check { id } => crate::feature::check_feature(&id),
             Feature::Load => crate::feature::load_config_and_apply(),
-            Feature::Save => crate::feature::save_config(),
+            Feature::Save { only, clear } => only.map_or_else(crate::feature::save_config, |id| {
+                crate::feature::save_feature_config(&id, clear)
+            }),
         },
 
         Commands::Keybox { command } => match command {
@@ -1472,6 +1487,7 @@ pub fn run() -> Result<()> {
                 Ok(())
             }
             Security::Rules => guard(&["status"]),
+            Security::Peek => guard(&["peek"]),
             Security::Add {
                 kind,
                 subject,

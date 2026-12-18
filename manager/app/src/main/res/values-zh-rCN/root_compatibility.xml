@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="root_compatibility_title">LumiSU 兼容模式</string>
+    <string name="root_compatibility_description">管理器默认返回 LumiSU。开启兼容模式后探测实际 root 实现、关闭脚本与分区拦截、将模块和电源规则改为观察、停用零写入预算，并启用传统 su；修改前保存原配置。恢复时重新应用该配置，不还原故障运行态；显式拒绝规则保留。</string>
+    <string name="root_compatibility_working">正在应用并核对实际设置…</string>
+    <string name="root_compatibility_unknown">实际状态未知，请刷新后操作。</string>
+    <string name="root_compatibility_active">兼容模式已开启，实际设置已核对。</string>
+    <string name="root_compatibility_changed">已请求兼容模式，但实际设置已改变，可重新应用或恢复。</string>
+    <string name="root_compatibility_default">默认身份：LumiSU。拦截设置分别显示在下方。</string>
+    <string name="root_compatibility_values">脚本：%1$s · 分区：%2$s · 规则：%3$s · su：%4$s</string>
+    <string name="root_compatibility_enable">开启兼容模式</string>
+    <string name="root_compatibility_restore">恢复原配置</string>
+    <string name="root_compatibility_refresh">刷新实际状态</string>
+    <string name="root_compatibility_scope">不会为未授权应用授予 root，也不会修改 SELinux、应用配置或 Android 限制。切换后请关闭并重新打开 root 应用，旧进程可能保留已安装的过滤器。失败或未完成的修改不会显示为已开启。</string>
+    <string name="root_compatibility_short">关闭拦截、恢复传统 su，并保留原设置用于恢复。</string>
+</resources>

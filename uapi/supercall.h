@@ -388,6 +388,18 @@ static const __u32 CSU_IOCTL_SPOOF_PROBE = _IOR('K', 29, struct csu_spoof_probe_
 
 
 
+/* Additive read-only status. Unknown on old modules: never infer "off" from an error. */
+struct csu_security_status_cmd {
+    __u32 version; /* Output: 1 */
+    __u32 mode;
+    __u32 guard_verdict;
+    __u32 block_verdict;
+    __u64 zero_budget;
+    __u32 zero_window;
+    __u32 denied_rules;
+};
+static const __u32 CSU_IOCTL_SECURITY_STATUS = _IOR('K', 30, struct csu_security_status_cmd);
+
 /* 23 and 24 were the app_hide ioctls; the feature is gone and the numbers are free. */
 
 

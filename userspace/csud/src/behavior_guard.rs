@@ -6,8 +6,9 @@
 //! the child process installs, just before exec, a seccomp user-notification filter.
 //! Every open of a block device (read or write), destructive block ioctl, kernel
 //! module load and restart syscall made by the script or by any of its children stops
-//! in the kernel and is handed to the supervisor - this su process, which stays alive
-//! as the parent. The supervisor resolves the real path through /proc/<pid>/root,
+//! in the kernel and is handed to a detached, re-executed guardian. The su parent
+//! still returns the direct command status; the guardian owns the listener until
+//! every filtered descendant has exited and been reaped. It resolves /proc/<pid>/root,
 //! grades it with the same tiers and cards as the command-line guard, and is what
 //! decides whether the syscall continues or answers EPERM.
 //!
@@ -43,6 +44,7 @@ pub fn static_fallback(executable: &str, args: &[String]) -> Result<()> {
 mod imp {
     use super::*;
     use std::io;
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
     use std::os::unix::fs::FileTypeExt;
     use std::os::unix::process::CommandExt;
     use std::os::unix::process::ExitStatusExt;
@@ -54,11 +56,11 @@ mod imp {
     const SECCOMP_RET_USER_NOTIF: u32 = 0x7fc0_0000;
     const SECCOMP_USER_NOTIF_FLAG_CONTINUE: u32 = 1;
 
-    const SECCOMP_IOCTL_NOTIF_RECV: u32 = 0xC050_2100;
-    const SECCOMP_IOCTL_NOTIF_SEND: u32 = 0xC018_2101;
+    const SECCOMP_IOCTL_NOTIF_RECV: libc::Ioctl = libc::_IOWR::<Notif>(0x21, 0);
+    const SECCOMP_IOCTL_NOTIF_SEND: libc::Ioctl = libc::_IOWR::<NotifResp>(0x21, 1);
 
     const PR_SET_PDEATHSIG: libc::c_int = 1;
-    const PR_SET_NO_NEW_PRIVS: libc::c_int = 38;
+    const SECCOMP_IOCTL_NOTIF_ID_VALID: libc::Ioctl = libc::_IOW::<u64>(0x21, 2);
 
     const O_ACCMODE: u64 = 3;
     const O_TRUNC: u64 = 0x200;
@@ -66,7 +68,7 @@ mod imp {
 
     /// CMSG_SPACE(4) and CMSG_LEN(4) on a 64-bit kernel; data starts at 16.
     const CMSG_SPACE_FD: usize = 24;
-    const CMSG_LEN_FD: u64 = 20;
+    const CMSG_LEN_FD: usize = 20;
     const CMSG_DATA_OFFSET: usize = 16;
 
     #[cfg(target_arch = "aarch64")]
@@ -195,36 +197,35 @@ mod imp {
     }
 
     fn send_listener(sock: libc::c_int, fd: libc::c_int) -> io::Result<()> {
-        let mut byte = [0u8; 1];
+        let mut byte = *b"L";
         let mut iov = libc::iovec {
-            iov_base: byte.as_mut_ptr() as *mut libc::c_void,
+            iov_base: byte.as_mut_ptr().cast(),
             iov_len: 1,
         };
         let mut control = [0u64; 4];
         let mut msg: libc::msghdr = unsafe { std::mem::zeroed() };
         msg.msg_iov = &mut iov;
         msg.msg_iovlen = 1;
-        msg.msg_control = control.as_mut_ptr() as *mut libc::c_void;
-        msg.msg_controllen = CMSG_SPACE_FD as _;
+        msg.msg_control = control.as_mut_ptr().cast();
+        msg.msg_controllen = CMSG_SPACE_FD;
         unsafe {
-            let cmsg = control.as_mut_ptr() as *mut libc::cmsghdr;
+            let cmsg = control.as_mut_ptr().cast::<libc::cmsghdr>();
             (*cmsg).cmsg_level = libc::SOL_SOCKET;
             (*cmsg).cmsg_type = libc::SCM_RIGHTS;
-            (*cmsg).cmsg_len = CMSG_LEN_FD as _;
+            (*cmsg).cmsg_len = CMSG_LEN_FD;
             std::ptr::copy_nonoverlapping(
-                &fd as *const libc::c_int as *const u8,
-                (control.as_mut_ptr() as *mut u8).add(CMSG_DATA_OFFSET),
+                (&raw const fd).cast::<u8>(),
+                control.as_mut_ptr().cast::<u8>().add(CMSG_DATA_OFFSET),
                 std::mem::size_of::<libc::c_int>(),
             );
         }
-        let n = unsafe { libc::sendmsg(sock, &msg, 0) };
-        if n < 0 {
+        if unsafe { libc::sendmsg(sock, &raw const msg, libc::MSG_NOSIGNAL) } != 1 {
             return Err(io::Error::last_os_error());
         }
         Ok(())
     }
 
-    fn receive_listener(sock: libc::c_int) -> io::Result<libc::c_int> {
+    fn wait_readable(sock: i32) -> io::Result<()> {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         loop {
             let mut pfd = libc::pollfd {
@@ -234,161 +235,384 @@ mod imp {
             };
             let rc = unsafe { libc::poll(&mut pfd, 1, 100) };
             if rc > 0 {
-                break;
+                return Ok(());
             }
-            if rc < 0 {
-                let e = io::Error::last_os_error();
-                if e.raw_os_error() != Some(libc::EINTR) {
-                    return Err(e);
-                }
+            if rc < 0 && io::Error::last_os_error().raw_os_error() != Some(libc::EINTR) {
+                return Err(io::Error::last_os_error());
             }
             if std::time::Instant::now() >= deadline {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
-                    "the guarded child never sent its listener",
+                    "behavior guardian handshake timed out",
                 ));
             }
         }
-        let mut byte = [0u8; 1];
+    }
+
+    fn receive_listener(sock: i32) -> io::Result<OwnedFd> {
+        wait_readable(sock)?;
+        let mut byte = [0u8];
         let mut iov = libc::iovec {
-            iov_base: byte.as_mut_ptr() as *mut libc::c_void,
+            iov_base: byte.as_mut_ptr().cast(),
             iov_len: 1,
         };
         let mut control = [0u64; 4];
         let mut msg: libc::msghdr = unsafe { std::mem::zeroed() };
         msg.msg_iov = &mut iov;
         msg.msg_iovlen = 1;
-        msg.msg_control = control.as_mut_ptr() as *mut libc::c_void;
-        msg.msg_controllen = CMSG_SPACE_FD as _;
-        let n = unsafe { libc::recvmsg(sock, &mut msg, 0) };
-        if n <= 0 {
-            return Err(io::Error::last_os_error());
-        }
-        if msg.msg_controllen < CMSG_LEN_FD as _ {
+        msg.msg_control = control.as_mut_ptr().cast();
+        msg.msg_controllen = CMSG_SPACE_FD;
+        let n = unsafe { libc::recvmsg(sock, &raw mut msg, libc::MSG_CMSG_CLOEXEC) };
+        let header = unsafe { &*control.as_ptr().cast::<libc::cmsghdr>() };
+        if n != 1
+            || byte[0] != b'L'
+            || msg.msg_flags & (libc::MSG_TRUNC | libc::MSG_CTRUNC) != 0
+            || msg.msg_controllen != CMSG_SPACE_FD
+            || header.cmsg_len != CMSG_LEN_FD
+            || header.cmsg_level != libc::SOL_SOCKET
+            || header.cmsg_type != libc::SCM_RIGHTS
+        {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "no descriptor arrived from the guarded child",
+                "invalid guardian listener message",
             ));
         }
-        let fd = unsafe {
-            let base = control.as_ptr() as *const u8;
-            let cmsg = base.add(CMSG_DATA_OFFSET) as *const libc::c_int;
-            *cmsg
-        };
+        let mut fd = 0i32;
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                control.as_ptr().cast::<u8>().add(CMSG_DATA_OFFSET),
+                (&raw mut fd).cast::<u8>(),
+                std::mem::size_of::<i32>(),
+            );
+        }
         if fd < 0 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "the guarded child sent no listener",
+                "invalid listener fd",
             ));
         }
-        Ok(fd)
+        Ok(unsafe { OwnedFd::from_raw_fd(fd) })
     }
 
-    /// True when the runtime guard should own the command: root caller, an enforcing
-    /// consent mode, and a kernel that offers seccomp user notification.
-    fn active() -> bool {
-        if unsafe { libc::getuid() } != 0 {
-            return false;
-        }
-        // Manager process protection: the manager's own su children are never
-        // supervised, so its scripts and helper commands cannot be held even
-        // when a strict consent mode is active for third-party apps.
-        if crate::security::ancestor_is_manager() {
-            return false;
-        }
-        if crate::consent::mode() == crate::consent::Mode::Off {
-            return false;
-        }
-        user_notif_available()
-    }
-
-    pub fn supervise(command: &mut Command) -> Result<Option<i32>> {
-        if !active() {
-            return Ok(None);
-        }
-        let mut pair = [0 as libc::c_int; 2];
-        let rc = unsafe {
+    fn socket_pair() -> io::Result<(OwnedFd, OwnedFd)> {
+        let mut pair = [-1; 2];
+        if unsafe {
             libc::socketpair(
                 libc::AF_UNIX,
                 libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC,
                 0,
                 pair.as_mut_ptr(),
             )
-        };
-        if rc != 0 {
-            log::warn!(
-                "behavior guard unavailable: socketpair failed: {}",
-                io::Error::last_os_error()
-            );
+        } != 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(unsafe { (OwnedFd::from_raw_fd(pair[0]), OwnedFd::from_raw_fd(pair[1])) })
+    }
+
+    fn send_status(sock: i32, status: u8) -> io::Result<()> {
+        if unsafe { libc::send(sock, (&raw const status).cast(), 1, libc::MSG_NOSIGNAL) } != 1 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    fn expect_status(sock: i32, expected: u8) -> Result<()> {
+        wait_readable(sock)?;
+        let mut status = 0u8;
+        anyhow::ensure!(
+            unsafe { libc::recv(sock, (&raw mut status).cast(), 1, 0) } == 1 && status == expected,
+            "behavior guardian did not acknowledge readiness"
+        );
+        Ok(())
+    }
+
+    /// Exec a fresh helper after an async-signal-safe double fork. No Rust I/O,
+    /// allocator or logger runs between fork and exec in the grandchild.
+    fn start_guardian() -> Result<OwnedFd> {
+        let (parent, child) = socket_pair()?;
+        let socket = child.as_raw_fd();
+        let mut command = Command::new(std::env::current_exe()?);
+        command
+            .arg0("csud")
+            .args(["behavior-guardian", &socket.to_string()])
+            .env_clear()
+            .current_dir("/")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        // Snapshot before fork for old kernels without close_range(CLOEXEC).
+        let inherited: Vec<i32> = std::fs::read_dir("/proc/self/fd")?
+            .filter_map(|e| e.ok()?.file_name().to_str()?.parse().ok())
+            .collect();
+        unsafe {
+            command.pre_exec(move || {
+                if libc::setsid() < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                let pid = libc::fork();
+                if pid < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                if pid > 0 {
+                    libc::_exit(0);
+                }
+                // Do not leak caller pipes/files or the inherited listener into
+                // the helper. CLOEXEC preserves Rust's spawn error pipe contract.
+                if libc::syscall(libc::SYS_close_range, 3u32, u32::MAX, 4u32) < 0 {
+                    for &fd in &inherited {
+                        if fd > 2 {
+                            libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC);
+                        }
+                    }
+                }
+                if libc::fcntl(socket, libc::F_SETFD, 0) < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        let mut middle = command.spawn()?;
+        drop(child);
+        anyhow::ensure!(
+            middle.wait()?.success(),
+            "behavior guardian detachment failed"
+        );
+        expect_status(parent.as_raw_fd(), b'H')?;
+        Ok(parent)
+    }
+
+    /// True when the runtime guard should own the command: root caller, an enforcing
+    /// consent mode, and a kernel that offers seccomp user notification.
+    fn active() -> bool {
+        (unsafe { libc::getuid() }) == 0
+            && !crate::security::ancestor_is_manager()
+            && crate::consent::mode() != crate::consent::Mode::Off
+            && user_notif_available()
+    }
+
+    // pre_exec counterpart of expect_status: libc calls only, no allocation or
+    // wall-clock refresh on EINTR, so a signal storm cannot extend the deadline.
+    fn wait_ack_raw(socket: i32) -> io::Result<()> {
+        let mut start: libc::timespec = unsafe { std::mem::zeroed() };
+        if unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &raw mut start) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        loop {
+            let mut now: libc::timespec = unsafe { std::mem::zeroed() };
+            if unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &raw mut now) } != 0 {
+                return Err(io::Error::last_os_error());
+            }
+            let remaining = 5_000
+                - ((now.tv_sec - start.tv_sec) * 1_000 + (now.tv_nsec - start.tv_nsec) / 1_000_000);
+            if remaining <= 0 {
+                return Err(io::Error::from_raw_os_error(libc::ETIMEDOUT));
+            }
+            let mut poll = libc::pollfd {
+                fd: socket,
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            let rc = unsafe { libc::poll(&raw mut poll, 1, remaining as i32) };
+            if rc < 0 && io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
+                continue;
+            }
+            if rc < 0 {
+                return Err(io::Error::last_os_error());
+            }
+            if rc == 0 {
+                return Err(io::Error::from_raw_os_error(libc::ETIMEDOUT));
+            }
+            let mut status = 0u8;
+            if unsafe { libc::recv(socket, (&raw mut status).cast(), 1, 0) } == 1 && status == b'A'
+            {
+                return Ok(());
+            }
+            return Err(io::Error::from_raw_os_error(libc::EPROTO));
+        }
+    }
+
+    pub fn supervise(command: &mut Command) -> Result<Option<i32>> {
+        if !active() {
             return Ok(None);
         }
-        let parent_sock = pair[0];
-        let child_sock = pair[1];
+        let guardian = start_guardian()?;
+        let (parent, child_socket) = socket_pair()?;
+        let socket = child_socket.as_raw_fd();
+        let guardian_socket = guardian.as_raw_fd();
         let prog = build_filter();
         unsafe {
             command.pre_exec(move || {
-                if libc::prctl(PR_SET_NO_NEW_PRIVS, 1 as libc::c_ulong, 0, 0, 0) != 0 {
-                    return Err(io::Error::last_os_error());
-                }
                 let fprog = SockFprog {
                     len: prog.len() as u16,
                     filter: prog.as_ptr(),
                 };
+                // CAP_SYS_ADMIN may install without changing NoNewPrivs. Never
+                // irreversibly set NNP behind the caller's back for compatibility.
                 let fd = libc::syscall(
                     libc::SYS_seccomp,
-                    SECCOMP_SET_MODE_FILTER as libc::c_long,
-                    SECCOMP_FILTER_FLAG_NEW_LISTENER as libc::c_long,
+                    SECCOMP_SET_MODE_FILTER,
+                    SECCOMP_FILTER_FLAG_NEW_LISTENER,
                     &fprog as *const SockFprog,
                 );
                 if fd < 0 {
                     return Err(io::Error::last_os_error());
                 }
                 let _ = libc::prctl(PR_SET_PDEATHSIG, libc::SIGKILL as libc::c_ulong, 0, 0, 0);
-                let sent = send_listener(child_sock, fd as libc::c_int);
-                libc::close(child_sock);
-                libc::close(fd as libc::c_int);
-                sent
+                // Queue a backup for the su parent, then hand ownership to the
+                // helper. Do not exec even an unfiltered instruction until ACK.
+                let result = (|| {
+                    send_listener(socket, fd as i32)?;
+                    send_listener(guardian_socket, fd as i32)?;
+                    wait_ack_raw(guardian_socket)
+                })();
+                libc::close(socket);
+                libc::close(guardian_socket);
+                libc::close(fd as i32);
+                result
             });
         }
-        let mut child = match command.spawn() {
-            Ok(child) => child,
-            Err(e) => {
-                unsafe {
-                    libc::close(parent_sock);
-                    libc::close(child_sock);
-                }
-                return Err(anyhow::anyhow!("could not start the command: {e}"));
+        let mut child = command.spawn().map_err(|error| anyhow::anyhow!(
+            "could not start guarded command without changing NoNewPrivs (CAP_SYS_ADMIN or pre-existing NoNewPrivs required): {error}"))?;
+        drop(child_socket);
+        let handoff = (|| -> Result<OwnedFd> {
+            let listener = receive_listener(parent.as_raw_fd())?;
+            // spawn returned only after the pre_exec sender received ACK; its
+            // original listener stayed open throughout the bounded handoff.
+            Ok(listener)
+        })();
+        let listener = match handoff {
+            Ok(listener) => listener,
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(error.context("behavior guardian handoff failed; command stopped"));
             }
         };
-        unsafe {
-            libc::close(child_sock);
-        }
-        let listener = match receive_listener(parent_sock) {
-            Ok(fd) => fd,
-            Err(e) => {
-                log::warn!("behavior guard did not engage: {e}");
-                unsafe {
-                    libc::close(parent_sock);
-                }
-                let status = child.wait()?;
-                return Ok(Some(exit_code(status)));
-            }
-        };
-        unsafe {
-            libc::close(parent_sock);
-        }
-        log::info!("behavior guard supervising command pid {}", child.id());
-        let code = supervise_child(&mut child, listener);
-        unsafe {
-            libc::close(listener);
-        }
-        code.map(Some)
-    }
-
-    fn supervise_child(child: &mut std::process::Child, listener: libc::c_int) -> Result<i32> {
+        drop(parent);
+        log::info!("behavior guardian owns command pid {}", child.id());
+        // Keep a backup FD while the direct child lives, so helper failure is
+        // reported and the direct child stopped rather than silently returning.
         loop {
             if let Some(status) = child.try_wait()? {
-                return Ok(exit_code(status));
+                drop(listener);
+                return Ok(Some(exit_code(status)));
+            }
+            let mut pfd = libc::pollfd {
+                fd: guardian.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            let rc = unsafe { libc::poll(&raw mut pfd, 1, 100) };
+            if rc < 0 && io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
+                continue;
+            }
+            if rc != 0 {
+                let mut status = 0u8;
+                let n = unsafe {
+                    libc::recv(
+                        guardian.as_raw_fd(),
+                        (&raw mut status).cast(),
+                        1,
+                        libc::MSG_DONTWAIT,
+                    )
+                };
+                if n == 1 && status == b'D' {
+                    return Ok(Some(exit_code(child.wait()?)));
+                }
+                let _ = child.kill();
+                let _ = child.wait();
+                anyhow::bail!("behavior guardian failed while the command was running");
+            }
+        }
+    }
+
+    pub fn run_guardian(socket: i32) -> Result<()> {
+        use std::os::unix::fs::MetadataExt;
+        anyhow::ensure!(
+            socket > 2 && (unsafe { libc::getuid() }) == 0 && unsafe { libc::geteuid() } == 0,
+            "behavior guardian requires root and a private socket"
+        );
+        let control = unsafe { OwnedFd::from_raw_fd(socket) };
+        let mut kind = 0i32;
+        let mut size = std::mem::size_of_val(&kind) as libc::socklen_t;
+        anyhow::ensure!(
+            unsafe {
+                libc::getsockopt(
+                    socket,
+                    libc::SOL_SOCKET,
+                    libc::SO_TYPE,
+                    (&raw mut kind).cast(),
+                    &raw mut size,
+                )
+            } == 0
+                && kind == libc::SOCK_SEQPACKET,
+            "behavior guardian requires a private seqpacket socket"
+        );
+        let mut peer: libc::ucred = unsafe { std::mem::zeroed() };
+        let mut length = std::mem::size_of_val(&peer) as libc::socklen_t;
+        anyhow::ensure!(
+            unsafe {
+                libc::getsockopt(
+                    socket,
+                    libc::SOL_SOCKET,
+                    libc::SO_PEERCRED,
+                    (&raw mut peer).cast(),
+                    &raw mut length,
+                )
+            } == 0
+                && peer.uid == 0,
+            "behavior guardian peer is not root"
+        );
+        let own = std::fs::metadata("/proc/self/exe")?;
+        let source = std::fs::metadata(format!("/proc/{}/exe", peer.pid))?;
+        anyhow::ensure!(
+            source.dev() == own.dev() && source.ino() == own.ino(),
+            "behavior guardian peer executable does not match"
+        );
+        send_status(socket, b'H')?;
+        let listener = receive_listener(socket)?;
+        let mut nonexistent_id = 0u64;
+        let rc = unsafe {
+            libc::ioctl(
+                listener.as_raw_fd(),
+                SECCOMP_IOCTL_NOTIF_ID_VALID,
+                &mut nonexistent_id,
+            )
+        };
+        anyhow::ensure!(
+            rc < 0 && io::Error::last_os_error().raw_os_error() == Some(libc::ENOENT),
+            "received fd is not a seccomp listener"
+        );
+        send_status(socket, b'A')?;
+        let result = supervise_listener(&std::sync::Arc::new(listener));
+        let _ = send_status(
+            control.as_raw_fd(),
+            if result.is_ok() { b'D' } else { b'F' },
+        );
+        if let Err(error) = &result {
+            log::error!("behavior guardian fatal error: {error:#}");
+        }
+        result
+    }
+
+    fn supervise_listener(owner: &std::sync::Arc<OwnedFd>) -> Result<()> {
+        // Never queue the receive thread behind an approval. Bounded workers own
+        // their listener reference; excess risky requests fail, ordinary I/O does not.
+        const MAX_IN_FLIGHT: usize = 8;
+        let listener = owner.as_raw_fd();
+        let mut workers: Vec<std::thread::JoinHandle<Result<()>>> = Vec::new();
+        loop {
+            let mut index = 0;
+            while index < workers.len() {
+                if workers[index].is_finished() {
+                    workers
+                        .swap_remove(index)
+                        .join()
+                        .map_err(|_| anyhow::anyhow!("runtime worker panicked"))??;
+                } else {
+                    index += 1;
+                }
             }
             let mut pfd = libc::pollfd {
                 fd: listener,
@@ -397,54 +621,104 @@ mod imp {
             };
             let rc = unsafe { libc::poll(&mut pfd, 1, 100) };
             if rc < 0 {
-                let e = io::Error::last_os_error();
-                if e.raw_os_error() == Some(libc::EINTR) {
+                if io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
                     continue;
                 }
-                log::warn!("behavior guard: poll failed: {e}");
-                break;
+                return Err(io::Error::last_os_error().into());
             }
-            if rc == 0 {
+            // HUP means all filter users are terminated AND reaped, including
+            // background descendants. Direct-child exit alone is not enough.
+            if pfd.revents & libc::POLLHUP != 0 {
+                for worker in workers {
+                    worker
+                        .join()
+                        .map_err(|_| anyhow::anyhow!("runtime worker panicked"))??;
+                }
+                return Ok(());
+            }
+            anyhow::ensure!(
+                pfd.revents & (libc::POLLNVAL | libc::POLLERR) == 0,
+                "listener poll error"
+            );
+            if pfd.revents & libc::POLLIN == 0 {
                 continue;
             }
             let mut notif = Notif::default();
-            let rc = unsafe {
-                libc::ioctl(
-                    listener,
-                    SECCOMP_IOCTL_NOTIF_RECV as _,
-                    &mut notif as *mut Notif,
-                )
-            };
-            if rc < 0 {
-                let e = io::Error::last_os_error();
-                if e.raw_os_error() == Some(libc::EINTR) || e.raw_os_error() == Some(libc::ENOENT) {
+            if unsafe { libc::ioctl(listener, SECCOMP_IOCTL_NOTIF_RECV, &raw mut notif) } < 0 {
+                if matches!(
+                    io::Error::last_os_error().raw_os_error(),
+                    Some(libc::EINTR | libc::ENOENT)
+                ) {
                     continue;
                 }
-                log::warn!("behavior guard: RECV failed: {e}");
-                break;
+                return Err(io::Error::last_os_error().into());
             }
-            handle(listener, &notif);
+            if !notification_valid(listener, notif.id)? {
+                continue;
+            }
+            if crate::consent::mode() == crate::consent::Mode::Off {
+                reply(listener, notif.id, Action::Continue)?;
+                continue;
+            }
+            let Some(verdict) = decide(&notif) else {
+                reply(listener, notif.id, Action::Continue)?;
+                continue;
+            };
+            if workers.len() >= MAX_IN_FLIGHT {
+                log::warn!(
+                    "runtime approval capacity reached; refusing notification {}",
+                    notif.id
+                );
+                reply(listener, notif.id, Action::Refuse)?;
+                continue;
+            }
+            let owner = std::sync::Arc::clone(owner);
+            match std::thread::Builder::new()
+                .name("runtime-approval".into())
+                .spawn(move || handle(owner.as_raw_fd(), &notif, &verdict))
+            {
+                Ok(worker) => workers.push(worker),
+                Err(error) => {
+                    log::error!("could not start runtime approval worker: {error}");
+                    reply(listener, notif.id, Action::Refuse)?;
+                }
+            }
         }
-        let status = child.wait()?;
-        Ok(exit_code(status))
     }
 
-    fn handle(listener: libc::c_int, notif: &Notif) {
-        let Some(verdict) = decide(notif) else {
-            reply(listener, notif.id, Action::Continue);
-            return;
-        };
-        match crate::consent::require(&verdict) {
+    fn notification_valid(listener: i32, id: u64) -> Result<bool> {
+        loop {
+            if unsafe { libc::ioctl(listener, SECCOMP_IOCTL_NOTIF_ID_VALID, &id) } == 0 {
+                return Ok(true);
+            }
+            match io::Error::last_os_error().raw_os_error() {
+                Some(libc::EINTR) => {}
+                Some(libc::ENOENT) => return Ok(false),
+                _ => return Err(io::Error::last_os_error().into()),
+            }
+        }
+    }
+
+    fn handle(listener: i32, notif: &Notif, verdict: &Verdict) -> Result<()> {
+        if !notification_valid(listener, notif.id)? {
+            return Ok(());
+        }
+        let result =
+            crate::consent::RuntimeSubject::capture(notif.pid as i32).and_then(|subject| {
+                crate::consent::require_runtime(verdict, &subject, notif.id, &|| {
+                    notification_valid(listener, notif.id)
+                })
+            });
+        match result {
             Ok(()) => reply(listener, notif.id, Action::Continue),
-            Err(e) => {
-                log::warn!("behavior guard refused: {e:#}");
-                eprintln!("{e:#}");
-                reply(listener, notif.id, Action::Refuse);
+            Err(error) => {
+                log::warn!("behavior guard refused: {error:#}");
+                reply(listener, notif.id, Action::Refuse)
             }
         }
     }
 
-    fn reply(listener: libc::c_int, id: u64, action: Action) {
+    fn reply(listener: i32, id: u64, action: Action) -> Result<()> {
         let resp = match action {
             Action::Continue => NotifResp {
                 id,
@@ -459,17 +733,14 @@ mod imp {
                 flags: 0,
             },
         };
-        let rc = unsafe {
-            libc::ioctl(
-                listener,
-                SECCOMP_IOCTL_NOTIF_SEND as _,
-                &resp as *const NotifResp,
-            )
-        };
-        if rc < 0 {
-            let e = io::Error::last_os_error();
-            if e.raw_os_error() != Some(libc::ENOENT) {
-                log::warn!("behavior guard: SEND failed: {e}");
+        loop {
+            if unsafe { libc::ioctl(listener, SECCOMP_IOCTL_NOTIF_SEND, &raw const resp) } == 0 {
+                return Ok(());
+            }
+            match io::Error::last_os_error().raw_os_error() {
+                Some(libc::EINTR) => {}
+                Some(libc::ENOENT) => return Ok(()),
+                _ => return Err(io::Error::last_os_error().into()),
             }
         }
     }
@@ -703,6 +974,16 @@ mod imp {
 #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
 pub fn supervise(command: &mut Command) -> Result<Option<i32>> {
     imp::supervise(command)
+}
+
+#[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+pub fn run_guardian(socket: i32) -> Result<()> {
+    imp::run_guardian(socket)
+}
+
+#[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
+pub fn run_guardian(_socket: i32) -> Result<()> {
+    anyhow::bail!("runtime guardian is unsupported on this architecture")
 }
 
 #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]

@@ -20,12 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.weishu.claudsu.R
 import me.weishu.claudsu.data.scriptreview.ScriptReviewConfig
 import me.weishu.claudsu.data.scriptreview.ScriptReviewGrant
 import me.weishu.claudsu.data.scriptreview.ScriptReviewJson
+import me.weishu.claudsu.data.scriptreview.ScriptReviewKernelState
 import me.weishu.claudsu.data.scriptreview.ScriptReviewRepository
 import me.weishu.claudsu.data.scriptreview.ScriptReviewRequest
 import me.weishu.claudsu.data.scriptreview.ScriptReviewStrategy
@@ -53,27 +53,19 @@ fun ScriptReviewPanel(repository: ScriptReviewRepository = ScriptReviewRepositor
     val context = LocalContext.current
     var state by remember { mutableStateOf(ScriptReviewPanelState()) }
 
-    suspend fun refresh() {
-        state = state.copy(loading = true)
-        val errors = mutableListOf<String>()
-        suspend fun <T> fetch(label: String, block: suspend () -> T): T? = try { block() }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { errors += "$label: ${error.message ?: error.javaClass.simpleName}"; null }
-        val config = fetch("config") { repository.config() }
-        val pending = fetch("pending") { repository.pending() }
-        val history = fetch("history") { repository.history() }
-        val grants = fetch("grants") { repository.grants() }
-        state = ScriptReviewPanelState(config, pending, history, grants, loading = false, busy = state.busy,
-            error = errors.takeIf { it.isNotEmpty() }?.joinToString("\n"))
+    suspend fun refresh(after: suspend () -> Unit = {}) {
+        // Do not present a previous read as the result of a new or failed update.
+        state = ScriptReviewPanelState(loading = true, busy = state.busy)
+        val readback = repository.readback(after)
+        state = ScriptReviewPanelState(readback.config, readback.pending, readback.history, readback.grants,
+            loading = false, busy = state.busy, error = readback.error)
     }
 
     fun act(block: suspend () -> Unit) {
         if (state.busy) return
         state = state.copy(busy = true)
         scope.launch {
-            try { block(); refresh() }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { state = state.copy(error = error.message ?: error.javaClass.simpleName) }
+            try { refresh(block) }
             finally { state = state.copy(busy = false) }
         }
     }
@@ -134,8 +126,12 @@ fun ScriptReviewPanelBody(
             ReviewField(stringResource(R.string.script_review_strategy), unknown)
             ReviewField(stringResource(R.string.script_review_direct), unknown)
         }
-        ReviewField(stringResource(R.string.script_review_kernel), if (config == null) unknown else
-            stringResource(if (config.kernelActive) R.string.script_review_kernel_active else R.string.script_review_kernel_inactive))
+        val kernelState = config?.kernelState ?: ScriptReviewKernelState.UNKNOWN
+        ReviewField(stringResource(R.string.script_review_kernel), stringResource(scriptReviewKernelLabel(kernelState)))
+        ReviewField(stringResource(R.string.script_review_broker), stringResource(scriptReviewBrokerLabel(kernelState)))
+        if (config?.effectiveStrategy == ScriptReviewStrategy.OFF && kernelState != ScriptReviewKernelState.DISABLED) {
+            Text(stringResource(R.string.script_review_off_unconfirmed), color = MaterialTheme.colorScheme.error)
+        }
         if (config != null) {
             ReviewField(stringResource(R.string.script_review_kernel_supported), stringResource(
                 if (config.kernelSupported) R.string.script_review_yes else R.string.script_review_no))
@@ -203,6 +199,19 @@ fun ScriptReviewPanelBody(
         if (showAi) aiSettings()
         HorizontalDivider()
     }
+}
+
+internal fun scriptReviewKernelLabel(state: ScriptReviewKernelState): Int = when (state) {
+    ScriptReviewKernelState.ACTIVE, ScriptReviewKernelState.BROKER_OFFLINE -> R.string.script_review_kernel_active
+    ScriptReviewKernelState.DISABLED -> R.string.script_review_kernel_inactive
+    ScriptReviewKernelState.UNKNOWN -> R.string.script_review_unknown
+}
+
+internal fun scriptReviewBrokerLabel(state: ScriptReviewKernelState): Int = when (state) {
+    ScriptReviewKernelState.ACTIVE -> R.string.script_review_broker_online
+    ScriptReviewKernelState.BROKER_OFFLINE -> R.string.script_review_broker_offline
+    ScriptReviewKernelState.DISABLED -> R.string.script_review_broker_not_required
+    ScriptReviewKernelState.UNKNOWN -> R.string.script_review_unknown
 }
 
 private fun strategyLabel(strategy: String): Int = when (strategy) {

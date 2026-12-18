@@ -3,6 +3,7 @@
 pub mod analysis;
 pub mod collector;
 pub(crate) mod kernel;
+pub mod launcher;
 pub mod model;
 pub(crate) mod packages;
 pub(crate) mod process;
@@ -25,7 +26,7 @@ use store::Store;
 const ROOT: &str = "/data/adb/csu/script-review";
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 
-fn database() -> Result<Store> {
+fn database_root() -> Result<&'static Path> {
     ensure!(
         unsafe { libc::geteuid() } == 0,
         "script review control requires root"
@@ -37,7 +38,36 @@ fn database() -> Result<Store> {
         m.is_dir() && !m.file_type().is_symlink() && m.uid() == 0 && m.mode() & 0o022 == 0,
         "unsafe script review parent"
     );
-    Store::open(Path::new(ROOT))
+    Ok(Path::new(ROOT))
+}
+
+fn database() -> Result<Store> {
+    Store::open(database_root()?)
+}
+
+fn settings_database() -> Result<Store> {
+    Store::open_settings(database_root()?)
+}
+
+fn disable_and_verify_with(
+    timeout: u64,
+    disable: impl FnOnce(u64) -> Result<()>,
+    status: impl FnOnce() -> Result<kernel::Status>,
+) -> Result<()> {
+    // Always send the disable command. A failed preliminary STATUS is not proof
+    // that the running gate is absent, and must never skip the user's off request.
+    disable(timeout).context("script review saved as off, but disabling the kernel gate failed")?;
+    let measured =
+        status().context("script review saved as off, but kernel closure could not be verified")?;
+    ensure!(
+        measured.enabled == 0,
+        "script review saved as off, but the kernel gate is still enabled"
+    );
+    Ok(())
+}
+
+fn disable_and_verify(timeout: u64) -> Result<()> {
+    disable_and_verify_with(timeout, |t| kernel::configure(false, t), kernel::status)
 }
 
 fn boot_id() -> Result<String> {
@@ -85,7 +115,8 @@ fn request_json(
         json!({"schema":1,"created_at":t,"expires_at":t+settings["timeout_secs"].as_u64().unwrap_or(store::DEFAULT_TIMEOUT),
         "boot_id":boot_id()?,"digest":identity_digest(invocation,cwd,report,source.origin_uid.or(source.uid)),
         "source":source.to_json(),"execution":invocation_json(invocation,cwd,entry),"report":report.to_json(),
-        "direct_confirm":settings["direct_confirm"].as_bool().unwrap_or(false),"status":"pending"}),
+        "direct_confirm":settings["direct_confirm"].as_bool().unwrap_or(false),
+        "disabled_epoch":settings["disabled_epoch"].as_u64().unwrap_or(0),"status":"pending"}),
     )
 }
 
@@ -154,12 +185,17 @@ pub(crate) fn prompt_launches(id: &str, uid: Option<u32>) -> Vec<PromptLaunch> {
 /// refused start prints an error to stdout or stderr and can still exit 0, so both
 /// the status and the text count; the failure is logged here because a manager that
 /// never showed the card must not look like an owner who never answered.
-fn launch_activity(program: &str, args: &[String], id: &str) -> bool {
-    let output = match Command::new(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
-    {
+fn launch_activity(
+    program: &str,
+    args: &[String],
+    id: &str,
+    cancelled: &impl Fn() -> bool,
+) -> bool {
+    let output = match launcher::output(
+        Command::new(program).args(args),
+        Duration::from_secs(3),
+        cancelled,
+    ) {
         Ok(output) => output,
         Err(error) => {
             log::warn!("could not run {program} to show script review request {id}: {error}");
@@ -186,9 +222,9 @@ fn launch_activity(program: &str, args: &[String], id: &str) -> bool {
     }
 }
 
-fn show_prompt(id: &str, uid: Option<u32>) {
+fn show_prompt(id: &str, uid: Option<u32>, cancelled: impl Fn() -> bool) {
     for launch in prompt_launches(id, uid) {
-        if launch_activity(launch.program, &launch.args, id) {
+        if cancelled() || launch_activity(launch.program, &launch.args, id, &cancelled) {
             return;
         }
     }
@@ -325,7 +361,13 @@ fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<
         db.finish(&id, "allow", outcome)?;
         return Ok(ReviewDecision::approved_unverified(pending));
     }
-    show_prompt(&id, uid.and_then(|u| u32::try_from(u).ok()));
+    show_prompt(&id, uid.and_then(|u| u32::try_from(u).ok()), || {
+        db.settings().map_or(true, |current| {
+            strategy_of(&current) == "off"
+                || current["disabled_epoch"].as_u64().unwrap_or(0)
+                    != settings["disabled_epoch"].as_u64().unwrap_or(0)
+        })
+    });
     let deadline = Duration::from_secs(
         settings["timeout_secs"]
             .as_u64()
@@ -333,6 +375,8 @@ fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<
     );
     let begin = Instant::now();
     loop {
+        // Serialize a published answer with configuration changes and finishing.
+        let lock = db.lock_settings()?;
         let pending = db.request(&id)?;
         if begin.elapsed() >= deadline
             || pending["expires_at"]
@@ -362,6 +406,17 @@ fn ask(db: &Store, request: Value, report: &Report, settings: &Value) -> Result<
             db.finish(&id, choice, "consent_recorded_handoff_unconfirmed")?;
             return Ok(ReviewDecision::approved(pending, temporary_seconds));
         }
+        let current = db.settings()?;
+        if strategy_of(&current) == "off"
+            || current["disabled_epoch"].as_u64().unwrap_or(0)
+                != pending["disabled_epoch"].as_u64().unwrap_or(0)
+        {
+            // Prior explicit answers won above. The per-config epoch remembers
+            // an Off transition even when it is followed immediately by On.
+            db.finish(&id, "allow", "disabled_during_wait_handoff_unconfirmed")?;
+            return Ok(ReviewDecision::approved_unverified(pending));
+        }
+        drop(lock);
         std::thread::sleep(Duration::from_millis(100));
     }
 }
@@ -424,11 +479,22 @@ pub fn before_su_exec(program: &str, args: &[String]) -> Result<()> {
     {
         return Ok(());
     }
-    // With an armed kernel gate the following real exec is the single authority.
-    // A dead broker is NOT a fallback bypass: the armed kernel will reject the call.
+    // Reconcile a saved off request even if an older live gate is still armed.
+    // Without that repair a dead broker could reject su before saved off is read.
     if let Ok(status) = kernel::status()
         && status.enabled != 0
     {
+        let db = settings_database()?;
+        let _lock = db.lock_settings()?;
+        let settings = db.settings()?;
+        if settings["enabled"] == false {
+            disable_and_verify(
+                settings["timeout_secs"]
+                    .as_u64()
+                    .unwrap_or(store::DEFAULT_TIMEOUT),
+            )?;
+            return Ok(());
+        }
         ensure!(
             status.broker_online != 0,
             "script review broker is unavailable; execution remains blocked"
@@ -439,11 +505,9 @@ pub fn before_su_exec(program: &str, args: &[String]) -> Result<()> {
     if !source.external() {
         return Ok(());
     }
-    let db = database()?;
-    let settings = db.settings()?;
-    if settings["enabled"] == false {
+    let Some((db, settings)) = Store::open_for_su(database_root()?)? else {
         return Ok(());
-    }
+    };
     let cwd = std::env::current_dir()?;
     let invocation = Invocation::Exec {
         program: program.to_owned(),
@@ -543,20 +607,42 @@ pub fn run_daemon() -> Result<()> {
 fn run_daemon_loop(db: &Store) -> Result<()> {
     let mut applied = None;
     loop {
-        let settings = db.settings()?;
-        let desired = (
-            settings["enabled"].as_bool().unwrap_or(false),
-            settings["timeout_secs"]
-                .as_u64()
-                .unwrap_or(store::DEFAULT_TIMEOUT),
-        );
-        if applied != Some(desired) {
-            kernel::configure(desired.0, desired.1)?;
-            applied = Some(desired);
-        }
+        let settings = {
+            // The setter holds this same lock through disable + readback, so a
+            // broker cannot re-arm the gate from a settings snapshot read before off.
+            let _lock = db.lock_settings()?;
+            let settings = db.settings()?;
+            let desired = (
+                settings["enabled"].as_bool().unwrap_or(false),
+                settings["timeout_secs"]
+                    .as_u64()
+                    .unwrap_or(store::DEFAULT_TIMEOUT),
+            );
+            if applied != Some(desired) {
+                kernel::configure(desired.0, desired.1)?;
+                applied = Some(desired);
+            }
+            settings
+        };
         if settings["enabled"] == true {
             while ACTIVE.load(Ordering::SeqCst) < 32 {
-                let Some(capture) = kernel::poll()? else {
+                let polled = match kernel::poll() {
+                    Ok(polled) => polled,
+                    Err(error) => {
+                        // Off clears broker ownership. That normal transition can
+                        // race a poll outside settings.lock; it is not a dead daemon.
+                        let _lock = db.lock_settings()?;
+                        let latest = db.settings()?;
+                        if latest["enabled"] == false
+                            || kernel::status().is_ok_and(|status| status.enabled == 0)
+                        {
+                            applied = None;
+                            break;
+                        }
+                        return Err(error);
+                    }
+                };
+                let Some(capture) = polled else {
                     break;
                 };
                 ACTIVE.fetch_add(1, Ordering::SeqCst);
@@ -665,23 +751,39 @@ pub fn ensure_daemon() -> Result<()> {
 
 /// Reconcile the saved request with the actual kernel broker and return measured state.
 pub fn ensure() -> Result<Value> {
-    if database()?.settings()?["enabled"] == true {
+    let db = settings_database()?;
+    let enabled = {
+        let _lock = db.lock_settings()?;
+        let settings = db.settings()?;
+        let enabled = settings["enabled"] == true;
+        if !enabled {
+            disable_and_verify(
+                settings["timeout_secs"]
+                    .as_u64()
+                    .unwrap_or(store::DEFAULT_TIMEOUT),
+            )?;
+        }
+        enabled
+    };
+    if enabled {
         ensure_daemon()?;
     }
     config()
 }
 
 pub fn config() -> Result<Value> {
-    let db = database()?;
+    let db = settings_database()?;
     let mut v = db.config()?;
     if let Ok(s) = kernel::status() {
         v["kernel_supported"] = json!(true);
         v["kernel_active"] = json!(s.enabled != 0 && s.broker_online != 0);
+        v["kernel_enabled"] = json!(s.enabled != 0);
         v["kernel_detail"] = json!(format!(
             "ABI {}: broker={}, pending={}/{}, coverage_flags={}",
             s.version, s.broker_online, s.pending, s.capacity, s.coverage_flags
         ));
     } else {
+        v["kernel_enabled"] = Value::Null;
         v["kernel_supported"] = json!(false);
         v["kernel_active"] = json!(false);
         v["kernel_detail"] = json!(
@@ -718,19 +820,24 @@ pub fn source_policy(uid: u32, policy: &str) -> Result<()> {
     database()?.source_policy(uid, policy)
 }
 pub fn configure(fields: &[String]) -> Result<Value> {
-    let db = database()?;
-    db.update(fields)?;
-    let settings = db.settings()?;
-    if settings["enabled"] == true {
+    let db = settings_database()?;
+    let enabled = {
+        let _lock = db.lock_settings()?;
+        db.update_locked(fields)?;
+        let settings = db.settings()?;
+        let enabled = settings["enabled"] == true;
+        if !enabled {
+            disable_and_verify(
+                settings["timeout_secs"]
+                    .as_u64()
+                    .unwrap_or(store::DEFAULT_TIMEOUT),
+            )?;
+        }
+        enabled
+    };
+    // Startup needs the lock to read and install the new configuration itself.
+    if enabled {
         ensure_daemon()?;
-    } else if kernel::status().is_ok() {
-        // Disabling is valid without a broker and must clear an orphaned enabled gate.
-        kernel::configure(
-            false,
-            settings["timeout_secs"]
-                .as_u64()
-                .unwrap_or(store::DEFAULT_TIMEOUT),
-        )?;
     }
     config()
 }
@@ -756,6 +863,7 @@ mod gate_tests {
         let dir = tempfile::tempdir().unwrap();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let db = Store::open(dir.path()).unwrap();
+        db.update(&["strategy=strict".into()]).unwrap();
         let invocation = Invocation::Command("echo ordinary query".into());
         let report = collector::analyze(&invocation, dir.path());
         let source = process::capture(std::process::id(), Some(origin));
@@ -808,6 +916,117 @@ mod gate_tests {
         db.answer(&id, "temporary", &digest, 60, false).unwrap();
         worker.join().unwrap().unwrap()
     }
+    #[test]
+    fn disabling_releases_a_pending_strict_request_without_a_grant() {
+        let (_dir, db, report, request, settings) = fixture();
+        let worker_db = db.clone();
+        let worker =
+            std::thread::spawn(move || submit_fixture(&worker_db, request, &report, &settings));
+        let _ = waiting_request(&db);
+        let switched = Instant::now();
+        db.update(&["strategy=off".into()]).unwrap();
+        assert!(worker.join().unwrap().unwrap());
+        assert!(switched.elapsed() < Duration::from_secs(2));
+        assert!(db.pending().unwrap().is_empty());
+        assert!(db.grants().unwrap().is_empty());
+        assert_eq!(
+            db.history().unwrap()[0]["outcome"],
+            "disabled_during_wait_handoff_unconfirmed"
+        );
+    }
+
+    #[test]
+    fn quick_off_then_on_still_releases_the_old_fallback_wait() {
+        let (_dir, db, report, request, settings) = fixture();
+        let worker_db = db.clone();
+        let worker =
+            std::thread::spawn(move || submit_fixture(&worker_db, request, &report, &settings));
+        let _ = waiting_request(&db);
+        db.update(&["strategy=off".into()]).unwrap();
+        db.update(&["strategy=strict".into()]).unwrap();
+        assert!(worker.join().unwrap().unwrap());
+        assert_eq!(db.settings().unwrap()["strategy"], "strict");
+        assert_eq!(db.settings().unwrap()["disabled_epoch"], 1);
+        assert_eq!(
+            db.history().unwrap()[0]["outcome"],
+            "disabled_during_wait_handoff_unconfirmed"
+        );
+    }
+
+    #[test]
+    fn published_deny_is_not_overwritten_by_off() {
+        let (_dir, db, report, request, settings) = fixture();
+        let worker_db = db.clone();
+        let worker =
+            std::thread::spawn(move || submit_fixture(&worker_db, request, &report, &settings));
+        let (id, digest) = waiting_request(&db);
+        db.answer(&id, "deny", &digest, 0, false).unwrap();
+        db.update(&["strategy=off".into()]).unwrap();
+        assert!(!worker.join().unwrap().unwrap());
+        assert_eq!(db.history().unwrap()[0]["outcome"], "user_denied");
+    }
+
+    #[test]
+    fn off_invalidates_late_answers_even_after_reenabling() {
+        let (_dir, db, report, request, _settings) = fixture();
+        let digest = request["digest"].as_str().unwrap().to_owned();
+        let id = db.publish(request, &content_json(&report)).unwrap();
+        db.update(&["strategy=off".into()]).unwrap();
+        assert!(db.answer(&id, "deny", &digest, 0, false).is_err());
+        assert!(db.answer(&id, "temporary", &digest, 30, false).is_err());
+        assert!(db.decision(&id).unwrap().is_none());
+        db.update(&["strategy=strict".into()]).unwrap();
+        assert!(db.answer(&id, "allow", &digest, 0, false).is_err());
+        assert!(db.grants().unwrap().is_empty());
+    }
+
+    #[test]
+    fn disable_is_sent_before_status_and_requires_explicit_confirmation() {
+        use std::cell::Cell;
+        let sent = Cell::new(false);
+        disable_and_verify_with(
+            90,
+            |timeout| {
+                assert_eq!(timeout, 90);
+                sent.set(true);
+                Ok(())
+            },
+            || {
+                assert!(sent.get());
+                Ok(kernel::Status::default())
+            },
+        )
+        .unwrap();
+        assert!(
+            disable_and_verify_with(90, |_| Ok(()), || anyhow::bail!("status unavailable"))
+                .is_err()
+        );
+        assert!(
+            disable_and_verify_with(
+                90,
+                |_| Ok(()),
+                || Ok(kernel::Status {
+                    enabled: 1,
+                    ..Default::default()
+                })
+            )
+            .is_err()
+        );
+        let queried = Cell::new(false);
+        assert!(
+            disable_and_verify_with(
+                90,
+                |_| anyhow::bail!("disable failed"),
+                || {
+                    queried.set(true);
+                    Ok(kernel::Status::default())
+                }
+            )
+            .is_err()
+        );
+        assert!(!queried.get());
+    }
+
     #[test]
     fn whitelisted_uid_bypasses_the_prompt_in_strict_mode() {
         let (_dir, db, report, request, mut settings) = fixture();

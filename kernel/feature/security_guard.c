@@ -330,6 +330,28 @@ int csu_security_guard_push_user(u32 mode, u64 urules, u32 count)
     return 0;
 }
 
+int csu_security_guard_status_user(u64 uarg)
+{
+    struct csu_security_status_cmd cmd = { .version = 1 };
+    unsigned long irq;
+    u32 i;
+
+    BUILD_BUG_ON(sizeof(cmd) != 32);
+    spin_lock_irqsave(&guard_rules_lock, irq);
+    cmd.mode = guard_mode;
+    cmd.guard_verdict = READ_ONCE(guard_module_verdict);
+    cmd.block_verdict = READ_ONCE(guard_block_verdict);
+    for (i = 0; i < guard_rule_count; i++)
+        if (!guard_rules[i].allow)
+            cmd.denied_rules++;
+    spin_unlock_irqrestore(&guard_rules_lock, irq);
+    spin_lock_irqsave(&guard_zero_lock, irq);
+    cmd.zero_budget = guard_zero_budget;
+    cmd.zero_window = guard_zero_window;
+    spin_unlock_irqrestore(&guard_zero_lock, irq);
+    return copy_to_user((void __user *)(uintptr_t)uarg, &cmd, sizeof(cmd)) ? -EFAULT : 0;
+}
+
 u32 csu_security_guard_mode(void)
 {
     return READ_ONCE(guard_mode);

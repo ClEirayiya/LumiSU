@@ -53,6 +53,14 @@ class RootImplTest {
     }
 
     @Test
+    fun defaultManagerIdentityIsLumiSuRegardlessOfProbe() {
+        for (observed in RootImpl.entries) {
+            assertEquals(RootImpl.LumiSU, managerRootImpl(observed, compatibilityMode = false))
+            assertEquals(observed, managerRootImpl(observed, compatibilityMode = true))
+        }
+    }
+
+    @Test
     fun aPlainSuIsNone() {
         assertEquals(RootImpl.None, decide())
     }

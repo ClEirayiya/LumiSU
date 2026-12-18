@@ -371,6 +371,33 @@ fn parse_kind(text: &str) -> Result<u32> {
     }
 }
 
+/// A pure read path for compatibility verification; status() intentionally reapplies rules.
+fn peek() -> Result<i32> {
+    let saved = match fs::read_to_string(mode_path()) {
+        Ok(text) => match text.trim() {
+            "observe" => "observe",
+            "enforce" => "enforce",
+            _ => bail!("invalid saved security mode"),
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => "observe",
+        Err(error) => return Err(error.into()),
+    };
+    let status = csucalls::security_status()?;
+    println!("mode: {saved}");
+    println!(
+        "kernel_mode: {}",
+        if status.mode == MODE_ENFORCE {
+            "enforce"
+        } else {
+            "observe"
+        }
+    );
+    println!("kernel_zero_budget: {}", status.zero_budget);
+    println!("denied_rules: {}", status.denied_rules);
+    println!("kernel: ok");
+    Ok(0)
+}
+
 fn status() -> Result<i32> {
     let mode = load_mode();
     let rules = load_rules();
@@ -587,6 +614,7 @@ pub fn run(args: &[String]) -> Result<i32> {
     };
     match command {
         "status" => status(),
+        "peek" => peek(),
         "list" => list(),
         "add" => add(&args[1..]),
         "remove" => remove(&args[1..]),

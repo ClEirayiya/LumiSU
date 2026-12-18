@@ -2,6 +2,7 @@ package me.weishu.claudsu.data.scriptreview
 
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.weishu.claudsu.csuApp
@@ -19,6 +20,14 @@ object ScriptReviewCommand {
 }
 
 data class ScriptReviewCommandResult(val success: Boolean, val stdout: String, val error: String = "")
+
+internal data class ScriptReviewReadback(
+    val config: ScriptReviewConfig?,
+    val pending: List<ScriptReviewRequest>?,
+    val history: List<ScriptReviewRequest>?,
+    val grants: List<ScriptReviewGrant>?,
+    val error: String?,
+)
 
 /** No polling, execution, uploads or local authorization cache are hidden in this repository. */
 class ScriptReviewRepository(
@@ -73,10 +82,43 @@ class ScriptReviewRepository(
         execute(*args.toTypedArray())
     }
 
-    suspend fun setEnabled(enabled: Boolean) { execute("config", "enabled=" + if (enabled) "1" else "0") }
+    suspend fun setEnabled(enabled: Boolean) {
+        verifyConfiguration(execute("config", "enabled=" + if (enabled) "1" else "0"), enabled,
+            if (enabled) null else ScriptReviewStrategy.OFF)
+    }
+
     suspend fun setStrategy(strategy: String) {
         require(strategy in ScriptReviewStrategy.ALL) { "Unknown script review strategy" }
-        execute("config", "strategy=$strategy")
+        verifyConfiguration(execute("config", "strategy=$strategy"), strategy != ScriptReviewStrategy.OFF, strategy)
+    }
+
+    private fun verifyConfiguration(text: String, enabled: Boolean, strategy: String?) {
+        val actual = try { ScriptReviewJson.config(text) }
+        catch (error: IllegalArgumentException) { throw IOException("Invalid script review configuration readback", error) }
+        if (actual.settingsError != null) throw IOException("Script review configuration readback: ${actual.settingsError}")
+        if (actual.strategy !in ScriptReviewStrategy.ALL || actual.enabled != enabled ||
+            (strategy != null && actual.strategy != strategy)) {
+            throw IOException("Script review configuration did not match the requested strategy")
+        }
+        if (!enabled && actual.kernelState != ScriptReviewKernelState.DISABLED) {
+            throw IOException("Script review was saved as off, but kernel shutdown is not confirmed: " +
+                actual.kernelDetail.ifBlank { actual.kernelState.name })
+        }
+    }
+
+    /** Always read measured state after an explicit action, even when that action failed. */
+    internal suspend fun readback(after: suspend () -> Unit = {}): ScriptReviewReadback {
+        val errors = mutableListOf<String>()
+        suspend fun <T> fetch(label: String, block: suspend () -> T): T? = try { block() }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { errors += "$label: ${error.message ?: error.javaClass.simpleName}"; null }
+        fetch("operation", after)
+        val config = fetch("config") { config() }
+        val pending = fetch("pending") { pending() }
+        val history = fetch("history") { history() }
+        val grants = fetch("grants") { grants() }
+        return ScriptReviewReadback(config, pending, history, grants,
+            errors.takeIf { it.isNotEmpty() }?.joinToString("\n"))
     }
     /** Third-party apps are whitelisted by appid so every user profile of the app matches. */
     private fun whitelistAppId(uid: Int): Int {

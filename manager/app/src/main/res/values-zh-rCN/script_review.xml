@@ -53,8 +53,13 @@
     <string name="script_review_direct">直接确认</string>
     <string name="script_review_direct_description">省去手动输入目标；高影响或未解析行为仍须勾选确认并点击允许，绝不自动授权。</string>
     <string name="script_review_kernel">实际内核拦截状态</string>
-    <string name="script_review_kernel_active">已启用</string>
-    <string name="script_review_kernel_inactive">未启用</string>
+    <string name="script_review_kernel_active">已开启</string>
+    <string name="script_review_kernel_inactive">已关闭（已回读确认）</string>
+    <string name="script_review_broker">审查服务</string>
+    <string name="script_review_broker_online">在线</string>
+    <string name="script_review_broker_offline">离线，但内核门禁仍开启</string>
+    <string name="script_review_broker_not_required">内核门禁已关闭，无需审查服务</string>
+    <string name="script_review_off_unconfirmed">已保存关闭策略，但尚未确认内核已关闭。请刷新或重试，门禁可能仍开启。</string>
     <string name="script_review_kernel_supported">内核是否支持</string>
     <string name="script_review_yes">是</string>
     <string name="script_review_no">否</string>

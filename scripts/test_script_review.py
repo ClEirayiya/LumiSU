@@ -18,7 +18,9 @@ mod integration {
     fn fixture() -> (tempfile::TempDir, Store) {
         let tmp=tempfile::tempdir().unwrap();
         fs::set_permissions(tmp.path(),fs::Permissions::from_mode(0o700)).unwrap();
-        let store=Store::open(tmp.path()).unwrap(); (tmp,store)
+        let store=Store::open(tmp.path()).unwrap();
+        store.update(&["strategy=strict".into()]).unwrap();
+        (tmp,store)
     }
     fn request(risk:&str,complete:bool)->Value {
         let p=process::capture(std::process::id(),Some(10123));

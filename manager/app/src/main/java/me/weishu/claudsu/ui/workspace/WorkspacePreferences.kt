@@ -51,7 +51,8 @@ fun WorkspacePreferences(state: SettingsUiState, actions: SettingsScreenActions,
     // Natives.isFullFeatured() reads two JNI properties, so it stays outside the body: the
     // render harness has no native library to answer it, while every row below only needs
     // the resulting boolean.
-    WorkspacePreferencesBody(state, actions, bottom, fullFeatured = Natives.isFullFeatured())
+    WorkspacePreferencesBody(state, actions, bottom, fullFeatured = Natives.isFullFeatured(),
+        compatibilityContent = { RootCompatibilityPanel() })
 }
 
 /** The preferences page without any JNI or ViewModel dependency, so it can be rendered. */
@@ -61,6 +62,7 @@ internal fun WorkspacePreferencesBody(
     actions: SettingsScreenActions,
     bottom: Dp,
     fullFeatured: Boolean,
+    compatibilityContent: @Composable () -> Unit = { RootCompatibilityPanelBody() },
 ) {
     var logs by rememberSaveable { mutableStateOf(false) }
     var uninstall by rememberSaveable { mutableStateOf(false) }
@@ -102,6 +104,12 @@ internal fun WorkspacePreferencesBody(
                 }
             }
 
+            item(key = "root_compatibility") {
+                WorkspacePanel {
+                    WorkspaceCollapsible(stringResource(R.string.root_compatibility_title),
+                        stringResource(R.string.root_compatibility_short)) { compatibilityContent() }
+                }
+            }
             item(key = "appearance") {
                 WorkspacePanel {
                     // The picker offers the renderers and the themes in one row, exactly as

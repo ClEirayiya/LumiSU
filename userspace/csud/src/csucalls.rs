@@ -523,6 +523,17 @@ pub const POLICY_DISK_BUDGET: u32 = 1 << 2;
 pub const POLICY_SPOOF: u32 = 1 << 3;
 pub const POLICY_BLACKLIST: u32 = 1 << 4;
 
+/// Read the effective policy without reapplying it or draining audit events.
+pub fn security_status() -> Result<csu_uapi::csu_security_status_cmd> {
+    let mut status: csu_uapi::csu_security_status_cmd = unsafe { std::mem::zeroed() };
+    csuctl(csu_uapi::CSU_IOCTL_SECURITY_STATUS, &raw mut status)?;
+    anyhow::ensure!(
+        status.version == 1 && status.mode <= 1,
+        "unknown security status ABI"
+    );
+    Ok(status)
+}
+
 /// Replace the kernel's in-memory table and set the mode in one call.
 pub fn security_push(mode: u32, rules: &[KernelRule]) -> Result<()> {
     let mut raw: Vec<csu_uapi::csu_security_rule> = rules

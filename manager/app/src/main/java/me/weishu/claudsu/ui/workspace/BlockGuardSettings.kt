@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
-import me.weishu.claudsu.ui.component.material.ExpressiveTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,10 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.weishu.claudsu.R
-import me.weishu.claudsu.ui.util.runBlockGuard
 import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
+import me.weishu.claudsu.ui.component.material.ExpressiveTextField
+import me.weishu.claudsu.ui.util.runBlockGuard
 
 /**
  * The block-device gate, as a setting.
@@ -39,91 +40,134 @@ import me.weishu.claudsu.ui.component.material.ExpressiveTextButton
  * that can be rendered without one.
  */
 @Composable
-fun BlockGuardSettings() {
-    val scope = rememberCoroutineScope()
-    var mode by remember { mutableStateOf("ask") }
-    var status by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var timeout by remember { mutableStateOf("90") }
-    var killOnTimeout by remember { mutableStateOf(false) }
-    var zeroBudget by remember { mutableStateOf("0") }
-    var zeroWindow by remember { mutableStateOf("60") }
-    var spoofMask by remember { mutableStateOf("0x3f") }
+fun BlockGuardSettings() = BlockGuardPanel(includeStatus = true)
 
-    suspend fun refresh() {
-        val (_, modeText) = runBlockGuard("mode")
-        mode = modeText.substringAfter("mode:", "").trim().ifEmpty { "ask" }
-        val (_, statusText) = runBlockGuard("status")
-        status = statusText.trim()
-        // The tunables come back in the same block as the pending count, one `key: value`
-        // line each. A daemon that predates them simply sends no line, and the page keeps
-        // the defaults it drew with.
-        val fields = status.lineSequence()
-            .mapNotNull { line -> line.substringBefore(":").takeIf { line.contains(":") }?.let { it to line.substringAfter(":").trim() } }
-            .toMap()
-        fields["timeout"]?.let { timeout = it }
-        fields["timeout_kills"]?.let { killOnTimeout = it == "1" }
-        fields["zero_budget"]?.let { zeroBudget = it }
-        fields["zero_window"]?.let { zeroWindow = it }
-        fields["spoof_mask"]?.let { spoofMask = it }
+internal data class BlockGuardReadback(
+    val mode: String?,
+    val status: String = "",
+    val failure: Int? = null,
+    val detail: String = "",
+)
+
+/** The setter's echo is not a readback. Never substitute a requested or default mode. */
+internal suspend fun readBlockGuard(
+    includeStatus: Boolean,
+    commands: List<String> = emptyList(),
+    run: suspend (String) -> Pair<Boolean, String> = ::runBlockGuard,
+): BlockGuardReadback {
+    suspend fun call(args: String): Pair<Boolean, String> = try {
+        run(args)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false to (e.message ?: e.javaClass.simpleName)
     }
 
-    fun apply(key: String, value: String) {
+    var failure: Int? = null
+    var detail = ""
+    var expectedMode: String? = null
+    for (command in commands) {
+        val (ok, text) = call(command)
+        if (!ok || text.isBlank() || text.startsWith("no output (exit ")) {
+            failure = R.string.block_guard_write_failed
+            detail = text
+            break
+        }
+        if (command.startsWith("mode ")) expectedMode = command.removePrefix("mode ")
+    }
+    val (ok, text) = call("mode")
+    val mode = parseBlockGuardMode(ok, text)
+        ?: return BlockGuardReadback(null, failure = failure ?: R.string.block_guard_read_failed, detail = detail.ifBlank { text })
+    if (expectedMode != null && mode != expectedMode) failure = R.string.block_guard_mode_mismatch
+    if (!includeStatus) return BlockGuardReadback(mode, failure = failure, detail = detail)
+
+    val (statusOk, status) = call("status")
+    if (!statusOk || status.lineSequence().none { it.startsWith("pending:") && it.substringAfter(':').trim().toUIntOrNull() != null }) {
+        return BlockGuardReadback(mode, failure = failure ?: R.string.block_guard_status_failed, detail = detail.ifBlank { status })
+    }
+    return BlockGuardReadback(mode, status.trim(), failure, detail)
+}
+
+@Composable
+private fun BlockGuardPanel(includeStatus: Boolean) {
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf(BlockGuardReadback(null)) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun refresh(vararg commands: String) {
         if (busy) return
         busy = true
         scope.launch {
-            runCatching {
-                runBlockGuard("config $key=$value")
-                refresh()
+            try {
+                state = readBlockGuard(includeStatus, commands.toList())
+            } finally {
+                busy = false
             }
-            busy = false
         }
     }
 
-    // csud is reached through a root shell; without it this throw used to escape the composition
-    // coroutine and take the whole authorization page down. Falling back to the `ask` default is
-    // what the panel would show on a machine where the guard has never been touched.
-    LaunchedEffect(Unit) { runCatching { refresh() } }
-
-    BlockGuardSettingsBody(
-        mode = mode,
-        status = status,
-        busy = busy,
-        timeout = timeout,
-        killOnTimeout = killOnTimeout,
-        zeroBudget = zeroBudget,
-        zeroWindow = zeroWindow,
-        spoofMask = spoofMask,
-        onSetting = { key, value -> apply(key, value) },
-        onSelect = { picked ->
-            if (!busy) {
-                busy = true
-                scope.launch {
-                    runCatching {
-                        runBlockGuard("mode ${BlockGuardModes.getOrElse(picked) { "ask" }}")
-                        refresh()
-                    }
-                    busy = false
-                }
-            }
-        },
-        onReset = {
-            if (!busy) {
-                busy = true
-                scope.launch {
-                    runCatching {
-                        runBlockGuard("reset")
-                        refresh()
-                    }
-                    busy = false
-                }
-            }
-        },
-    )
+    LaunchedEffect(Unit) { refresh() }
+    val mode = state.mode
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (mode == null) {
+            Text(stringResource(R.string.block_guard_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(if (busy || state.failure == null) R.string.block_guard_loading else R.string.block_guard_unknown))
+        }
+        state.failure?.let { failure ->
+            Text(
+                text = stringResource(failure) + if (state.detail.isBlank()) "" else "\n" + state.detail.take(300),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.then(probe("guard.error")),
+            )
+            ExpressiveTextButton(
+                text = stringResource(R.string.block_guard_retry_read),
+                enabled = !busy,
+                onClick = { refresh() },
+                modifier = Modifier.then(probe("guard.retry")),
+            )
+        }
+        if (mode == null) return@Column
+        if (!includeStatus) {
+            WorkspaceToggle(
+                title = stringResource(R.string.block_guard_title),
+                summary = stringResource(R.string.block_guard_install_summary),
+                checked = mode != "off",
+                enabled = !busy,
+                onChange = { refresh(if (it) "mode ask" else "mode off") },
+            )
+            return@Column
+        }
+        val fields = state.status.lineSequence().filter { ':' in it }
+            .associate { it.substringBefore(':') to it.substringAfter(':').trim() }
+        BlockGuardSettingsBodyContent(
+            mode = mode,
+            status = state.status,
+            busy = busy,
+            timeout = fields["timeout"] ?: "90",
+            killOnTimeout = fields["timeout_kills"] == "1",
+            zeroBudget = fields["zero_budget"] ?: "0",
+            zeroWindow = fields["zero_window"] ?: "60",
+            spoofMask = fields["spoof_mask"] ?: "0x3f",
+            onSetting = { key, value -> refresh("config $key=$value") },
+            onSelect = { picked -> BlockGuardModes.getOrNull(picked)?.let { refresh("mode $it") } },
+            onReset = { refresh("reset") },
+            statusAvailable = state.status.isNotEmpty(),
+            onZeroSettings = { budget, window -> refresh("config zero_budget=$budget", "config zero_window=$window") },
+        )
+    }
 }
 
 /** The four modes, in the order the choice row shows them. */
 val BlockGuardModes: List<String> = listOf("ask", "block", "kill", "off")
+
+/** Only a successful, single-line mode reply confirms the current selection. */
+internal fun parseBlockGuardMode(ok: Boolean, text: String): String? {
+    if (!ok) return null
+    val line = text.trim()
+    if (!line.startsWith("mode:") || '\n' in line || '\r' in line) return null
+    return line.removePrefix("mode:").trim().takeIf { it in BlockGuardModes }
+}
 
 @Composable
 fun BlockGuardSettingsBody(
@@ -138,6 +182,26 @@ fun BlockGuardSettingsBody(
     zeroWindow: String = "60",
     spoofMask: String = "0x3f",
     onSetting: (String, String) -> Unit = { _, _ -> },
+) = BlockGuardSettingsBodyContent(
+    mode, status, busy, onSelect, onReset, timeout, killOnTimeout, zeroBudget, zeroWindow, spoofMask, onSetting,
+    statusAvailable = true, onZeroSettings = null,
+)
+
+@Composable
+private fun BlockGuardSettingsBodyContent(
+    mode: String,
+    status: String,
+    busy: Boolean,
+    onSelect: (Int) -> Unit,
+    onReset: () -> Unit,
+    timeout: String,
+    killOnTimeout: Boolean,
+    zeroBudget: String,
+    zeroWindow: String,
+    spoofMask: String,
+    onSetting: (String, String) -> Unit,
+    statusAvailable: Boolean,
+    onZeroSettings: ((String, String) -> Unit)?,
 ) {
     val labels = listOf(
         stringResource(R.string.block_guard_mode_ask),
@@ -151,7 +215,11 @@ fun BlockGuardSettingsBody(
         stringResource(R.string.block_guard_mode_kill_summary),
         stringResource(R.string.block_guard_mode_off_summary),
     )
-    val index = BlockGuardModes.indexOf(mode).coerceAtLeast(0)
+    val index = BlockGuardModes.indexOf(mode)
+    if (index < 0) {
+        Text(stringResource(R.string.block_guard_unknown), modifier = Modifier.then(probe("guard.summary")))
+        return
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // The group header already says "Block-device writes"; repeating it here would be the
@@ -177,10 +245,11 @@ fun BlockGuardSettingsBody(
                 choices = labels,
                 selected = index,
                 enabled = !busy,
-                onSelect = { picked -> if (!busy && picked != index) onSelect(picked) },
+                onSelect = { picked -> if (!busy && picked in BlockGuardModes.indices) onSelect(picked) },
             )
         }
-        BlockGuardTunables(
+        if (!statusAvailable) return@Column
+        BlockGuardTunablesContent(
             timeout = timeout,
             killOnTimeout = killOnTimeout,
             zeroBudget = zeroBudget,
@@ -188,6 +257,7 @@ fun BlockGuardSettingsBody(
             spoofMask = spoofMask,
             busy = busy,
             onSetting = onSetting,
+            onZeroSettings = onZeroSettings,
         )
         if (status.isNotEmpty()) {
             Text(
@@ -210,38 +280,7 @@ fun BlockGuardSettingsBody(
  * strict it is.
  */
 @Composable
-fun BlockGuardToggle() {
-    val scope = rememberCoroutineScope()
-    var mode by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-
-    suspend fun reread() {
-        val (ok, text) = runBlockGuard("mode")
-        // A daemon that cannot answer leaves the switch off rather than showing a state
-        // this panel cannot verify; `off` is the honest default for "not installed yet".
-        mode = if (ok) text.substringAfter("mode:", "").trim().ifEmpty { "ask" } else "off"
-    }
-
-    LaunchedEffect(Unit) { runCatching { reread() } }
-
-    WorkspaceToggle(
-        title = stringResource(R.string.block_guard_title),
-        summary = stringResource(R.string.block_guard_install_summary),
-        checked = mode != null && mode != "off",
-        enabled = mode != null && !busy,
-        onChange = { want ->
-            if (busy) return@WorkspaceToggle
-            busy = true
-            scope.launch {
-                runCatching {
-                    runBlockGuard("mode ${if (want) "ask" else "off"}")
-                    reread()
-                }
-                busy = false
-            }
-        },
-    )
-}
+fun BlockGuardToggle() = BlockGuardPanel(includeStatus = false)
 
 /**
  * The numbers behind the gate, each one a field the owner can change.
@@ -260,6 +299,21 @@ fun BlockGuardTunables(
     spoofMask: String,
     busy: Boolean,
     onSetting: (String, String) -> Unit,
+) = BlockGuardTunablesContent(
+    timeout, killOnTimeout, zeroBudget, zeroWindow, spoofMask, busy, onSetting,
+    onZeroSettings = null,
+)
+
+@Composable
+private fun BlockGuardTunablesContent(
+    timeout: String,
+    killOnTimeout: Boolean,
+    zeroBudget: String,
+    zeroWindow: String,
+    spoofMask: String,
+    busy: Boolean,
+    onSetting: (String, String) -> Unit,
+    onZeroSettings: ((String, String) -> Unit)?,
 ) {
     var timeoutText by remember(timeout) { mutableStateOf(timeout) }
     var budgetText by remember(zeroBudget) { mutableStateOf(zeroBudget) }
@@ -321,8 +375,12 @@ fun BlockGuardTunables(
                 modifier = Modifier.weight(1f).padding(start = 8.dp),
             )
             ExpressiveTextButton(text = stringResource(R.string.block_guard_apply), enabled = !busy && ((budgetText != zeroBudget) || (windowText != zeroWindow)), onClick = {
-                    onSetting("zero_budget", budgetText)
-                    onSetting("zero_window", windowText)
+                    if (onZeroSettings != null) {
+                        onZeroSettings(budgetText, windowText)
+                    } else {
+                        onSetting("zero_budget", budgetText)
+                        onSetting("zero_window", windowText)
+                    }
                 }, modifier = Modifier.then(probe("guard.zero.apply")))
         }
         Text(

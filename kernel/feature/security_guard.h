@@ -50,6 +50,7 @@ u32 csu_security_guard_spoof_mask(void);
 int csu_security_guard_push_user(u32 mode, u64 urules, u32 count);
 int csu_security_guard_pull_user(u64 uevents, u32 max, u32 *written);
 int csu_security_guard_policy_user(u64 uarg);
+int csu_security_guard_status_user(u64 uarg);
 u32 csu_security_guard_mode(void);
 
 #endif // __CSU_H_SECURITY_GUARD

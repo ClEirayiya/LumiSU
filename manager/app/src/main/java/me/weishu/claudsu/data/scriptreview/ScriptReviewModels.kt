@@ -29,14 +29,25 @@ data class ScriptReviewConfig(
     @SerialName("source_policies") val sourcePolicies: List<ScriptReviewSourcePolicy> = emptyList(),
     @SerialName("settings_error") val settingsError: String? = null,
     @SerialName("kernel_detail") val kernelDetail: String = "",
+    @SerialName("kernel_enabled") val kernelEnabled: Boolean? = null,
 ) {
     val effectiveStrategy: String
         get() = strategy.takeIf { it in ScriptReviewStrategy.ALL }
             ?: if (enabled) ScriptReviewStrategy.SMART else ScriptReviewStrategy.OFF
 
+    /** An inactive broker is not proof that the kernel gate was disabled. */
+    val kernelState: ScriptReviewKernelState
+        get() = when (kernelEnabled) {
+            null -> ScriptReviewKernelState.UNKNOWN
+            false -> if (kernelActive) ScriptReviewKernelState.UNKNOWN else ScriptReviewKernelState.DISABLED
+            true -> if (kernelActive) ScriptReviewKernelState.ACTIVE else ScriptReviewKernelState.BROKER_OFFLINE
+        }
+
     /** Whitelist entries are appids, so one entry covers every user profile of the app. */
     fun whitelists(uid: Int): Boolean = allowlist.any { it % 100000 == uid % 100000 }
 }
+
+enum class ScriptReviewKernelState { UNKNOWN, DISABLED, ACTIVE, BROKER_OFFLINE }
 
 /** Off and observe never block; smart auto-allows complete safe/low reports; strict asks every time. */
 object ScriptReviewStrategy {

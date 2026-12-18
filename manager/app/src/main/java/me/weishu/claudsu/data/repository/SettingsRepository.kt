@@ -73,6 +73,10 @@ interface SettingsRepository {
     var superuserSortOption: Int
     var suLogFilters: Set<String>?
     var useSoftReboot: Boolean
+    /** Only the explicit compatibility action enables implementation auto-detection. */
+    var rootCompatibilityMode: Boolean
+        get() = false
+        set(value) { }
     val intentToken: String
 
     suspend fun getSuCompatStatus(): String

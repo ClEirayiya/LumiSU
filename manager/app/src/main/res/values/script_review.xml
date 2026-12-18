@@ -53,8 +53,13 @@
     <string name="script_review_direct">Direct confirmation</string>
     <string name="script_review_direct_description">Skip typing the target; still require an explicit allow tap and acknowledgement for high-impact or unresolved behavior. Never allow automatically.</string>
     <string name="script_review_kernel">Actual kernel gate</string>
-    <string name="script_review_kernel_active">Active</string>
-    <string name="script_review_kernel_inactive">Not active</string>
+    <string name="script_review_kernel_active">Enabled</string>
+    <string name="script_review_kernel_inactive">Disabled (confirmed)</string>
+    <string name="script_review_broker">Review broker</string>
+    <string name="script_review_broker_online">Online</string>
+    <string name="script_review_broker_offline">Offline — the kernel gate is still enabled</string>
+    <string name="script_review_broker_not_required">Not required while the kernel gate is disabled</string>
+    <string name="script_review_off_unconfirmed">Off is saved, but kernel shutdown has not been confirmed. Refresh or retry; the gate may still be enabled.</string>
     <string name="script_review_kernel_supported">Kernel gate supported</string>
     <string name="script_review_yes">Yes</string>
     <string name="script_review_no">No</string>

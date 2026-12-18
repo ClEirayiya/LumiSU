@@ -8,7 +8,7 @@ use libc::c_int;
 use log::error;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
-use std::{cmp::Ordering, env, io};
+use std::{env, io};
 use std::{
     ffi::{CStr, CString},
     process::Command,
@@ -19,6 +19,8 @@ use rustix::{
     process::getuid,
     thread::{Gid, Uid, set_thread_res_gid, set_thread_res_uid},
 };
+
+mod arguments;
 
 pub fn grant_root(global_mnt: bool) -> Result<()> {
     crate::csucalls::grant_root()?;
@@ -117,103 +119,13 @@ pub fn root_shell() -> Result<()> {
 
     let env_args: Vec<String> = env::args().collect();
     let program = env_args[0].clone();
-    let mut executable: Option<String> = None;
-    let mut exec_args: Option<Vec<String>> = None;
-    let first_option_c = env_args
-        .iter()
-        .position(|arg| arg == "-c")
-        .unwrap_or(usize::MAX);
-    let first_non_option = env_args
-        .windows(3)
-        .position(|arg| {
-            !arg[1].starts_with('-')
-                && !arg[2].starts_with('-')
-                && !(arg[0].starts_with("-g")
-                    || arg[0].starts_with("-G")
-                    || arg[0].starts_with("-s")
-                    || arg[0].starts_with("-Z")
-                    || arg[0] == "--group"
-                    || arg[0] == "--supp-group="
-                    || arg[0] == "--shell="
-                    || arg[0] == "--context=")
-        })
-        .map_or(usize::MAX, |idx| idx + 1);
-    let args = match first_non_option.cmp(&first_option_c) {
-        Ordering::Equal => env_args,
-        Ordering::Less => {
-            executable = Some(env_args[first_non_option + 1].clone());
-            exec_args = Some(env_args[first_non_option + 2..].to_vec());
-            env_args[..=first_non_option].to_vec()
-        }
-        Ordering::Greater => {
-            let rest = env_args[first_option_c + 1..].to_vec();
-            let mut new_args = env_args[..first_option_c].to_vec();
-            new_args.push("-c".to_string());
-            if !rest.is_empty() {
-                new_args.push(rest.join(" "));
-            }
-            new_args
-        }
-    };
-
-    let mut opts = Options::new();
-    opts.optopt(
-        "c",
-        "command",
-        "pass COMMAND to the invoked shell",
-        "COMMAND",
-    );
-    opts.optflag("h", "help", "display this help message and exit");
-    opts.optflag("l", "login", "pretend the shell to be a login shell");
-    opts.optflag(
-        "p",
-        "preserve-environment",
-        "preserve the entire environment",
-    );
-    opts.optopt(
-        "s",
-        "shell",
-        "use SHELL instead of the default /system/bin/sh",
-        "SHELL",
-    );
-    opts.optflag("v", "version", "display version number and exit");
-    opts.optflag("V", "", "display version code and exit");
-    opts.optflag(
-        "M",
-        "mount-master",
-        "force run in the global mount namespace",
-    );
-    opts.optopt("g", "group", "Specify the primary group", "GROUP");
-    opts.optmulti(
-        "G",
-        "supp-group",
-        "Specify a supplementary group. The first specified supplementary group is also used as a primary group if the option -g is not specified.",
-        "GROUP",
-    );
-    opts.optflag("W", "no-wrapper", "don't use csu fd wrapper");
-    opts.optflag(
-        "",
-        "csu-no-new-privs",
-        "Prevent this process (and its children) from privilege re-escalation via LumiSU",
-    );
-    opts.optopt("Z", "context", "Specify the SELinux context", "CONTEXT");
-
-    // Replace -cn with -z, -mm with -M for supporting getopt_long
-    let args = args
-        .into_iter()
-        .map(|e| {
-            if e == "-mm" {
-                "-M".to_string()
-            } else if e == "-cn" {
-                "-z".to_string()
-            } else {
-                e
-            }
-        })
-        .collect::<Vec<String>>();
-
-    let matches = match opts.parse(&args[1..]) {
-        Result::Ok(m) => m,
+    let opts = arguments::options();
+    let arguments::ParsedArgs {
+        matches,
+        executable,
+        exec_args,
+    } = match arguments::parse(&env_args, &opts) {
+        Result::Ok(parsed) => parsed,
         Err(f) => {
             println!("{f}");
             print_usage(&program, &opts);
@@ -240,7 +152,7 @@ pub fn root_shell() -> Result<()> {
         .opt_str("s")
         .unwrap_or_else(|| "/system/bin/sh".to_string());
     let mut is_login = matches.opt_present("l");
-    let preserve_env = matches.opt_present("p");
+    let preserve_env = matches.opt_present("p") || matches.opt_present("k");
     let mount_master = matches.opt_present("M");
     let use_fd_wrapper = !matches.opt_present("W");
     let csu_no_new_privs = matches.opt_present("csu-no-new-privs");
@@ -263,7 +175,7 @@ pub fn root_shell() -> Result<()> {
         gid = Some(groups[0]);
     }
 
-    // we've make sure that -c is the last option and it already contains the whole command, no need to construct it again
+    // The parser prepared a shell command string or an exact direct-exec argument vector.
     let args = exec_args.unwrap_or_else(|| {
         matches
             .opt_str("c")

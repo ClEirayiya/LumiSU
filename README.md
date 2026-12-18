@@ -35,6 +35,20 @@ Upstream snapshot: `tiann/KernelSU` at commit `64833c005eca6a8dc3d73ec2d37d84c37
 Renames and behavioural changes are listed in `CLAUDSU_CUSTOMIZATIONS.md`.
 Upstream license, attribution and endpoint references are preserved.
 
+## Scene and Off-state candidate
+
+The `1.0.43-test` worktree fixes confirmed manager-side failures: orphaned seccomp listeners breaking ordinary background I/O, script-Off synchronization and old-request cancellation, and several `su` argument compatibility cases. These are reproducible host findings, not a claim that Scene has passed on a connected Android device. No default device-ID erasure was found.
+
+This is a **source-only update**: the user requested stopping compilation and committing the repository. No matching 1.0.43 APK is published. A future build must recalculate the source fingerprint and rebuild its native components. See the [Scene investigation](<docs/SCENE_COMPATIBILITY.md>) and [local verification record](<E:/ClaudSU/build-1.0.43/VALIDATION.md>). The previous signed/stable artifacts remain untouched.
+
+## Previous local compatibility candidate (1.0.42)
+
+The `1.0.42-test` worktree adds a compatibility control under Settings. The default manager identity is LumiSU. Explicit compatibility saves the original configuration, disables the independent interception policies and zero-write budget, enables traditional `su`, and verifies kernel readback before reporting success. Restoration reapplies the saved configuration; failed recovery keeps the snapshot. Opening the panel makes no policy changes.
+
+Selecting script review `off` affects only script review. Partition runtime consent and module/power policy are independent, and already supervised processes can retain their filter. Invalid or unreadable state is shown as unknown instead of defaulting to off. The off/default `su` fallback now skips history-directory initialization while keeping configuration/ownership/link validation. See `docs/SCRIPT_REVIEW.md` for details and boundaries. This local candidate requires its matching rebuilt LKM for the new read-only state query; device acceptance and remote publication are tracked separately.
+
+Local candidate verification: **11172549 bytes**, SHA-256 `ee527e26ae50b6d330ee85c0ac8bf61c280897d134e33545a05446be351f1c28`, source fingerprint `96ea7bc5615ce4f0d93ba9603c72facd0c6e67ad794d5db52bd81d32c512f976`. [Local APK](<E:/ClaudSU/prebuilt/candidates/96ea7bc5615ce4f0d93ba9603c72facd0c6e67ad794d5db52bd81d32c512f976/ee527e26ae50b6d330ee85c0ac8bf61c280897d134e33545a05446be351f1c28/LumiSU_1.0.42-test_1000042-release.apk>) · [Validation report](<E:/ClaudSU/build-1.0.42/VALIDATION.md>). APK v2 signature, 16-KB alignment, 16 rebuilt LKM targets and 658 manager tests passed. Target-device acceptance is still pending; the stable 1.0.41 APK was not replaced.
+
 ## Building
 
 The generated `*.ko`, `libcsud.so` and `csuinit` files are not committed and

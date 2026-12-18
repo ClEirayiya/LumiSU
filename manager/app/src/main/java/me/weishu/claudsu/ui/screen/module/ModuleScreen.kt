@@ -66,9 +66,9 @@ fun ModulePager(
     var hasActivated by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(isCurrentPage) {
         if (isCurrentPage) {
+            viewModel.refreshEnvironmentState()
             if (!hasActivated) {
                 hasActivated = true
-                viewModel.refreshEnvironmentState()
                 viewModel.initializePreferences()
                 val state = viewModel.uiState.value
                 if (!state.hasLoaded && !state.isRefreshing) {

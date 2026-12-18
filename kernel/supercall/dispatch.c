@@ -867,6 +867,11 @@ static int do_kernel_policy(void __user *arg)
     return csu_security_guard_policy_user((u64)(uintptr_t)arg);
 }
 
+static int do_security_status(void __user *arg)
+{
+    return csu_security_guard_status_user((u64)(uintptr_t)arg);
+}
+
 static int do_spoof_probe(void __user *arg)
 {
     return csu_boot_state_spoof_probe_user((u64)(uintptr_t)arg);
@@ -1030,6 +1035,13 @@ static const struct csu_ioctl_cmd_map csu_ioctl_handlers[] = {
         .cmd = CSU_IOCTL_SECURITY_PUSH,
         .name = "SECURITY_PUSH",
         .handler = do_security_push,
+        .perm_check = only_root,
+        .allow_su_session = true
+    },
+    {
+        .cmd = CSU_IOCTL_SECURITY_STATUS,
+        .name = "SECURITY_STATUS",
+        .handler = do_security_status,
         .perm_check = only_root,
         .allow_su_session = true
     },

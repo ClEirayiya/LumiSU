@@ -88,6 +88,25 @@ class ScriptReviewModelsTest {
         assertEquals(ScriptReviewStrategy.OFF, ScriptReviewJson.config("{}").effectiveStrategy)
     }
 
+    @Test fun kernelEnabledIsNullableAndDoesNotCollapseIntoBrokerActivity() {
+        val absent = ScriptReviewJson.config("{}")
+        val unknown = ScriptReviewJson.config("""{"kernel_enabled":null,"kernel_active":true}""")
+        assertEquals(null, absent.kernelEnabled)
+        assertEquals(ScriptReviewKernelState.UNKNOWN, absent.kernelState)
+        assertEquals(null, unknown.kernelEnabled)
+        assertEquals(ScriptReviewKernelState.UNKNOWN, unknown.kernelState)
+        for ((enabled, active, expected) in listOf(
+            Triple(false, false, ScriptReviewKernelState.DISABLED),
+            Triple(false, true, ScriptReviewKernelState.UNKNOWN),
+            Triple(true, false, ScriptReviewKernelState.BROKER_OFFLINE),
+            Triple(true, true, ScriptReviewKernelState.ACTIVE),
+        )) {
+            val config = ScriptReviewJson.config("""{"kernel_enabled":$enabled,"kernel_active":$active}""")
+            assertEquals(enabled, config.kernelEnabled)
+            assertEquals(expected, config.kernelState)
+        }
+    }
+
     @Test fun strategyIsReadFromTheDaemonAndLegacyConfigsDeriveIt() {
         val observe = ScriptReviewJson.config("""{"enabled":true,"strategy":"observe"}""")
         assertTrue(observe.enabled)

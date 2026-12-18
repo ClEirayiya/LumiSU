@@ -40,6 +40,65 @@ const CONFIG: &str = "/data/adb/csu/guard.conf";
 const RECENT: &str = "/data/adb/csu/consent/recent";
 const BULK_WINDOW: u64 = 60;
 
+const RUNTIME_LOCK: &str = "/data/adb/csu/consent/runtime.lock";
+
+/// Serializes policy publication, runtime terminal decisions and card answers.
+/// No caller keeps this guard across a launcher or a human wait.
+struct RuntimePolicyLock {
+    _file: fs::File,
+}
+impl RuntimePolicyLock {
+    fn acquire() -> Result<Self> {
+        use std::os::fd::AsRawFd;
+        use std::os::unix::fs::OpenOptionsExt;
+        fs::create_dir_all(DIR)?;
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(RUNTIME_LOCK)?;
+        let started = Instant::now();
+        loop {
+            if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+                return Ok(Self { _file: file });
+            }
+            let error = std::io::Error::last_os_error();
+            if !matches!(error.raw_os_error(), Some(libc::EINTR | libc::EWOULDBLOCK)) {
+                return Err(error.into());
+            }
+            if started.elapsed() >= Duration::from_secs(2) {
+                bail!("runtime policy lock timed out");
+            }
+            sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+fn runtime_epoch() -> Result<u64> {
+    let text = match fs::read_to_string(CONFIG) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error.into()),
+    };
+    let mut found = None;
+    for value in text
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("runtime_epoch="))
+    {
+        anyhow::ensure!(found.is_none(), "duplicate runtime policy epoch");
+        found = Some(
+            value
+                .trim()
+                .parse()
+                .context("invalid runtime policy epoch")?,
+        );
+    }
+    Ok(found.unwrap_or(0))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     /// Nothing is intercepted. Only reachable by turning it off on purpose.
@@ -206,7 +265,16 @@ pub fn apply_setting(text: &str) -> Result<()> {
 /// is what keeps a hand-edited file and a page-edited one the same shape.
 pub fn save_settings(settings: &Settings) -> Result<()> {
     fs::create_dir_all(DIR).with_context(|| format!("create {DIR}"))?;
-    let mut text = format!("mode={}\n", settings.mode.label());
+    let policy_guard = RuntimePolicyLock::acquire()?;
+    let epoch = runtime_epoch()?;
+    let epoch = if settings.mode == Mode::Off {
+        epoch
+            .checked_add(1)
+            .context("runtime policy epoch exhausted")?
+    } else {
+        epoch
+    };
+    let mut text = format!("mode={}\nruntime_epoch={epoch}\n", settings.mode.label());
     text.push_str(&format!("timeout={}\n", settings.timeout_secs));
     text.push_str(&format!(
         "timeout_kills={}\n",
@@ -221,8 +289,21 @@ pub fn save_settings(settings: &Settings) -> Result<()> {
             settings.ignored_spoof.join(",")
         ));
     }
-    fs::write(CONFIG, text).with_context(|| format!("write {CONFIG}"))?;
-    let _ = fs::set_permissions(CONFIG, std::os::unix::fs::PermissionsExt::from_mode(0o600));
+    let staged = format!("{CONFIG}.{}.staged", std::process::id());
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(&staged)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+    }
+    fs::rename(&staged, CONFIG).with_context(|| format!("publish {CONFIG}"))?;
+    drop(policy_guard);
     crate::security_guard::sync_kernel().with_context(|| "push the guard policy to the kernel")
 }
 
@@ -407,19 +488,111 @@ fn kill_and_exit(verdict: &Verdict, reason: &str, targets: &[String]) -> ! {
     std::process::exit(9);
 }
 
-/// Stop here unless this write was already approved.
-///
-/// Returns `Ok(())` only for an explicit yes. Every failure path — no directory, no
-/// answer, unreadable answer, a timeout — denies with a message that says nothing was
-/// written, because a script that continues after a silent refusal is worse than one
-/// that stops.
+/// Kernel-notification subject, not the long-lived supervisor's PID. Start times
+/// and thread-group membership are rechecked before using it or signalling it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RuntimeSubject {
+    pub tid: i32,
+    pub tgid: i32,
+    pub uid: u32,
+    pub start_time: u64,
+    thread_start_time: u64,
+}
+
+impl RuntimeSubject {
+    pub fn capture(tid: i32) -> Result<Self> {
+        if tid <= 2 {
+            bail!("invalid runtime notification pid {tid}");
+        }
+        let status = fs::read_to_string(format!("/proc/{tid}/status"))?;
+        let field = |name: &str| -> Result<u32> {
+            status
+                .lines()
+                .find_map(|line| line.strip_prefix(name))
+                .and_then(|rest| rest.split_whitespace().next())
+                .ok_or_else(|| anyhow!("missing {name} for runtime pid {tid}"))?
+                .parse()
+                .map_err(Into::into)
+        };
+        let group_id = i32::try_from(field("Tgid:")?)?;
+        if group_id <= 2 {
+            bail!("invalid runtime thread group {group_id}");
+        }
+        Ok(Self {
+            tid,
+            tgid: group_id,
+            uid: field("Uid:")?,
+            start_time: process_start_time(group_id)?,
+            thread_start_time: process_start_time(tid)?,
+        })
+    }
+
+    pub fn is_current(&self) -> bool {
+        Self::capture(self.tid).is_ok_and(|current| current == *self)
+    }
+}
+
+fn process_start_time(pid: i32) -> Result<u64> {
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat"))?;
+    stat.rsplit_once(')')
+        .and_then(|(_, rest)| rest.split_whitespace().nth(19))
+        .ok_or_else(|| anyhow!("missing process start time for {pid}"))?
+        .parse()
+        .map_err(Into::into)
+}
+
+/// Static callers retain the original parent-tree semantics. A runtime caller
+/// must instead prove that the kernel notification and its subject still exist.
+pub fn require_runtime(
+    verdict: &Verdict,
+    subject: &RuntimeSubject,
+    notification_id: u64,
+    notification_alive: &dyn Fn() -> Result<bool>,
+) -> Result<()> {
+    require_subject(verdict, Some(subject), notification_id, notification_alive)
+}
+
+fn stop_subject(
+    verdict: &Verdict,
+    reason: &str,
+    targets: &[String],
+    subject: Option<&RuntimeSubject>,
+) -> Result<()> {
+    let Some(subject) = subject else {
+        kill_and_exit(verdict, reason, targets)
+    };
+    let notes = crate::security::terminate_runtime(verdict, subject, targets)?;
+    crate::security::recheck(verdict);
+    bail!("refused: {reason}. {}\n{}", notes.join("; "), card(verdict))
+}
+
+/// Stop unless the policy permits the access or the owner explicitly approves it.
+/// Static callers retain their original process and ancestor semantics.
 pub fn require(verdict: &Verdict) -> Result<()> {
+    require_subject(verdict, None, 0, &|| Ok(true))
+}
+
+fn require_subject(
+    verdict: &Verdict,
+    subject: Option<&RuntimeSubject>,
+    notification_id: u64,
+    notification_alive: &dyn Fn() -> Result<bool>,
+) -> Result<()> {
+    let check_subject = || -> Result<()> {
+        if subject.is_some_and(|subject| !subject.is_current()) || !notification_alive()? {
+            bail!("runtime request expired or its process identity changed");
+        }
+        Ok(())
+    };
+    check_subject()?;
+    let mut initial_guard = subject.map(|_| RuntimePolicyLock::acquire()).transpose()?;
+    let request_epoch = subject.map(|_| runtime_epoch()).transpose()?;
     // Manager process protection: anything the manager itself runs (its root
     // shell, the commands it starts and their scripts) is exempt from the
     // runtime guard in every mode, so strict partition protection cannot block
     // the manager UI, the security center, or its own partition, module and
     // restart actions. Third-party apps stay guarded.
-    if crate::security::ancestor_is_manager() {
+    if subject.is_none() && crate::security::ancestor_is_manager() {
         log::info!("manager process protection: letting the guarded access through");
         return Ok(());
     }
@@ -431,7 +604,7 @@ pub fn require(verdict: &Verdict) -> Result<()> {
         if !crate::partitions::is_mismatch() {
             return Ok(());
         }
-        if crate::security::ancestor_is_manager() {
+        if subject.is_none() && crate::security::ancestor_is_manager() {
             log::info!("restart allowed: the manager asked for it");
             return Ok(());
         }
@@ -461,12 +634,21 @@ pub fn require(verdict: &Verdict) -> Result<()> {
                 card(verdict)
             );
         }
-        Mode::Terminate => kill_and_exit(
-            verdict,
-            "this access was stopped and the processes behind it were terminated",
-            &[],
-        ),
+        Mode::Terminate => {
+            return stop_subject(
+                verdict,
+                "this access was stopped and the processes behind it were terminated",
+                &[],
+                subject,
+            );
+        }
         Mode::Ask => {}
+    }
+
+    // Static callers share RECENT/SESSION with runtime workers. Protect these
+    // short read-modify-write sections without changing static subject semantics.
+    if initial_guard.is_none() {
+        initial_guard = Some(RuntimePolicyLock::acquire()?);
     }
 
     // More than one different target inside a minute is a script walking the disk, not a
@@ -478,10 +660,11 @@ pub fn require(verdict: &Verdict) -> Result<()> {
             log::warn!(
                 "{targets} different targets within {BULK_WINDOW}s: treating this as a batch"
             );
-            kill_and_exit(
+            return stop_subject(
                 verdict,
                 "this is a batch write across several partitions",
                 &names,
+                subject,
             );
         }
     }
@@ -494,7 +677,15 @@ pub fn require(verdict: &Verdict) -> Result<()> {
         return Ok(());
     }
 
-    let id = format!("{}", std::process::id());
+    let id = subject.map_or_else(
+        || std::process::id().to_string(),
+        |subject| {
+            format!(
+                "{:010}{:020}{:020}",
+                subject.tgid, subject.start_time, notification_id
+            )
+        },
+    );
     let request = request_path(&id);
     let answer = answer_path(&id);
 
@@ -503,7 +694,7 @@ pub fn require(verdict: &Verdict) -> Result<()> {
     // approve a write nobody was asked about.
     let _ = fs::remove_file(&answer);
 
-    if let Err(e) = write_request(&request, verdict) {
+    if let Err(e) = write_request(&request, verdict, subject, request_epoch) {
         let action = if verdict.is_read() { "reads" } else { "writes" };
         let nothing = if verdict.is_read() { "read" } else { "written" };
         anyhow::bail!(
@@ -517,7 +708,23 @@ pub fn require(verdict: &Verdict) -> Result<()> {
     // The watcher inside the app only sees this while the app is alive. Asking the
     // activity to start covers the phone that has not opened the manager since boot:
     // Android cold-starts the process, and the card reads the request file itself.
-    launch_prompt(&id);
+    drop(initial_guard);
+    let settings = settings();
+    let deadline = Duration::from_secs(settings.timeout_secs);
+    let started = Instant::now();
+    launch_prompt(&id, &|| {
+        if check_subject().is_err() {
+            return false;
+        }
+        if let Some(epoch) = request_epoch {
+            let Ok(_guard) = RuntimePolicyLock::acquire() else {
+                return false;
+            };
+            runtime_epoch().is_ok_and(|current| current == epoch) && mode() == Mode::Ask
+        } else {
+            true
+        }
+    });
 
     log::warn!(
         "waiting for approval to {} {} ({})",
@@ -526,15 +733,54 @@ pub fn require(verdict: &Verdict) -> Result<()> {
         verdict.tier.label()
     );
 
-    let settings = settings();
-    let deadline = Duration::from_secs(settings.timeout_secs);
-    let started = Instant::now();
     // Watching the caller while the card is on screen is the difference between "we asked"
     // and "we knew": a program that keeps writing while it waits is not waiting for an
     // answer, it is buying time.
-    let mut watch = Watch::new();
+    let mut watch = Watch::new(subject.map_or_else(std::process::id, |s| s.tgid as u32));
     let mut answer_value = Answer::Deny;
     while started.elapsed() < deadline {
+        let poll_guard = request_epoch
+            .map(|_| RuntimePolicyLock::acquire())
+            .transpose()?;
+        if let Err(error) = check_subject() {
+            let _ = fs::remove_file(&request);
+            let _ = fs::remove_file(&answer);
+            return Err(error);
+        }
+        // Existing filtered descendants keep their filter after Off. Release an
+        // in-flight request as well as new requests, without changing other gates.
+        if let Some(epoch) = request_epoch {
+            if runtime_epoch()? != epoch {
+                let _ = fs::remove_file(&request);
+                let _ = fs::remove_file(&answer);
+                return Ok(()); // Off cancelled this request, even if Ask is back.
+            }
+            match mode() {
+                Mode::Off => {
+                    let _ = fs::remove_file(&request);
+                    let _ = fs::remove_file(&answer);
+                    return Ok(());
+                }
+                current @ (Mode::Block | Mode::Terminate) => {
+                    let _ = fs::remove_file(&request);
+                    let _ = fs::remove_file(&answer);
+                    if current == Mode::Terminate {
+                        return stop_subject(
+                            verdict,
+                            "runtime policy changed to kill",
+                            &[],
+                            subject,
+                        );
+                    }
+                    bail!("runtime policy changed to block");
+                }
+                Mode::Ask => {}
+            }
+        }
+        if !request.is_file() {
+            let _ = fs::remove_file(&answer);
+            bail!("approval request was cancelled");
+        }
         if let Ok(text) = fs::read_to_string(&answer) {
             answer_value = Answer::parse(text.lines().next().unwrap_or_default());
             break;
@@ -543,10 +789,11 @@ pub fn require(verdict: &Verdict) -> Result<()> {
             let _ = fs::remove_file(&request);
             crate::security::recheck(verdict);
             if settings.timeout_kills || watch.is_rude() {
-                kill_and_exit(
+                return stop_subject(
                     verdict,
                     &format!("the waiting process kept writing: {what}"),
                     &[],
+                    subject,
                 );
             }
             anyhow::bail!(
@@ -556,11 +803,46 @@ pub fn require(verdict: &Verdict) -> Result<()> {
                 card(verdict)
             );
         }
+        drop(poll_guard);
         sleep(POLL);
     }
 
+    let _final_guard = RuntimePolicyLock::acquire()?;
     let _ = fs::remove_file(&answer);
 
+    if let Err(error) = check_subject() {
+        let _ = fs::remove_file(&request);
+        return Err(error);
+    }
+    // A policy update can race with reading an answer or the last timeout tick.
+    // Recheck before publishing an approval; never turn a new Block/Kill into yes.
+    if let Some(epoch) = request_epoch {
+        if runtime_epoch()? != epoch {
+            let _ = fs::remove_file(&request);
+            return Ok(());
+        }
+        match mode() {
+            Mode::Off => {
+                let _ = fs::remove_file(&request);
+                return Ok(());
+            }
+            Mode::Block => {
+                let _ = fs::remove_file(&request);
+                bail!("runtime policy changed to block");
+            }
+            Mode::Terminate => {
+                let _ = fs::remove_file(&request);
+                return stop_subject(verdict, "runtime policy changed to kill", &[], subject);
+            }
+            Mode::Ask => {}
+        }
+    }
+    // Reset may run after we read an answer but before this terminal lock.
+    // Off epochs were handled above; reset is cancellation, never approval.
+    anyhow::ensure!(
+        request.is_file(),
+        "approval request was cancelled before commit"
+    );
     match answer_value {
         Answer::Allow => {
             let _ = fs::remove_file(&request);
@@ -575,13 +857,14 @@ pub fn require(verdict: &Verdict) -> Result<()> {
             let _ = fs::remove_file(&request);
             crate::security::recheck(verdict);
             if started.elapsed() >= deadline && settings.timeout_kills {
-                kill_and_exit(
+                return stop_subject(
                     verdict,
                     &format!(
                         "no answer within {} s and this gate kills on timeout",
                         settings.timeout_secs
                     ),
                     &[],
+                    subject,
                 );
             }
             anyhow::bail!(
@@ -607,6 +890,7 @@ pub fn require(verdict: &Verdict) -> Result<()> {
 /// * it changed its own command line (a process that re-execed into something else, which is
 ///   how a refused `dd` comes back as a different program that still writes).
 struct Watch {
+    pid: u32,
     spent_start: u64,
     cmdline: String,
     grown: u64,
@@ -617,24 +901,25 @@ impl Watch {
     /// sitting in a read loop accumulates.
     const BUDGET: u64 = 8 * 1024 * 1024;
 
-    fn new() -> Self {
+    fn new(pid: u32) -> Self {
         Watch {
-            spent_start: written_bytes(),
-            cmdline: cmdline_of(std::process::id()),
+            pid,
+            spent_start: written_bytes(pid),
+            cmdline: cmdline_of(pid),
             grown: 0,
         }
     }
 
     /// Some text when the caller did something the card did not authorize.
     fn suspicious(&mut self) -> Option<String> {
-        let now = written_bytes();
+        let now = written_bytes(self.pid);
         if now > self.spent_start {
             self.grown = now - self.spent_start;
         }
         if self.grown > Self::BUDGET {
             return Some(format!("{} more bytes were written", self.grown));
         }
-        let cmdline = cmdline_of(std::process::id());
+        let cmdline = cmdline_of(self.pid);
         if !self.cmdline.is_empty() && cmdline != self.cmdline {
             return Some(format!("the process changed to {cmdline}"));
         }
@@ -649,8 +934,8 @@ impl Watch {
 
 /// Bytes this process has handed to the kernel for writing, from /proc/self/io.
 /// Reading our own is always allowed; a gate that cannot read it simply stops watching.
-fn written_bytes() -> u64 {
-    fs::read_to_string("/proc/self/io")
+fn written_bytes(pid: u32) -> u64 {
+    fs::read_to_string(format!("/proc/{pid}/io"))
         .ok()
         .and_then(|text| {
             text.lines().find_map(|line| {
@@ -687,18 +972,19 @@ fn cmdline_of(pid: u32) -> String {
 /// refuses prints its reason and can still exit 0, so the status alone is not enough;
 /// the reason is kept in the log because a card that never opened must not read like
 /// an owner who stayed silent.
-fn launch_activity(program: &str, args: &[String], id: &str) -> bool {
-    let output = match std::process::Command::new(program)
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .output()
-    {
-        Ok(output) => output,
-        Err(error) => {
-            log::warn!("could not start {program} for request {id}: {error}");
-            return false;
-        }
-    };
+fn launch_activity(program: &str, args: &[String], id: &str, waiting: &dyn Fn() -> bool) -> bool {
+    let mut command = std::process::Command::new(program);
+    command.args(args);
+    let output =
+        match crate::script_review::launcher::output(&mut command, Duration::from_secs(2), || {
+            !waiting()
+        }) {
+            Ok(output) => output,
+            Err(error) => {
+                log::warn!("could not start {program} for request {id}: {error}");
+                return false;
+            }
+        };
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     let detail = format!("{} {}", stdout.trim(), stderr.trim());
@@ -719,7 +1005,7 @@ fn launch_activity(program: &str, args: &[String], id: &str) -> bool {
     }
 }
 
-fn launch_prompt(id: &str) {
+fn launch_prompt(id: &str, waiting: &dyn Fn() -> bool) {
     let component = format!(
         "{}/.ui.consent.ConsentActivity",
         crate::defs::DEFAULT_PACKAGE_NAME
@@ -752,7 +1038,10 @@ fn launch_prompt(id: &str) {
         "0x10200000".to_string(),
     ];
     for (program, args) in [("/system/bin/cmd", cmd_args), ("/system/bin/am", am_args)] {
-        if launch_activity(program, &args, id) {
+        if !waiting() {
+            return;
+        }
+        if launch_activity(program, &args, id, waiting) {
             return;
         }
     }
@@ -819,9 +1108,23 @@ pub fn answer(id: &str, word: &str) -> Result<()> {
         "deny" | "no" => "deny",
         other => anyhow::bail!("say allow, session or deny, not {other:?}"),
     };
+    let _guard = RuntimePolicyLock::acquire()?;
+    let request = fs::read_to_string(request_path(id)).context("request is no longer pending")?;
+    if let Some(epoch) = request
+        .lines()
+        .find_map(|line| line.strip_prefix("runtime_epoch="))
+    {
+        anyhow::ensure!(
+            epoch.parse::<u64>()? == runtime_epoch()? && mode() == Mode::Ask,
+            "runtime request was cancelled or its policy changed"
+        );
+    }
     let path = answer_path(id);
     fs::create_dir_all(DIR).with_context(|| format!("create {DIR}"))?;
-    fs::write(&path, format!("{decision}\n")).with_context(|| format!("write {path:?}"))?;
+    let staged = path.with_extension("ans.staged");
+    fs::write(&staged, format!("{decision}\n"))
+        .with_context(|| format!("write {}", staged.display()))?;
+    fs::rename(&staged, &path).with_context(|| format!("publish {}", path.display()))?;
     let _ = fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o600));
     println!("{decision}: {id}");
     Ok(())
@@ -851,6 +1154,7 @@ pub fn status() -> String {
 
 /// Drop every session approval and every pending request.
 pub fn reset() -> Result<usize> {
+    let _guard = RuntimePolicyLock::acquire()?;
     let mut removed = 0;
     for (id, _) in pending()? {
         if fs::remove_file(request_path(&id)).is_ok() {
@@ -881,7 +1185,14 @@ fn answer_path(id: &str) -> PathBuf {
     Path::new(DIR).join(format!("{id}.ans"))
 }
 
-fn write_request(path: &Path, verdict: &Verdict) -> Result<()> {
+fn write_request(
+    path: &Path,
+    verdict: &Verdict,
+    subject: Option<&RuntimeSubject>,
+    epoch: Option<u64>,
+) -> Result<()> {
+    use std::fmt::Write as _;
+
     fs::create_dir_all(DIR).with_context(|| format!("create {DIR}"))?;
     let _ = fs::set_permissions(DIR, std::os::unix::fs::PermissionsExt::from_mode(0o700));
 
@@ -915,7 +1226,18 @@ fn write_request(path: &Path, verdict: &Verdict) -> Result<()> {
     ));
     body.push_str(&format!("reason={}\n", one_line(&verdict.reason)));
     body.push_str(&format!("scope={}\n", verdict.scope_key()));
-    body.push_str(&format!("uid={}\n", unsafe { libc::getuid() }));
+    let uid = subject.map_or_else(|| unsafe { libc::getuid() }, |s| s.uid);
+    let _ = writeln!(body, "uid={uid}");
+    if let Some(epoch) = epoch {
+        let _ = writeln!(body, "runtime_epoch={epoch}");
+    }
+    if let Some(subject) = subject {
+        let _ = writeln!(
+            body,
+            "pid={}\ntid={}\nstart_time={}",
+            subject.tgid, subject.tid, subject.start_time
+        );
+    }
     body.push_str(&format!("timeout={}\n", settings().timeout_secs));
 
     let staged = path.with_extension("req.staged");

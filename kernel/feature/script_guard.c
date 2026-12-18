@@ -50,6 +50,7 @@
 #define SCRIPT_WAITING 0
 #define SCRIPT_APPROVED 1
 #define SCRIPT_REFUSED 2
+#define SCRIPT_BYPASSED 3
 #define SCRIPT_COVERAGE (CSU_SCRIPT_C_NATIVE_ONLY | CSU_SCRIPT_C_ARGV_RECHECK_ONLY | \
                          CSU_SCRIPT_C_FILE_TOCTOU | CSU_SCRIPT_C_STREAM_UNOBSERVED | \
                          CSU_SCRIPT_C_INTERPRETER_HEURISTIC)
@@ -302,13 +303,19 @@ static bool script_is_broker_locked(void)
     return script_broker && task_tgid(current) == script_broker && script_broker_live_locked();
 }
 
-static void script_cancel_locked(void)
+static void script_cancel_locked(bool disabled)
 {
     struct script_pending *pending;
 
     list_for_each_entry(pending, &script_requests, node) {
-        /* Disabling or losing the broker cannot approve even an answered call. */
-        WRITE_ONCE(pending->state, SCRIPT_REFUSED);
+        /* Off is terminal for still-waiting calls. A subsequent enable must not
+         * turn that release into a denial; an explicit prior denial stays denied. */
+        if (disabled) {
+            if (pending->state == SCRIPT_WAITING)
+                WRITE_ONCE(pending->state, SCRIPT_BYPASSED);
+        } else if (pending->state != SCRIPT_BYPASSED) {
+            WRITE_ONCE(pending->state, SCRIPT_REFUSED);
+        }
         wake_up_all(&pending->wait);
     }
 }
@@ -390,7 +397,7 @@ static void script_task_exit(void *unused, struct task_struct *task)
         /* A dead broker must not leave a permanent fail-closed exec gate behind. */
         WRITE_ONCE(script_enabled, false);
         script_broker_dead = true;
-        script_cancel_locked();
+        script_cancel_locked(true);
     }
     spin_unlock_irqrestore(&script_lock, irq);
 }
@@ -753,6 +760,23 @@ static int script_recheck(const struct pt_regs *regs, bool execveat,
     return ret;
 }
 
+/* Called under script_lock after the waiter wakes. Disabling the gate releases
+ * queued calls too; cancelling a queue must not masquerade as a user refusal. */
+static int script_wait_result_locked(long waited, int state)
+{
+    if (waited < 0)
+        return -EINTR;
+    if (!waited)
+        return -ETIMEDOUT;
+    if (script_stopping)
+        return -EACCES;
+    if (state == SCRIPT_BYPASSED)
+        return 0;
+    if (state != SCRIPT_APPROVED)
+        return -EACCES;
+    return !script_enabled || script_broker_live_locked() ? 0 : -EACCES;
+}
+
 int csu_script_guard_exec(const struct pt_regs *regs, bool execveat)
 {
     struct script_pending *pending;
@@ -838,15 +862,10 @@ int csu_script_guard_exec(const struct pt_regs *regs, bool execveat)
     waited = wait_event_killable_timeout(pending->wait,
                                         READ_ONCE(pending->state) != SCRIPT_WAITING, timeout);
     spin_lock_irqsave(&script_lock, irq);
-    ret = waited > 0 && pending->state == SCRIPT_APPROVED && script_enabled &&
-          script_broker_live_locked() ? 0 : -EACCES;
+    ret = script_wait_result_locked(waited, pending->state);
     list_del(&pending->node);
     script_count--;
     spin_unlock_irqrestore(&script_lock, irq);
-    if (waited < 0)
-        ret = -EINTR;
-    else if (!waited)
-        ret = -ETIMEDOUT;
     if (!ret)
         ret = script_recheck(regs, execveat, &pending->request, &image);
     goto out;
@@ -880,7 +899,7 @@ static long script_config(void __user *arg)
             goto out;
         }
         if (!script_is_broker_locked()) {
-            script_cancel_locked();
+            script_cancel_locked(false);
             old = script_broker;
             script_broker = get_pid(task_tgid(current));
         }
@@ -891,7 +910,7 @@ static long script_config(void __user *arg)
         WRITE_ONCE(script_enabled, true);
     } else {
         WRITE_ONCE(script_enabled, false);
-        script_cancel_locked();
+        script_cancel_locked(true);
         old = script_broker;
         script_broker = NULL;
         script_broker_dead = false;
@@ -1073,7 +1092,7 @@ void csu_script_guard_exit(void)
     spin_unlock_irqrestore(&script_origin_lock, irq);
     spin_lock_irqsave(&script_lock, irq);
     WRITE_ONCE(script_enabled, false);
-    script_cancel_locked();
+    script_cancel_locked(false);
     old = script_broker;
     script_broker = NULL;
     spin_unlock_irqrestore(&script_lock, irq);

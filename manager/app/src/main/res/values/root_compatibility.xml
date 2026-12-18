@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="root_compatibility_title">LumiSU compatibility mode</string>
+    <string name="root_compatibility_description">Default manager identity: LumiSU. Enable compatibility to detect the actual root implementation, turn off script and partition interception, put module/power rules in observation mode, disable the zero-write budget and enable traditional su. Original configuration is saved before any change. Restore reapplies that configuration; it does not recreate a stale kernel state. Explicit deny rules are preserved.</string>
+    <string name="root_compatibility_working">Applying and checking actual settings…</string>
+    <string name="root_compatibility_unknown">Actual state is unknown. Refresh before making changes.</string>
+    <string name="root_compatibility_active">Compatibility mode is active and verified.</string>
+    <string name="root_compatibility_changed">Compatibility was requested, but actual settings have changed. Reapply or restore.</string>
+    <string name="root_compatibility_default">Default: LumiSU identity. Interception settings are shown separately below.</string>
+    <string name="root_compatibility_values">Script: %1$s · Partition: %2$s · Rules: %3$s · su: %4$s</string>
+    <string name="root_compatibility_enable">Enable compatibility mode</string>
+    <string name="root_compatibility_restore">Restore saved configuration</string>
+    <string name="root_compatibility_refresh">Refresh actual state</string>
+    <string name="root_compatibility_scope">This does not grant root to unauthorized apps or change SELinux, app profiles or Android restrictions. Close and reopen existing root apps after switching; an old guarded process can retain its filter. A failed or incomplete change is not reported as enabled.</string>
+    <string name="root_compatibility_short">Disable interception, restore traditional su, and keep a rollback snapshot.</string>
+</resources>

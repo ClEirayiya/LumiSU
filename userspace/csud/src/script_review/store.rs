@@ -2,6 +2,7 @@
 use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -45,12 +46,24 @@ pub fn valid_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+// Only ENOENT means unconfigured. Never follow a dangling link or hide a lookup error.
+fn metadata_if_present(path: &Path) -> std::io::Result<Option<fs::Metadata>> {
+    match fs::symlink_metadata(path) {
+        Ok(m) => Ok(Some(m)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 fn secure_dir(path: &Path) -> Result<()> {
     if !path.exists() {
         fs::create_dir(path)?;
         fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
     }
-    let m = fs::symlink_metadata(path)?;
+    check_private_dir(&fs::symlink_metadata(path)?)
+}
+
+fn check_private_dir(m: &fs::Metadata) -> Result<()> {
     ensure!(
         m.is_dir() && !m.file_type().is_symlink(),
         "not a private directory"
@@ -180,6 +193,40 @@ pub struct Store {
 }
 
 impl Store {
+    /// Configuration must remain usable even when an unrelated history directory is broken.
+    pub(super) fn open_settings(root: &Path) -> Result<Self> {
+        secure_dir(root)?;
+        Ok(Self {
+            root: root.to_path_buf(),
+        })
+    }
+
+    /// Serialize saved settings and live kernel updates with the broker's reconfiguration.
+    pub(super) fn lock_settings(&self) -> Result<File> {
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            .open(self.root.join("settings.lock"))?;
+        let meta = file.metadata()?;
+        ensure!(
+            meta.is_file()
+                && meta.nlink() == 1
+                && meta.uid() == unsafe { libc::geteuid() }
+                && meta.mode().trailing_zeros() >= 6,
+            "unsafe settings lock"
+        );
+        ensure!(
+            unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) } == 0,
+            "could not lock script review settings: {}",
+            std::io::Error::last_os_error()
+        );
+        Ok(file)
+    }
+
     pub fn open(root: &Path) -> Result<Self> {
         // The caller creates /data/adb/csu; do not recursively traverse attacker symlinks.
         secure_dir(root)?;
@@ -191,6 +238,18 @@ impl Store {
         Ok(Self {
             root: root.to_path_buf(),
         })
+    }
+    /// The su fallback needs record directories only after a validated opt-in.
+    pub(super) fn open_for_su(root: &Path) -> Result<Option<(Self, Value)>> {
+        let Some(m) = metadata_if_present(root)? else {
+            return Ok(None);
+        };
+        check_private_dir(&m)?;
+        let settings = Self::read_settings(root)?;
+        if settings["enabled"] == false {
+            return Ok(None);
+        }
+        Ok(Some((Self::open(root)?, settings)))
     }
     fn path(&self, dir: &str, id: &str) -> Result<PathBuf> {
         ensure!(valid_id(id), "invalid request identifier");
@@ -211,8 +270,11 @@ impl Store {
         Ok(values)
     }
     pub fn settings(&self) -> Result<Value> {
-        let p = self.root.join("config.json");
-        if !p.exists() {
+        Self::read_settings(&self.root)
+    }
+    fn read_settings(root: &Path) -> Result<Value> {
+        let p = root.join("config.json");
+        if metadata_if_present(&p)?.is_none() {
             return Ok(json!({
                 "schema": SETTINGS_SCHEMA,
                 "strategy": "off",
@@ -221,6 +283,7 @@ impl Store {
                 "timeout_secs": DEFAULT_TIMEOUT,
                 "allowlist": [],
                 "allow_system": true,
+                "disabled_epoch": 0,
             }));
         }
         let mut v = read_json(&p)?;
@@ -275,14 +338,31 @@ impl Store {
             ensure!(b.is_boolean(), "invalid script review settings");
         }
         v["allow_system"] = v.get("allow_system").cloned().unwrap_or(json!(true));
+        if let Some(epoch) = v.get("disabled_epoch") {
+            ensure!(epoch.as_u64().is_some(), "invalid script review settings");
+        }
+        v["disabled_epoch"] = v.get("disabled_epoch").cloned().unwrap_or_else(|| json!(0));
         Ok(v)
     }
     pub fn config(&self) -> Result<Value> {
         let mut v = self.settings()?;
-        v["source_policies"] = Value::Array(self.records("policies")?);
+        // A configuration-only install has no record directories yet. Only absence
+        // is empty; permissions, malformed records and wrong path types still fail.
+        v["source_policies"] = if let Some(meta) = metadata_if_present(&self.root.join("policies"))?
+        {
+            check_private_dir(&meta)?;
+            Value::Array(self.records("policies")?)
+        } else {
+            json!([])
+        };
         Ok(v)
     }
     pub fn update(&self, fields: &[String]) -> Result<()> {
+        let _lock = self.lock_settings()?;
+        self.update_locked(fields)
+    }
+    /// The caller holds settings.lock until its matching live update is verified.
+    pub(super) fn update_locked(&self, fields: &[String]) -> Result<()> {
         let mut v = self.settings()?;
         let mut strategy = v["strategy"].as_str().unwrap_or("off").to_owned();
         for field in fields {
@@ -363,6 +443,16 @@ impl Store {
                 _ => bail!("unknown script review setting"),
             }
         }
+        if v["enabled"] == true && strategy == "off" {
+            // A waiting fallback must observe Off even if On follows within one poll.
+            v["disabled_epoch"] = json!(
+                v["disabled_epoch"]
+                    .as_u64()
+                    .unwrap_or(0)
+                    .checked_add(1)
+                    .context("script review disable epoch exhausted")?
+            );
+        }
         v["strategy"] = json!(strategy);
         v["enabled"] = json!(strategy != "off");
         v["schema"] = json!(SETTINGS_SCHEMA);
@@ -408,11 +498,19 @@ impl Store {
         seconds: u64,
         ack: bool,
     ) -> Result<()> {
+        let _lock = self.lock_settings()?;
         ensure!(
             matches!(choice, "allow" | "deny" | "temporary"),
             "unknown decision"
         );
         let v = self.request(id)?;
+        let settings = self.settings()?;
+        ensure!(
+            settings["enabled"] == true
+                && settings["disabled_epoch"].as_u64().unwrap_or(0)
+                    == v["disabled_epoch"].as_u64().unwrap_or(0),
+            "request was released when script review was disabled"
+        );
         ensure!(
             v["digest"].as_str() == Some(digest),
             "request digest changed"
@@ -577,6 +675,52 @@ mod tests {
         assert!(!valid_id("1"));
     }
     #[test]
+    fn configuration_is_independent_of_broken_history_and_missing_record_dirs() {
+        let d = tempfile::tempdir().unwrap();
+        fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let db = Store::open_settings(d.path()).unwrap();
+        fs::write(d.path().join("history"), b"not a directory").unwrap();
+        db.update(&["strategy=off".into()]).unwrap();
+        let config = db.config().unwrap();
+        assert_eq!(config["strategy"], "off");
+        assert_eq!(config["source_policies"], json!([]));
+        assert!(!d.path().join("pending").exists());
+        assert!(!d.path().join("policies").exists());
+        assert!(Store::open(d.path()).is_err());
+    }
+
+    #[test]
+    fn settings_lock_serializes_writers_and_rejects_links() {
+        let d = tempfile::tempdir().unwrap();
+        fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let db = Store::open_settings(d.path()).unwrap();
+        let held = db.lock_settings().unwrap();
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let writer = db.clone();
+        let thread = std::thread::spawn(move || {
+            started_tx.send(()).unwrap();
+            writer.update(&["strategy=off".into()]).unwrap();
+            done_tx.send(()).unwrap();
+        });
+        started_rx.recv().unwrap();
+        assert!(
+            done_rx
+                .recv_timeout(std::time::Duration::from_millis(50))
+                .is_err()
+        );
+        drop(held);
+        done_rx
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .unwrap();
+        thread.join().unwrap();
+        fs::remove_file(d.path().join("settings.lock")).unwrap();
+        std::os::unix::fs::symlink(d.path().join("config.json"), d.path().join("settings.lock"))
+            .unwrap();
+        assert!(db.lock_settings().is_err());
+    }
+
+    #[test]
     fn private_config_roundtrip() {
         let d = tempfile::tempdir().unwrap();
         fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
@@ -589,6 +733,66 @@ mod tests {
         assert_eq!(s.settings().unwrap()["direct_confirm"], true);
         assert_eq!(s.settings().unwrap()["enabled"], false);
         assert!(s.update(&["timeout_secs=0".into()]).is_err());
+    }
+    #[test]
+    fn su_off_does_not_require_or_create_record_directories() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("review");
+        assert!(Store::open_for_su(&root).unwrap().is_none());
+        assert!(!root.exists());
+
+        secure_dir(&root).unwrap();
+        fs::write(root.join("history"), b"not a directory").unwrap();
+        assert!(Store::open_for_su(&root).unwrap().is_none());
+        let db = Store { root };
+        db.update(&["strategy=off".into()]).unwrap();
+        assert!(Store::open_for_su(&db.root).unwrap().is_none());
+        assert_eq!(fs::read_dir(&db.root).unwrap().count(), 3);
+
+        for strategy in ["observe", "smart", "strict"] {
+            db.update(&[format!("strategy={strategy}")]).unwrap();
+            assert!(Store::open_for_su(&db.root).is_err(), "{strategy}");
+        }
+    }
+    #[test]
+    fn su_enabled_opens_records_after_validating_settings() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("review");
+        secure_dir(&root).unwrap();
+        write_new(
+            &root.join("config.json"),
+            &json!({"schema":SETTINGS_SCHEMA,"strategy":"strict","enabled":false,
+                "direct_confirm":false,"timeout_secs":45}),
+        )
+        .unwrap();
+        let (db, settings) = Store::open_for_su(&root).unwrap().unwrap();
+        assert_eq!(settings["strategy"], "strict");
+        assert_eq!(settings["enabled"], true);
+        assert!(db.history().unwrap().is_empty());
+    }
+    #[test]
+    fn su_unsafe_or_invalid_settings_are_not_missing() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("review");
+        secure_dir(&root).unwrap();
+        let link = d.path().join("link");
+        std::os::unix::fs::symlink(&root, &link).unwrap();
+        assert!(Store::open_for_su(&link).is_err());
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o777)).unwrap();
+        assert!(Store::open_for_su(&root).is_err());
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
+        let config = root.join("config.json");
+        std::os::unix::fs::symlink(root.join("missing"), &config).unwrap();
+        assert!(Store::open_for_su(&root).is_err());
+        atomic_json(&config, &json!({"enabled":false})).unwrap();
+        assert!(Store::open_for_su(&root).is_err());
+        atomic_json(
+            &config,
+            &json!({"schema":SETTINGS_SCHEMA,"enabled":false,"direct_confirm":false,"timeout_secs":45}),
+        )
+        .unwrap();
+        fs::set_permissions(&config, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(Store::open_for_su(&root).is_err());
     }
     #[test]
     fn legacy_enabled_config_requires_opt_in() {

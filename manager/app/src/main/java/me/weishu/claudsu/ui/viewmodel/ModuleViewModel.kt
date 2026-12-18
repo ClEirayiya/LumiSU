@@ -123,7 +123,7 @@ class ModuleViewModel(
 
     fun refreshEnvironmentState() {
         viewModelScope.launch {
-            val rootImpl = withContext(Dispatchers.IO) { detectRootImpl() }
+            val rootImpl = withContext(Dispatchers.IO) { detectRootImpl(settingsRepo.rootCompatibilityMode) }
             val isSafeMode = Natives.isSafeMode
             _uiState.update {
                 it.copy(

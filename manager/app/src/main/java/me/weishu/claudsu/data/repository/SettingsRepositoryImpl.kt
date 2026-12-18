@@ -187,6 +187,10 @@ class SettingsRepositoryImpl(private val preferences: SharedPreferences? = null)
         get() = prefs.getStringSet("sulog_filters", null)?.toSet()
         set(filters) = prefs.edit { putStringSet("sulog_filters", filters) }
 
+    override var rootCompatibilityMode: Boolean
+        get() = prefs.getBoolean("root_compatibility_mode", false)
+        set(value) = prefs.edit { putBoolean("root_compatibility_mode", value) }
+
     override var useSoftReboot: Boolean
         get() = prefs.getBoolean(KEY_USE_SOFT_REBOOT, false)
         set(value) = prefs.edit { putBoolean(KEY_USE_SOFT_REBOOT, value) }
